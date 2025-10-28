@@ -1,0 +1,55 @@
+// src/types/index.ts
+
+export type ViewMode = 'drafting' | 'reviewing' | 'editing';
+
+// AI 검토 결과 Diff 타입
+export interface AiDiff {
+  input: string;
+  output: string;
+}
+
+// 스토어의 State 타입
+export interface DraftState {
+  viewMode: ViewMode;
+  docType: string;
+  company: string;
+  team: string;
+  personalStyle: string;
+  recipient: string;
+  sender: string;
+  title: string;
+  draft: string;
+  uploadedFileName: string | null;
+  pdfUrl: string | null;
+
+  // AI 결과
+  score: number;
+  summary: string;
+  rules: string;
+  diff: AiDiff;
+  finalResult: string;
+  previewDate: string;
+  isAutoCorrect: boolean;
+}
+
+// 스토어의 Actions 타입
+export interface DraftActions {
+  setViewMode: (mode: ViewMode) => void;
+  setDocType: (type: string) => void;
+  setCompany: (company: string) => void;
+  setTeam: (team: string) => void;
+  
+  // ⬇️ 누락된 함수 4개 추가
+  setPersonalStyle: (style: string) => void;
+  setRecipient: (recipient: string) => void;
+  setSender: (sender: string) => void;
+  setTitle: (title: string) => void;
+  
+  setDraft: (draft: string) => void;
+  setIsAutoCorrect: (toggle: boolean) => void;
+
+  // 비즈니스 로직
+  handleFile: (file: File) => void;
+  updateAiResults: () => void;
+  cleanupPdfUrl: () => void;
+}
