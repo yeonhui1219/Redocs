@@ -3,7 +3,7 @@ FROM gradle:8.8-jdk17 AS builder
 WORKDIR /app
 
 # BE/redocs만 복사 (Docker build 컨텍스트가 BE/ 이므로 경로는 redocs/)
-COPY redocs/ .
+COPY . .
 
 # gradlew 권한 보장 후 bootJar 빌드
 RUN chmod +x ./gradlew \
