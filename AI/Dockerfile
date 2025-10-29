@@ -1,33 +1,33 @@
-# -------- base --------
 FROM python:3.11-slim
 
-ARG TZ=Asia/Seoul
-ENV TZ=${TZ} \
-    PYTHONDONTWRITEBYTECODE=1 \
+ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PIP_NO_CACHE_DIR=1
+    PIP_NO_CACHE_DIR=1 \
+    TZ=Asia/Seoul \
+    # 기본값: app/main.py 내 app 객체
+    APP_MODULE=app.main:app \
+    PORT=8000 \
+    HEALTH_PATH=/health
 
 WORKDIR /app
 
-# (선택) 시스템 업데이트 & curl for HEALTHCHECK
 RUN apt-get update && apt-get install -y --no-install-recommends curl \
-    && rm -rf /var/lib/apt/lists/*
+ && rm -rf /var/lib/apt/lists/* \
+ && python -m pip install --upgrade pip
 
-# 의존성 먼저 캐시
-COPY requirements.txt ./requirements.txt
-RUN pip install --upgrade pip && pip install -r requirements.txt
+COPY requirements.txt .
+RUN pip install -r requirements.txt
 
 # 앱 복사
-COPY . .
+COPY app ./app
 
-# 비루트 실행자
-RUN useradd -m appuser && chown -R appuser:appuser /app
-USER appuser
+# 부트스트랩 스크립트
+COPY start.sh /start.sh
+RUN chmod +x /start.sh
 
-EXPOSE 8000
+EXPOSE ${PORT}
 
-# 컨테이너 헬스체크
-HEALTHCHECK --interval=10s --timeout=3s --retries=5 CMD curl -fsS http://127.0.0.1:8000/fastapi || exit 1
+HEALTHCHECK --interval=10s --timeout=3s --retries=5 \
+  CMD curl -fsS http://127.0.0.1:${PORT}${HEALTH_PATH} || exit 1
 
-# 실행
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2"]
+ENTRYPOINT ["/start.sh"]
