@@ -15,19 +15,19 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl \
  && rm -rf /var/lib/apt/lists/* \
  && python -m pip install --upgrade pip
 
-COPY requirements.txt .
-RUN pip install -r requirements.txt
+COPY requirements.txt /tmp/requirements.txt
+RUN pip install --no-cache-dir -r /tmp/requirements.txt
+
+# start.sh 복사 + CRLF 제거 + 실행권한
+COPY start.sh /start.sh
+RUN sed -i 's/\r$//' /start.sh && chmod +x /start.sh
 
 # 앱 복사
-COPY app ./app
+WORKDIR /app
+COPY app /app/app
 
-# 부트스트랩 스크립트
-COPY start.sh /start.sh
-RUN chmod +x /start.sh
-
-EXPOSE ${PORT}
-
-HEALTHCHECK --interval=10s --timeout=3s --retries=5 \
-  CMD curl -fsS http://127.0.0.1:${PORT}${HEALTH_PATH} || exit 1
+ENV PORT=8000
+EXPOSE 8000
+HEALTHCHECK --interval=15s --timeout=3s --retries=10 CMD wget -qO- http://127.0.0.1:${PORT}/fastapi || exit 1
 
 ENTRYPOINT ["/start.sh"]
