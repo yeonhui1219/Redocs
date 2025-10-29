@@ -16,8 +16,7 @@ if [ -z "$MODULE" ]; then
       PKG=$(echo "$CANDIDATE" | sed 's|^/app/||; s|/main.py$||; s|/|.|g')
       MODULE="${PKG}.main:app"
     else
-      echo "[start.sh] main.py를 찾을 수 없고 APP_MODULE도 비어있습니다."
-      echo "[start.sh] 예: -e APP_MODULE=app.main:app 로 지정하세요."
+      echo "[start.sh] main.py를 찾지 못했고 APP_MODULE도 비어있습니다. 예) -e APP_MODULE=app.main:app"
       exit 1
     fi
   fi
