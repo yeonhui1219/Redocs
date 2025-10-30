@@ -1,0 +1,26 @@
+{
+  "sections": [
+    "Contents/section0.xml",
+    "Contents/section1.xml",
+    "Contents/section2.xml",
+    "Contents/section3.xml",
+    "Contents/section4.xml",
+    "Contents/section5.xml",
+    "Contents/section6.xml"
+  ],
+  "images_count": 2,
+  "images": [
+    {
+      "zip_path": "BinData/image2.bmp",
+      "sha1": "5d16d9cd9b8059094999cf7e6cd6e09fd0d6a3a5",
+      "filename": "5d16d9cd9b8059094999cf7e6cd6e09fd0d6a3a5.bmp",
+      "size": 223926
+    },
+    {
+      "zip_path": "BinData/image1.png",
+      "sha1": "99098a37aed3c3d07788ff477c7c325a7151b8bc",
+      "filename": "99098a37aed3c3d07788ff477c7c325a7151b8bc.png",
+      "size": 293838
+    }
+  ]
+}
