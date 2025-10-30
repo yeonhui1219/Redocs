@@ -8,6 +8,14 @@ export interface AiDiff {
   output: string;
 }
 
+// 스타일 관리 타입
+export type PanelType = 'drafting' | 'editor' | 'correction';
+export type PanelStyle = 'default' | 'card' | 'compact';
+export type PanelStyles = {
+  [key in PanelType]: PanelStyle;
+};
+
+
 // 스토어의 State 타입
 export interface DraftState {
   viewMode: ViewMode;
@@ -20,7 +28,7 @@ export interface DraftState {
   title: string;
   draft: string;
   uploadedFileName: string | null;
-  pdfUrl: string | null;
+  fileUrl: string | null;
 
   // AI 결과
   score: number;
@@ -30,6 +38,10 @@ export interface DraftState {
   finalResult: string;
   previewDate: string;
   isAutoCorrect: boolean;
+  isScriptLoaded: boolean; // 스크립트 로드 상태
+
+  // 패널 스타일
+  panelStyles: PanelStyles;
 }
 
 // 스토어의 Actions 타입
@@ -48,8 +60,12 @@ export interface DraftActions {
   setDraft: (draft: string) => void;
   setIsAutoCorrect: (toggle: boolean) => void;
 
+  // 스타일 액션
+  setPanelStyle: (panel: PanelType, style: PanelStyle) => void;
+
   // 비즈니스 로직
   handleFile: (file: File) => void;
   updateAiResults: () => void;
-  cleanupPdfUrl: () => void;
+  cleanupFileUrl: () => void;
+  setScriptLoaded: (isLoaded: boolean) => void;
 }
