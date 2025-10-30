@@ -30,9 +30,47 @@ export default function DraftingPanel() {
     title, setTitle,
     draft, setDraft,
     uploadedFileName,
-    handleFile,
+    setUploadedFileInfo, // `handleFile` 대신 `setUploadedFileInfo`를 가져옵니다.
     panelStyles
   } = useDraftStore();
+
+  // 파일을 백엔드에 업로드하는 새 함수
+  const uploadFileToServer = async (file: File) => {
+    if (!file) return;
+
+    const allowedTypes = ['docx', 'pdf'];
+    const fileExtension = file.name.split('.').pop()?.toLowerCase();
+
+    if (!fileExtension || !allowedTypes.includes(fileExtension)) {
+      alert('지원되는 파일 형식(.docx, .pdf)이 아닙니다.');
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    try {
+      console.log("Uploading file to backend...");
+      const response = await fetch('http://localhost:8001/upload', {
+        method: 'POST',
+        body: formData,
+      });
+
+      if (!response.ok) {
+        throw new Error('File upload failed.');
+      }
+
+      const result = await response.json();
+      console.log("✅ File uploaded successfully. Response:", result);
+      
+      // 성공 시, 새로운 스토어 액션을 호출하여 상태를 업데이트하고 화면을 전환합니다.
+      setUploadedFileInfo(result);
+
+    } catch (error) {
+      console.error("❌ Error uploading file:", error);
+      alert('파일 업로드 중 오류가 발생했습니다.');
+    }
+  };
 
   const handleFileUploadClick = () => {
     fileInputRef.current?.click();
@@ -41,7 +79,7 @@ export default function DraftingPanel() {
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file) {
-      handleFile(file);
+      uploadFileToServer(file); // 새로 만든 업로드 함수 호출
     }
   };
 
@@ -52,10 +90,8 @@ export default function DraftingPanel() {
   const handleDrop = (event: React.DragEvent<HTMLDivElement>) => {
     event.preventDefault();
     const file = event.dataTransfer.files?.[0];
-    if (file && file.name.endsWith('.pdf')) {
-      handleFile(file);
-    } else {
-      alert("PDF 파일만 업로드할 수 있습니다.");
+    if (file) {
+      uploadFileToServer(file); // 새로 만든 업로드 함수 호출
     }
   };
 
@@ -117,7 +153,7 @@ export default function DraftingPanel() {
                 type="file"
                 ref={fileInputRef}
                 onChange={handleFileChange}
-                accept=".pdf"
+                accept=".docx,.pdf"
                 className="hidden"
               />
             </div>

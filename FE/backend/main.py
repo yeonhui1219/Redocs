@@ -1,8 +1,12 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, File, UploadFile, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from jose import jwt
+import re
+import uuid
 from datetime import datetime, timedelta, timezone
+import shutil
+import os
 
 # 1. 기본 설정
 app = FastAPI()
@@ -29,6 +33,58 @@ class DocumentConfig(BaseModel):
 
 class TokenResponse(BaseModel):
     token: str
+
+
+# --- Upload Endpoint ---
+UPLOAD_DIRECTORY = os.path.join(os.path.dirname(__file__), "uploads")
+
+class UploadResponse(BaseModel):
+    fileUrl: str
+    key: str
+    title: str
+
+@app.post("/upload", response_model=UploadResponse)
+async def upload_file(file: UploadFile = File(...)):
+    """파일을 업로드받아 UUID로 저장하고, 원본 파일명은 제목으로 사용합니다."""
+    # --- 파일 형식 검증 로직 ---
+    allowed_types = ['docx', 'pdf']
+    original_filename = file.filename
+    file_extension = original_filename.split('.')[-1].lower() if '.' in original_filename else ''
+    if file_extension not in allowed_types:
+        raise HTTPException(
+            status_code=400, 
+            detail=f"Unsupported file type: .{file_extension}. Allowed types are: {', '.join(allowed_types)}"
+        )
+    # --------------------------------
+
+    # --- UUID 기반의 안전한 파일명 생성 ---
+    safe_filename = f"{uuid.uuid4()}.{file_extension}"
+    # -------------------------------------
+
+    # 업로드 폴더가 없으면 생성
+    os.makedirs(UPLOAD_DIRECTORY, exist_ok=True)
+    
+    file_path = os.path.join(UPLOAD_DIRECTORY, safe_filename)
+    
+    # 파일 저장
+    with open(file_path, "wb") as buffer:
+        shutil.copyfileobj(file.file, buffer)
+    
+    print(f"✅ File '{original_filename}' uploaded and saved as '{safe_filename}'")
+    
+    # OnlyOffice 컨테이너가 접근할 URL (안전한 파일명 사용)
+    file_url = f"http://192.168.65.254:8000/{safe_filename}"
+    
+    # OnlyOffice가 사용할 고유 키 (안전한 파일명 사용)
+    file_key = f"{safe_filename}_{datetime.now().timestamp()}"
+    
+    return {
+        "fileUrl": file_url,
+        "key": file_key,
+        "title": original_filename, # 제목은 원본 한글 파일명 사용
+    }
+# -----------------------
+
 
 # 4. JWT 토큰 생성 API 엔드포인트
 @app.post("/generate-token", response_model=TokenResponse)

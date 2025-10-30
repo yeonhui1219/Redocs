@@ -6,7 +6,7 @@ import os
 PORT = 8000
 # 이 스크립트는 상위 폴더(S13P31E109)에서 실행될 것이므로,
 # public_docs 경로는 그대로 유지합니다.
-DIRECTORY = "public_docs"
+DIRECTORY = "FE/backend/uploads"
 
 class CORSRequestHandler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):

@@ -18,7 +18,8 @@ export default function App() {
     cleanupFileUrl,
     fileUrl,
     uploadedFileName,
-    isScriptLoaded, // 스크립트 로드 상태 추가
+    documentKey, // documentKey를 스토어에서 가져옵니다.
+    isScriptLoaded,
   } = useDraftStore();
 
   const editorRef = React.useRef<any>(null);
@@ -44,15 +45,16 @@ export default function App() {
   useEffect(() => {
     // OnlyOffice 초기화를 위한 비동기 함수
     const initializeEditor = async () => {
-      if (viewMode === 'reviewing' && fileUrl && uploadedFileName && isScriptLoaded) {
+      // documentKey가 있어야만 실행합니다.
+      if (viewMode === 'reviewing' && fileUrl && uploadedFileName && documentKey && isScriptLoaded) {
         const fileType = uploadedFileName.split('.').pop();
 
         // 1. 토큰을 제외한 기본 config 객체 생성
         const baseConfig = {
           document: {
             fileType: fileType,
-            key: uploadedFileName + '_' + Date.now(),
-            title: uploadedFileName,
+            key: documentKey, // UUID 기반의 안전한 키를 사용합니다.
+            title: uploadedFileName, // 제목은 원본 파일명을 그대로 사용합니다.
             url: fileUrl,
           },
           documentType: 'word',
@@ -101,7 +103,7 @@ export default function App() {
         editorRef.current = null;
       }
     };
-  }, [viewMode, fileUrl, uploadedFileName, isScriptLoaded]);
+  }, [viewMode, fileUrl, uploadedFileName, documentKey, isScriptLoaded]);
 
   // === 4. JSX 렌더링 (조건부) ===
   return (

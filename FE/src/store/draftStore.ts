@@ -15,6 +15,7 @@ const initialState: DraftState = {
   draft: '1. 귀 기관의 무궁한 발전을 기원합니다.\n2. 금번 장비 정기 교체 일정이 도래하여...\n3. 교체 작업은...',
   uploadedFileName: null,
   fileUrl: null,
+  documentKey: null, // OnlyOffice 고유 문서 키
   score: 0,
   summary: '(AI 검토 결과)',
   rules: '(AI 적용 규칙)',
@@ -71,34 +72,25 @@ export const useDraftStore = create<StoreState>((set, get) => ({
     });
   },
 
-  /** 파일 처리 (PDF URL 생성 및 상태 업데이트) */
-  handleFile: (file: File) => {
-    console.log("파일 선택됨:", file.name);
-
-    // 이전 File URL이 있다면 해제
+  /** 백엔드로부터 받은 파일 정보로 상태를 업데이트하고, 검토 모드로 전환합니다. */
+  setUploadedFileInfo: (data: { fileUrl: string; key: string; title: string }) => {
+    // 이전 파일 정보가 있다면 정리
     get().cleanupFileUrl();
 
-    // --- 테스트를 위한 임시 코드 ---
-    // 실제로는 백엔드에서 받은 파일 URL을 사용해야 합니다.
-    const testFileUrl = 'http://192.168.65.254:8000/sample.docx';
-    console.log("임시 테스트 URL:", testFileUrl);
-
     set({
-      uploadedFileName: 'sample.docx', // 임시 파일명
-      fileUrl: testFileUrl,
+      fileUrl: data.fileUrl,
+      documentKey: data.key,
+      uploadedFileName: data.title,
+      viewMode: 'reviewing',
     });
-    // --- 테스트 코드 끝 ---
-
-    // 파일 처리 후 바로 검토 단계로 이동
-    // set({ viewMode: 'reviewing' }); // 사용자가 버튼을 누를 때 이동하도록 주석 처리
   },
 
-  /** PDF URL 메모리 해제 */
+  /** 파일 관련 상태를 초기화합니다. */
   cleanupFileUrl: () => {
-    const { fileUrl } = get();
-    if (fileUrl) {
-      URL.revokeObjectURL(fileUrl);
-      set({ fileUrl: null });
-    }
+    set({
+      fileUrl: null,
+      documentKey: null,
+      uploadedFileName: null,
+    });
   },
 }));

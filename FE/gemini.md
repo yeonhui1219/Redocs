@@ -82,6 +82,15 @@
 
 ## 7. 변경 내역 (Changelog)
 
+- **2025-10-30**: 한글 파일명 웹소켓 오류 해결 (UUID 전략 적용)
+  - **문제**: 한글 파일명 사용 시 OnlyOffice 웹소켓 연결 실패 (400 Bad Request).
+  - **원인**: OnlyOffice Document Server가 URL 경로에 ASCII가 아닌 문자가 포함되는 것을 처리하지 못함.
+  - **해결책**: 파일명 처리 전략을 변경하여, 내부적으로는 안전한 UUID 기반 파일명을 사용하고 사용자에게는 원본 한글 파일명을 표시.
+    1.  **Backend (`main.py`)**: 파일 업로드 시 `uuid` 모듈을 사용하여 고유한 영문/숫자 파일명(예: `a1b2c3d4.docx`)을 생성하여 저장. `fileUrl`과 `key`는 이 안전한 파일명을 기반으로 생성. `title`은 원본 한글 파일명 사용.
+    2.  **Frontend (`page.tsx`)**: OnlyOffice `config` 객체 초기화 시 `key` 값으로 백엔드에서 받은 UUID 기반의 안전한 `documentKey`를 사용하고, `title` 값으로는 원본 `uploadedFileName`을 사용하도록 수정.
+
+
+
 - **2025-10-30**: OnlyOffice 연동 심층 디버깅 및 JWT 보안 적용
   - **문제**: OnlyOffice 편집기에서 문서 로드 시 "Download Failed", "The document security token is not correctly formed" 등 다양한 오류 발생.
   - **과정**:

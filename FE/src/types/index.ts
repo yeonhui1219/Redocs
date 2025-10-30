@@ -29,8 +29,7 @@ export interface DraftState {
   draft: string;
   uploadedFileName: string | null;
   fileUrl: string | null;
-
-  // AI 결과
+  documentKey: string | null; // 문서 고유 키 (OnlyOffice용)
   score: number;
   summary: string;
   rules: string;
@@ -58,13 +57,14 @@ export interface DraftActions {
   setTitle: (title: string) => void;
   
   setDraft: (draft: string) => void;
+  setUploadedFileInfo: (data: { fileUrl: string; key: string; title: string }) => void; // 파일 업로드 정보 설정
   setIsAutoCorrect: (toggle: boolean) => void;
 
   // 스타일 액션
   setPanelStyle: (panel: PanelType, style: PanelStyle) => void;
 
   // 비즈니스 로직
-  handleFile: (file: File) => void;
+
   updateAiResults: () => void;
   cleanupFileUrl: () => void;
   setScriptLoaded: (isLoaded: boolean) => void;
