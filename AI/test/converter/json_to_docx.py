@@ -92,38 +92,93 @@ def load_style_rules(rules_path: str) -> Dict[str, Dict[str, Any]]:
     with open(rules_path, 'r', encoding='utf-8') as f:
         rules = json.load(f)
     
-    fonts = rules.get('fonts', {})
+    # 새로운 구조 지원: font, fonts_by_style, styles.body_text 등
+    base_font = rules.get('font', {})
+    fonts_by_style = rules.get('fonts_by_style', {})
+    styles = rules.get('styles', {})
+    fonts_by_script = rules.get('fonts_by_script', {})
     
-    # Word 출력용 기본 스타일(없으면 합리적인 기본값 사용)
+    # 기본 폰트 이름 (fonts_by_script.KR > font.name > 기본값)
+    default_font_name = (
+        fonts_by_script.get('KR', {}).get('name') or 
+        base_font.get('name') or 
+        "맑은 고딕"
+    )
+    # Unknown 처리
+    if default_font_name == "Unknown":
+        default_font_name = base_font.get('name') or "맑은 고딕"
+    
+    # BodyText 폰트 정보
+    body_text_style = fonts_by_style.get('BodyText', {})
+    body_text_config = styles.get('body_text', {})
+    
+    body_font_name = body_text_style.get('name') or default_font_name
+    if body_font_name == "Unknown":
+        body_font_name = default_font_name
+    
+    # 본문 크기 우선순위: styles.body_text.size > styles.body_text.font_size > base_font.size
+    # ⚠️ fonts_by_style.BodyText.size는 비정상적으로 작은 값(1pt)이 있을 수 있으므로 사용하지 않음
+    body_font_size = (
+        body_text_config.get('size') or 
+        body_text_config.get('font_size') or 
+        base_font.get('size', 10)
+    )
+    
+    # 최종 안전장치: 8pt 미만이면 기본값 10pt로 설정
+    if body_font_size < 8:
+        body_font_size = 10
+    
+    # 디버깅 출력
+    if body_text_style.get('size', 0) < 8:
+        print(f"   [경고] fonts_by_style.BodyText.size({body_text_style.get('size')}pt)는 너무 작아서 무시하고, 본문 크기 {body_font_size}pt를 사용합니다.")
+    
+    # Heading1 폰트 정보
+    heading1_style = fonts_by_style.get('Heading1', {})
+    heading1_config = styles.get('heading1', {})
+    
+    heading1_font_name = heading1_style.get('name') or default_font_name
+    if heading1_font_name == "Unknown":
+        heading1_font_name = default_font_name
+    heading1_font_size = heading1_config.get('font_size') or heading1_style.get('size', 26)
+    
+    # Word 출력용 기본 스타일
     docx_style = {
         "meta": {
             "font": {
-                "name": fonts.get("body", {}).get("name", "맑은 고딕"),
-                "size": 10,
+                "name": body_font_name,
+                "size": body_font_size,
                 "bold": False
             },
             "para": {"align": "LEFT", "spacing_before": 0, "spacing_after": 0}
         },
         "Heading1": {
             "font": {
-                "name": fonts.get("heading1", {}).get("name", fonts.get("body", {}).get("name", "맑은 고딕")),
-                "size": 13,
-                "bold": True
+                "name": heading1_font_name,
+                "size": heading1_font_size,
+                "bold": heading1_config.get('bold', True)
             },
-            "para": {"align": "LEFT", "spacing_before": 8, "spacing_after": 4}
+            "para": {
+                "align": heading1_config.get('align', 'LEFT').upper(),
+                "spacing_before": 8,
+                "spacing_after": 4
+            }
         },
         "BodyText": {
             "font": {
-                "name": fonts.get("body", {}).get("name", "맑은 고딕"),
-                "size": 10,
-                "bold": False
+                "name": body_font_name,
+                "size": body_font_size,
+                "bold": body_text_config.get('bold', False)
             },
-            "para": {"align": "JUSTIFY", "spacing_before": 0, "spacing_after": 3}
+            "para": {
+                "align": body_text_config.get('align', 'JUSTIFY').upper(),
+                "spacing_before": 0,
+                "spacing_after": 3
+            }
         },
         "List": {
             "font": {
-                "name": fonts.get("body", {}).get("name", "맑은 고딕"),
-                "size": 10,
+                "name": body_font_name,
+                "size": body_font_size,
                 "bold": False
             },
             "para": {"align": "LEFT", "indent": 20, "spacing_after": 2},
@@ -212,9 +267,9 @@ def main():
     rules_path, text_path, out_path = sys.argv[1], sys.argv[2], sys.argv[3]
     try:
         path = json_to_docx(rules_path, text_path, out_path, use_normalizer=True)
-        print(f"✅ Word 파일 생성: {path}")
+        print(f"[완료] Word 파일 생성: {path}")
     except Exception as e:
-        print(f"❌ 오류: {e}")
+        print(f"[오류] {e}")
         sys.exit(1)
 
 

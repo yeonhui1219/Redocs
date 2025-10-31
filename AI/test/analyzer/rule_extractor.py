@@ -395,17 +395,118 @@ def extract_layout_rule(json_data: Dict[str, Any]) -> LayoutRule:
 
 
 def extract_style_rule(json_data: Dict[str, Any]) -> StyleRule:
-    """제목·본문 스타일 규칙 추출"""
+    """제목·본문 스타일 규칙 추출 (위치, 빈도, 패턴 고려)"""
     style_rule = StyleRule()
     
-    font_sizes = []
+    # 개선: 위치, 빈도, 패턴 정보를 담는 구조
+    font_info_list = []  # (size, position, bold, text, is_heading_pattern)
     char_pr_map = {}
     
-    def find_char_properties(obj, depth=0):
-        if depth > 10:  # 무한 재귀 방지
+    def get_text_from_run(run_obj: Dict[str, Any]) -> str:
+        """run 객체에서 텍스트 추출"""
+        if isinstance(run_obj, dict):
+            text = run_obj.get('hp:t', '') or run_obj.get('#text', '')
+            if isinstance(text, str):
+                return text.strip()
+            elif isinstance(text, list):
+                return ' '.join(str(t) for t in text if t).strip()
+        return ''
+    
+    def is_heading_pattern(text: str) -> bool:
+        """패턴 기반 제목 판단"""
+        if not text:
+            return False
+        text = text.strip()
+        # 숫자로 시작하는 패턴 (예: "1. 개요", "2) 진행현황")
+        if re.match(r'^\d+[\.\)]\s*', text):
+            return True
+        # 짧은 문장 (50자 이하)
+        if len(text) < 50:
+            # 제목 키워드 포함
+            heading_keywords = ['개요', '진행현황', '성과', '향후', '결론', '보고서', '프로젝트']
+            if any(kw in text for kw in heading_keywords):
+                return True
+        return False
+    
+    MAX_EARLY_PARAGRAPHS = 5  # 처음 N개 문단을 우선 고려
+    paragraph_counter = {'count': 0}  # 딕셔너리로 감싸서 참조 전달
+    
+    def find_char_properties_with_context(obj, depth=0, paragraph_index=None):
+        """위치 정보와 함께 charPr 찾기"""
+        if depth > 10:
             return
             
         if isinstance(obj, dict):
+            # hp:p (paragraph) 발견 시 위치 기록
+            if 'hp:p' in obj:
+                para_list = obj['hp:p'] if isinstance(obj['hp:p'], list) else [obj['hp:p']]
+                for para_idx, para in enumerate(para_list):
+                    if not isinstance(para, dict):
+                        continue
+                    
+                    paragraph_count_inner = paragraph_counter['count'] + para_idx
+                    is_early = paragraph_count_inner < MAX_EARLY_PARAGRAPHS
+                    
+                    # 문단 카운터 업데이트 (다음 문단을 위해)
+                    if para_idx == len(para_list) - 1:
+                        paragraph_counter['count'] += len(para_list)
+                    
+                    # hp:run에서 텍스트와 폰트 정보 추출
+                    runs = para.get('hp:run', [])
+                    if not isinstance(runs, list):
+                        runs = [runs] if runs else []
+                    
+                    for run in runs:
+                        if not isinstance(run, dict):
+                            continue
+                        
+                        text = get_text_from_run(run)
+                        is_heading = is_heading_pattern(text)
+                        
+                        # charPr 정보 가져오기
+                        char_pr_id_ref = run.get('@charPrIDRef')
+                        char_prs = None
+                        
+                        # charPr 직접 참조 또는 인라인
+                        if 'hh:charPr' in run or 'charPr' in run:
+                            char_prs = run.get('hh:charPr') or run.get('charPr')
+                        elif char_pr_id_ref:
+                            # ID로 참조된 경우, charPr_map에서 찾기 (추후 확장 가능)
+                            pass
+                        
+                        if char_prs:
+                            if not isinstance(char_prs, list):
+                                char_prs = [char_prs] if char_prs else []
+                            
+                            for cp in char_prs:
+                                if not isinstance(cp, dict):
+                                    continue
+                                
+                                char_id = cp.get('@id')
+                                height = cp.get('@height')
+                                bold = cp.get('@bold', '0') == '1' or cp.get('@bold') is True
+                                
+                                if height:
+                                    try:
+                                        size = int(height) / 100  # 1000 -> 10pt
+                                        
+                                        # 위치 정보, 빈도, 패턴을 모두 포함
+                                        font_info_list.append({
+                                            'size': size,
+                                            'position': paragraph_count_inner,
+                                            'is_early': is_early,
+                                            'bold': bold,
+                                            'text': text,
+                                            'is_heading_pattern': is_heading,
+                                            'char_id': char_id
+                                        })
+                                        
+                                        if char_id:
+                                            char_pr_map[char_id] = size
+                                    except:
+                                        pass
+            
+            # 기존 방식도 유지 (호환성)
             if 'hh:charPr' in obj or 'charPr' in obj:
                 char_prs = obj.get('hh:charPr') or obj.get('charPr')
                 if isinstance(char_prs, list):
@@ -413,57 +514,153 @@ def extract_style_rule(json_data: Dict[str, Any]) -> StyleRule:
                         if isinstance(cp, dict):
                             char_id = cp.get('@id')
                             height = cp.get('@height')
-                            # height는 1000 = 10pt, 1100 = 11pt 등
                             if height:
                                 try:
-                                    size = int(height) / 100  # 1000 -> 10pt
-                                    font_sizes.append(size)
+                                    size = int(height) / 100
+                                    font_info_list.append({
+                                        'size': size,
+                                        'position': 999,  # 위치 정보 없음
+                                        'is_early': False,
+                                        'bold': cp.get('@bold', '0') == '1',
+                                        'text': '',
+                                        'is_heading_pattern': False,
+                                        'char_id': char_id
+                                    })
                                     if char_id:
                                         char_pr_map[char_id] = size
                                 except:
                                     pass
             
             for value in obj.values():
-                find_char_properties(value, depth + 1)
+                find_char_properties_with_context(value, depth + 1, paragraph_index)
         elif isinstance(obj, list):
             for item in obj:
-                find_char_properties(item, depth + 1)
+                find_char_properties_with_context(item, depth + 1, paragraph_index)
     
-    # 섹션들에서 charPr 찾기
+    # 섹션들에서 charPr 찾기 (위치 정보 포함)
     sections = json_data.get('sections', [])
     for section in sections:
         content = section.get('content', {})
-        find_char_properties(content)
+        paragraph_counter['count'] = 0
+        find_char_properties_with_context(content)
     
     # settings에서도 찾기
     settings = json_data.get('settings', {})
-    find_char_properties(settings)
+    find_char_properties_with_context(settings)
     
-    # _merged 데이터도 확인 (merged_json.json 내용)
+    # _merged 데이터도 확인
     merged = json_data.get('_merged', {})
     if merged:
-        # Contents/header.xml에서 찾기
         header = merged.get('Contents/header.xml', {})
-        find_char_properties(header)
+        find_char_properties_with_context(header)
     
-    # 사용된 폰트 크기 분석
-    if font_sizes:
-        unique_sizes = sorted(set(font_sizes), reverse=True)
+    # 개선된 폰트 크기 분석
+    if font_info_list:
+        # 1. 폰트 크기별 빈도 계산
+        size_frequency = {}
+        for info in font_info_list:
+            size = info['size']
+            if size not in size_frequency:
+                size_frequency[size] = {
+                    'count': 0,
+                    'early_count': 0,  # 초반 문단에서 사용된 횟수
+                    'heading_pattern_count': 0,  # 제목 패턴과 일치한 횟수
+                    'bold_count': 0,  # 볼드 사용 횟수
+                    'max_score': 0  # 종합 점수
+                }
+            size_frequency[size]['count'] += 1
+            if info['is_early']:
+                size_frequency[size]['early_count'] += 1
+            if info['is_heading_pattern']:
+                size_frequency[size]['heading_pattern_count'] += 1
+            if info['bold']:
+                size_frequency[size]['bold_count'] += 1
+        
+        # 2. 각 크기에 대한 점수 계산 (제목일 가능성)
+        for size, freq in size_frequency.items():
+            # 점수 계산: 낮은 빈도 + 초반 위치 + 제목 패턴 + 볼드
+            total_count = freq['count']
+            score = 0
+            
+            # 빈도: 사용 빈도가 낮을수록 제목일 가능성 높음 (본문은 여러 번 반복)
+            if total_count <= 5:  # 5회 이하면 높은 점수
+                score += (6 - total_count) * 10
+            elif total_count <= 20:
+                score += 5
+            # 20회 이상이면 본문일 가능성 높음
+            
+            # 초반 위치 가중치
+            if freq['early_count'] > 0:
+                score += freq['early_count'] * 5
+            
+            # 제목 패턴 가중치
+            score += freq['heading_pattern_count'] * 15
+            
+            # 볼드 가중치
+            score += freq['bold_count'] * 3
+            
+            freq['max_score'] = score
+        
+        # 3. 크기 순 정렬 및 제목 후보 선정
+        unique_sizes = sorted(size_frequency.keys(), reverse=True)
         print(f"   [발견된 폰트 크기] {unique_sizes[:5]}pt")
         
-        # 가장 큰 3개를 제목으로 추정
-        if len(unique_sizes) >= 3:
+        # 점수 기반으로 제목 후보 선정 (크기가 크고 점수가 높은 것)
+        heading_candidates = []
+        for size in unique_sizes:
+            freq = size_frequency[size]
+            # 크기가 12pt 이상이고 점수가 높으면 제목 후보
+            if size >= 12 and freq['max_score'] > 0:
+                heading_candidates.append((size, freq['max_score'], freq['count']))
+        
+        # 점수와 크기를 모두 고려하여 정렬
+        heading_candidates.sort(key=lambda x: (x[1], x[0]), reverse=True)
+        
+        # 본문 크기: 가장 빈도가 높고 크기가 작은 것
+        body_candidates = []
+        for size in unique_sizes:
+            freq = size_frequency[size]
+            if freq['count'] >= 10:  # 본문은 여러 번 사용됨
+                body_candidates.append((size, freq['count']))
+        body_candidates.sort(key=lambda x: (x[1], -x[0]))  # 빈도 높고 크기 작은 것
+        
+        # 4. 규칙 설정
+        if len(heading_candidates) >= 3:
+            style_rule.heading1.font_size = int(heading_candidates[0][0])
+            style_rule.heading2.font_size = int(heading_candidates[1][0])
+            style_rule.heading3.font_size = int(heading_candidates[2][0])
+        elif len(heading_candidates) >= 2:
+            style_rule.heading1.font_size = int(heading_candidates[0][0])
+            style_rule.heading2.font_size = int(heading_candidates[1][0])
+            style_rule.heading3.font_size = int(heading_candidates[1][0] * 0.85) if heading_candidates[1][0] > 0 else 18
+        elif len(heading_candidates) >= 1:
+            h1_size = int(heading_candidates[0][0])
+            style_rule.heading1.font_size = h1_size
+            style_rule.heading2.font_size = int(h1_size * 0.85)
+            style_rule.heading3.font_size = int(h1_size * 0.7)
+        elif len(unique_sizes) >= 3:
+            # 기존 방식 (점수 기반 판단 실패 시)
             style_rule.heading1.font_size = int(unique_sizes[0])
             style_rule.heading2.font_size = int(unique_sizes[1])
             style_rule.heading3.font_size = int(unique_sizes[2])
         elif len(unique_sizes) >= 1:
-            # 본문 폰트 크기
-            default_size = int(unique_sizes[-1])
-            style_rule.heading1.font_size = int(default_size * 1.45)  # 1.45배
-            style_rule.heading2.font_size = int(default_size * 1.18)  # 1.18배
+            default_size = int(unique_sizes[-1]) if body_candidates else int(unique_sizes[0])
+            style_rule.heading1.font_size = int(default_size * 1.45)
+            style_rule.heading2.font_size = int(default_size * 1.18)
             style_rule.heading3.font_size = default_size
             style_rule.body_text = FontRule("Malgun Gothic", default_size, False)
-            print(f"   [설정된 제목 크기] H1:{style_rule.heading1.font_size}pt, H2:{style_rule.heading2.font_size}pt, H3:{style_rule.heading3.font_size}pt")
+        
+        # 본문 크기 설정
+        if body_candidates:
+            body_size = int(body_candidates[0][0])
+            if not style_rule.body_text:
+                style_rule.body_text = FontRule("Malgun Gothic", body_size, False)
+        
+        print(f"   [설정된 제목 크기] H1:{style_rule.heading1.font_size}pt, H2:{style_rule.heading2.font_size}pt, H3:{style_rule.heading3.font_size}pt")
+        if heading_candidates:
+            print(f"   [제목 후보] {[(int(s), int(sc), c) for s, sc, c in heading_candidates[:3]]}")
+        if body_candidates:
+            print(f"   [본문 후보] 크기:{int(body_candidates[0][0])}pt (빈도:{body_candidates[0][1]})")
     
     return style_rule
 
@@ -538,6 +735,52 @@ def extract_multi_font_rules(json_data: Dict[str, Any]):
     fonts_by_script = {}
     fonts_by_region = {}
 
+    # 0) 폰트 테이블에서 ID → 이름 매핑 생성
+    font_ref_map = {}
+    
+    def collect_font_table(obj, depth=0):
+        if depth > 12:
+            return
+        if isinstance(obj, dict):
+            for key in ['hh:fontfaces', 'fontfaces', 'Fonts', 'hh:fonts', 'fonts']:
+                if key in obj:
+                    table = obj[key]
+                    items = []
+                    if isinstance(table, dict):
+                        for k2 in ['hh:fontface', 'fontface']:
+                            if k2 in table:
+                                val = table[k2]
+                                if isinstance(val, list):
+                                    items.extend(val)
+                                elif isinstance(val, dict):
+                                    items.append(val)
+                    elif isinstance(table, list):
+                        items.extend(table)
+                    
+                    for it in items:
+                        if isinstance(it, dict):
+                            fonts = it.get('hh:font', [])
+                            if not isinstance(fonts, list):
+                                fonts = [fonts] if fonts else []
+                            for font in fonts:
+                                if isinstance(font, dict):
+                                    fid = font.get('@id')
+                                    fname = font.get('@face')
+                                    if fid is not None and fname:
+                                        font_ref_map[str(fid)] = fname
+            for v in obj.values():
+                collect_font_table(v, depth + 1)
+        elif isinstance(obj, list):
+            for it in obj:
+                collect_font_table(it, depth + 1)
+    
+    # merged 데이터에서 폰트 테이블 찾기
+    merged = json_data.get('_merged', {})
+    if merged:
+        for k, v in merged.items():
+            if 'header.xml' in k or 'DocInfo' in k or 'Styles' in k:
+                collect_font_table(v)
+    
     # 1) 문자 속성 테이블 추정 (charPr 높이/폰트 이름)
     char_pr_list = []
 
@@ -564,7 +807,6 @@ def extract_multi_font_rules(json_data: Dict[str, Any]):
     # 섹션과 병합 JSON에서 수집
     for section in json_data.get('sections', []):
         collect_char_pr(section.get('content', {}))
-    merged = json_data.get('_merged', {})
     if merged:
         for k, v in merged.items():
             collect_char_pr(v)
@@ -575,24 +817,92 @@ def extract_multi_font_rules(json_data: Dict[str, Any]):
             return int(h) / 100
         except:
             return None
+    
+    def get_font_name_from_char_pr(cp):
+        """charPr에서 폰트 이름 추출 (ID 매핑 포함)"""
+        # 1. 직접 폰트 이름이 있는 경우
+        name = cp.get('@face') or cp.get('@font')
+        if name:
+            return name
+        
+        # 2. hh:fontRef를 통해 ID 참조
+        font_ref = cp.get('hh:fontRef')
+        if isinstance(font_ref, dict):
+            # 한글 폰트 우선 사용
+            hangul_id = font_ref.get('@hangul')
+            if hangul_id and str(hangul_id) in font_ref_map:
+                return font_ref_map[str(hangul_id)]
+            
+            # 한글이 없으면 라틴
+            latin_id = font_ref.get('@latin')
+            if latin_id and str(latin_id) in font_ref_map:
+                return font_ref_map[str(latin_id)]
+            
+            # 기타 문자군
+            for key in ['@hanja', '@japanese', '@other', '@symbol', '@user']:
+                char_id = font_ref.get(key)
+                if char_id and str(char_id) in font_ref_map:
+                    return font_ref_map[str(char_id)]
+        
+        # 3. @fontRef 직접 참조 (문자열 ID)
+        font_ref_id = cp.get('@fontRef') or cp.get('@fontRefId')
+        if font_ref_id and str(font_ref_id) in font_ref_map:
+            return font_ref_map[str(font_ref_id)]
+        
+        return None
 
     seen_fonts = {}
+    size_count_map = {}  # 크기별 빈도 추적
+    
     for cp in char_pr_list:
-        name = cp.get('@face', cp.get('@fontRef', ''))
-        height = pt_from_height(cp.get('@height'))
-        if name or height:
+        name = get_font_name_from_char_pr(cp)
+        height_raw = cp.get('@height')
+        if height_raw:
+            height_int_raw = int(height_raw)
+            # ⚠️ 필터링: 8pt 미만(800 미만)은 실제 폰트 크기가 아닐 가능성이 높음
+            # 일반적으로 한글 문서의 폰트 크기는 8pt 이상
+            if height_int_raw >= 800:  # 8pt 이상만 사용
+                height = pt_from_height(height_raw)
+                if height and height >= 8:  # 이중 체크
+                    height_int = int(height)
+                    if name or height:
+                        key = name or 'Unknown'
+                        seen_fonts.setdefault(key, set())
+                        seen_fonts[key].add(height_int)
+                        # 빈도 추적
+                        size_count_map[height_int] = size_count_map.get(height_int, 0) + 1
+        elif name:
+            # 높이 정보가 없어도 폰트 이름은 기록
             key = name or 'Unknown'
             seen_fonts.setdefault(key, set())
-            if height:
-                seen_fonts[key].add(int(height))
 
-    # 간단한 휴리스틱: 가장 큰 크기군을 Heading, 가장 작은 크기군을 Body로 매핑
+    # 개선된 휴리스틱: 가장 큰 크기군을 Heading, 빈도가 높은 중간 크기를 Body로 매핑
     if seen_fonts:
         # 폰트 이름 우선 선택: 한글 사용자 문서에서는 대부분 동일 폰트 이름
         primary_font = max(seen_fonts.keys(), key=lambda n: (len(seen_fonts[n]), n))
         sizes = sorted(seen_fonts[primary_font]) if seen_fonts[primary_font] else [11]
-        body_size = sizes[0]
-        heading_size = sizes[-1]
+        
+        heading_size = sizes[-1]  # 가장 큰 크기 = 제목
+        
+        # 본문 크기 선택: 가장 작은 값이 아니라 빈도가 높고 정상 범위(8pt 이상)인 값
+        body_candidates = []
+        for size in sizes:
+            if size >= 8:  # 8pt 이상만 본문 후보
+                freq = size_count_map.get(size, 0)
+                body_candidates.append((size, freq))
+        
+        if body_candidates:
+            # 빈도가 높고 크기가 작은 것 우선 (본문 특성)
+            body_candidates.sort(key=lambda x: (x[1], -x[0]), reverse=True)  # 빈도 높은 순, 같은 빈도면 작은 크기
+            body_size = body_candidates[0][0]
+        else:
+            # 정상 범위가 없으면 중간값 선택 (단, 8pt 이상)
+            mid_index = len(sizes) // 2
+            body_size = max(sizes[mid_index] if mid_index < len(sizes) else sizes[0], 8)
+        
+        # 최종 안전장치: body_size가 8pt 미만이면 10pt로 설정
+        if body_size < 8:
+            body_size = 10
 
         fonts_by_style = {
             'Heading1': {'name': primary_font, 'size': int(heading_size), 'bold': True},
