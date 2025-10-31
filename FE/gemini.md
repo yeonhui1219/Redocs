@@ -1,5 +1,23 @@
 # Gemini AI Assistant Project Guide
 
+## 실행 방법 (How to Run)
+
+1.  **FE 서버 실행**:
+    ```bash
+    npm i
+    npm run dev
+    ```
+
+2.  **OnlyOffice Document Server 실행**:
+    ```bash
+    docker run -i -t -d -p 8080:80 -e JWT_ENABLED=true -e JWT_SECRET=my-secret-key -e DOC_SERVER_ALLOW_PRIVATE_IP_ADDRESS=true --restart=always onlyoffice/documentserver
+    ```
+
+3.  **CORS 프록시 서버 실행**:
+    ```bash
+    python cors_server.py
+    ```
+
 이 문서는 AI 어시스턴트가 이 프로젝트의 구조와 규칙을 이해하고, 더 효과적으로 지원하기 위해 작성되었습니다.
 
 ## 1. 기술 스택 (Tech Stack)
