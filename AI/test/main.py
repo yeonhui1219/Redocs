@@ -1,44 +1,98 @@
 """
-HWPX 보고서 형식 자동화 시스템
-- HWPX → JSON 변환 및 규칙 추출
-- 텍스트 + 규칙 → HWPX 변환 (한글 Automation API 사용)
+DOCX 보고서 형식 자동화 시스템
+- DOCX → JSON 변환 및 규칙 추출
+- 텍스트 + 규칙 → DOCX 생성
 """
 import argparse
 import sys
 import json
 from pathlib import Path
 
-from converter.hwpx_to_json import convert_hwpx_to_json
+from converter.docx_to_json import convert_docx_to_json
 from analyzer.rule_extractor import extract_rules
 from analyzer.rules import DocumentRules
 from utils.file_handler import write_json, read_json, ensure_dir
+from utils.rule_merger import load_and_merge_rules, extract_differences, save_custom_rules
 
 
-def mode_extract(hwpx_path: str, output_dir: str):
-    """모드 1: HWPX에서 규칙 추출"""
-    print("\n[HWPX에서 규칙 추출 중...]")
-    print(f"   입력: {hwpx_path}")
+def mode_extract(docx_path: str, output_dir: str, base_rules_path: str = "base_public_v4.json"):
+    """
+    모드 1: DOCX에서 규칙 추출 (base와 비교하여 차이점만 저장)
+    
+    Args:
+        docx_path: 입력 DOCX 파일 경로
+        output_dir: 출력 디렉토리
+        base_rules_path: 기본 규칙 파일 경로 (기본값: base_public_v4.json)
+    """
+    print("\n[DOCX에서 규칙 추출 중...]")
+    print(f"   입력: {docx_path}")
     print(f"   출력: {output_dir}")
+    print(f"   기본 규칙: {base_rules_path}")
     
-    # 1. HWPX → JSON 변환
-    converted_data = convert_hwpx_to_json(hwpx_path, output_dir)
-    json_data = converted_data.get('flattened', converted_data)  # 호환성 유지
+    # 0. base 규칙 로드
+    base_rules = {}
+    if Path(base_rules_path).exists():
+        with open(base_rules_path, 'r', encoding='utf-8') as f:
+            base_rules = json.load(f)
+        print(f"\n[기본 규칙 로드 완료] {base_rules_path}")
+    else:
+        print(f"\n[경고] 기본 규칙 파일을 찾을 수 없습니다: {base_rules_path}")
+        print(f"     전체 규칙을 추출합니다.")
     
-    # merged 데이터도 전달
-    if 'merged' in converted_data:
-        json_data['_merged'] = converted_data['merged']
+    # 1. DOCX → JSON 변환
+    ensure_dir(output_dir)
+    converted_data = convert_docx_to_json(docx_path, output_dir)
+    # convert_docx_to_json은 {'flattened': json_path} 반환
+    json_path = converted_data.get('flattened')
+    if json_path:
+        # JSON 파일 경로를 읽어서 로드
+        with open(json_path, 'r', encoding='utf-8') as f:
+            json_data = json.load(f)
+    else:
+        # 직접 Dict 반환인 경우
+        json_data = converted_data
     
     # 2. 규칙 추출
     print("\n[서식 규칙 추출 중...]")
     rules = extract_rules(json_data)
+    company_rules_dict = rules.to_dict()
     
-    # 3. 규칙 저장
-    rules_path = Path(output_dir) / "rules.json"
-    write_json(rules.to_dict(), str(rules_path))
+    # 3. base와 비교하여 차이점 추출
+    if base_rules:
+        print("\n[기본 규칙과 비교 중...]")
+        differences = extract_differences(base_rules, company_rules_dict)
+        
+        # 차이점만 저장
+        custom_rules_path = Path(output_dir) / "custom_rules.json"
+        save_custom_rules(differences, str(custom_rules_path))
+        
+        print(f"\n[규칙 추출 완료!]")
+        print(f"   회사별 규칙 (차이점만): {custom_rules_path}")
+        
+        # 차이점 요약 출력
+        if differences:
+            print(f"\n[발견된 차이점 요약:]")
+            if 'font' in differences:
+                print(f"   - 폰트: {differences.get('font', {}).get('name', 'N/A')}")
+            if 'layout' in differences:
+                layout = differences.get('layout', {})
+                if 'margin_top' in layout or 'margin_left' in layout:
+                    print(f"   - 여백: {layout}")
+            if 'styles' in differences:
+                print(f"   - 스타일: 제목/본문 크기 등")
+        else:
+            print(f"\n[참고] base 규칙과 차이점이 없습니다. (회사 문서가 base 규칙을 따르고 있음)")
+            print(f"     custom_rules.json 파일은 거의 비어있거나 메타데이터만 포함됩니다.")
+            print(f"     사용 시: base + custom_rules = 전체 규칙이 됩니다.")
+    else:
+        # base 규칙이 없으면 전체 규칙 저장 (기존 방식, 호환성 유지)
+        rules_path = Path(output_dir) / "rules.json"
+        write_json(company_rules_dict, str(rules_path))
+        print(f"\n[규칙 추출 완료!]")
+        print(f"   규칙 파일: {rules_path}")
+        print(f"   (참고: base_public_v4.json을 사용하면 차이점만 저장됩니다)")
     
-    print(f"\n[규칙 추출 완료!]")
-    print(f"   규칙 파일: {rules_path}")
-    print(f"\n[추출된 규칙:]")
+    print(f"\n[추출된 규칙 요약:]")
     print(f"   - 폰트: {rules.font.name}, {rules.font.size}pt")
     print(f"   - 띄어쓰기: {rules.spacing.word_spacing}")
     print(f"   - 들여쓰기: {rules.indentation.first_line_indent}")
@@ -66,76 +120,86 @@ def mode_extract(hwpx_path: str, output_dir: str):
             print(f"\n[금칙어 발견:] {found}")
 
 
-def mode_apply(text_path: str, rules_path: str, output_path: str):
-    """모드 2: 텍스트에 규칙 적용하여 HWPX 생성 (json_to_hwpx.py 활용)"""
-    print("\n[텍스트에 규칙 적용 중... (json_to_hwpx.py 활용)]")
+def mode_apply(text_path: str, rules_path: str, output_path: str, base_rules_path: str = "base_public_v4.json"):
+    """
+    모드 2: 텍스트에 규칙 적용하여 DOCX 생성
+    
+    Args:
+        text_path: 입력 텍스트 파일 경로
+        rules_path: 회사별 규칙 JSON 파일 경로 (custom_rules.json 또는 전체 rules.json)
+        output_path: 출력 DOCX 파일 경로
+        base_rules_path: 기본 규칙 파일 경로 (기본값: base_public_v4.json)
+    """
+    print("\n[텍스트에 규칙 적용 중...]")
     print(f"   텍스트: {text_path}")
-    print(f"   규칙: {rules_path}")
+    print(f"   회사 규칙: {rules_path}")
+    print(f"   기본 규칙: {base_rules_path}")
     print(f"   출력: {output_path}")
     
-    # 텍스트 파일 읽기
-    with open(text_path, 'r', encoding='utf-8') as f:
-        text_content = f.read()
+    # 규칙 병합: base + 회사별 규칙
+    print("\n[규칙 병합 중...]")
+    final_rules = load_and_merge_rules(base_rules_path, rules_path)
     
-    # 규칙 파일 읽기
-    with open(rules_path, 'r', encoding='utf-8') as f:
-        rules = json.load(f)
+    if not final_rules:
+        print(f"   ⚠️ 규칙 로드 실패. 회사 규칙 파일만 사용합니다.")
+        with open(rules_path, 'r', encoding='utf-8') as f:
+            final_rules = json.load(f)
+    else:
+        print(f"   [완료] 규칙 병합 완료 (base + 회사별 규칙)")
     
-    # 텍스트에 규칙 적용
-    print("\n[텍스트에 규칙 적용 중...]")
-    from apply_rules_to_text import RuleApplier
-    applier = RuleApplier(rules)
-    modified_text, stats = applier.apply(text_content)
-    print(f"  수정된 줄: {len(stats['changes'])}개")
+    # 병합된 규칙을 임시 파일로 저장 (json_to_docx가 파일 경로를 받음)
+    import tempfile
+    with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False, encoding='utf-8') as f:
+        json.dump(final_rules, f, ensure_ascii=False, indent=2)
+        temp_rules_path = f.name
     
-    # 템플릿 HWPX 경로 (기본값)
-    template_hwpx = 'input/sample.hwpx'
-    if not Path(template_hwpx).exists():
-        print(f"  ⚠️ 템플릿 파일을 찾을 수 없습니다: {template_hwpx}")
-        print(f"     템플릿 파일을 준비하거나 경로를 확인해주세요.")
-        return
-    
-    # json_to_hwpx.py 활용하여 생성
-    from converter.json_based_hwpx import create_hwpx_from_text_with_json_converter
-    create_hwpx_from_text_with_json_converter(
-        modified_text,
-        template_hwpx,
-        output_path,
-        rules
-    )
+    try:
+        # DOCX 생성
+        print("\n[DOCX 생성 중...]")
+        from converter.json_to_docx import json_to_docx
+        json_to_docx(
+            rules_path=temp_rules_path,
+            text_path=text_path,
+            out_path=output_path,
+            use_normalizer=True
+        )
+        print(f"\n[완료] DOCX 파일 생성: {output_path}")
+    finally:
+        # 임시 파일 삭제
+        Path(temp_rules_path).unlink(missing_ok=True)
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description="HWPX 보고서 형식 자동화 시스템",
+        description="DOCX 보고서 형식 자동화 시스템",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 예시:
-  # 1단계: HWPX에서 규칙 추출
-  python main.py extract input.hwpx output_dir/
+  # 1단계: DOCX에서 규칙 추출
+  python main.py extract input.docx output_dir/
   
-  # 2단계: 텍스트에 규칙 적용
-  python main.py apply input.txt rules.json output.hwpx
+  # 2단계: 텍스트에 규칙 적용하여 DOCX 생성
+  python main.py apply input.txt output_dir/custom_rules.json output.docx
         """
     )
     
     subparsers = parser.add_subparsers(dest='mode', help='작업 모드')
     
     # extract 모드
-    parser_extract = subparsers.add_parser('extract', help='HWPX에서 규칙 추출')
-    parser_extract.add_argument('hwpx', help='입력 HWPX 파일')
+    parser_extract = subparsers.add_parser('extract', help='DOCX에서 규칙 추출')
+    parser_extract.add_argument('docx', help='입력 DOCX 파일')
     parser_extract.add_argument('output', help='출력 디렉토리')
     
     # apply 모드
-    parser_apply = subparsers.add_parser('apply', help='텍스트에 규칙 적용')
+    parser_apply = subparsers.add_parser('apply', help='텍스트에 규칙 적용하여 DOCX 생성')
     parser_apply.add_argument('text', help='입력 텍스트 파일')
-    parser_apply.add_argument('rules', help='규칙 JSON 파일')
-    parser_apply.add_argument('output', help='출력 HWPX 파일')
+    parser_apply.add_argument('rules', help='규칙 JSON 파일 (custom_rules.json 또는 rules.json)')
+    parser_apply.add_argument('output', help='출력 DOCX 파일')
     
     args = parser.parse_args()
     
     if args.mode == 'extract':
-        mode_extract(args.hwpx, args.output)
+        mode_extract(args.docx, args.output)
     elif args.mode == 'apply':
         mode_apply(args.text, args.rules, args.output)
     else:

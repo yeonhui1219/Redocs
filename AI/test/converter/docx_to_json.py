@@ -96,6 +96,28 @@ def _extract_paragraphs(doc_root: ET.Element, styles_map: Dict[str, Dict[str, An
                     name = east or ascii_ or hAnsi
                     if name:
                         r_obj.setdefault('font', {})['name'] = name
+            
+            # 스타일 상속 처리: run에 폰트명이 없으면 상위 스타일에서 상속
+            if 'font' not in r_obj or 'name' not in r_obj.get('font', {}):
+                # 1단계: 문단 스타일(pStyleDef)에서 상속
+                if 'pStyleDef' in p_obj and 'font' in p_obj['pStyleDef']:
+                    if 'name' in p_obj['pStyleDef']['font']:
+                        r_obj.setdefault('font', {})['name'] = p_obj['pStyleDef']['font']['name']
+                
+                # 2단계: 문단 스타일에도 없으면 Normal 스타일(styles.a)에서 상속
+                elif 'a' in styles_map and 'font' in styles_map['a']:
+                    if 'name' in styles_map['a']['font']:
+                        r_obj.setdefault('font', {})['name'] = styles_map['a']['font']['name']
+            
+            # 폰트 크기도 상속 (없으면)
+            if 'font' in r_obj and 'size' not in r_obj['font']:
+                if 'pStyleDef' in p_obj and 'font' in p_obj['pStyleDef']:
+                    if 'size' in p_obj['pStyleDef']['font']:
+                        r_obj['font']['size'] = p_obj['pStyleDef']['font']['size']
+                elif 'a' in styles_map and 'font' in styles_map['a']:
+                    if 'size' in styles_map['a']['font']:
+                        r_obj.setdefault('font', {})['size'] = styles_map['a']['font']['size']
+            
             p_obj['runs'].append(r_obj)
 
         # 문단 전체 텍스트 캐시

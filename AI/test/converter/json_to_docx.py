@@ -92,93 +92,129 @@ def load_style_rules(rules_path: str) -> Dict[str, Dict[str, Any]]:
     with open(rules_path, 'r', encoding='utf-8') as f:
         rules = json.load(f)
     
-    # 새로운 구조 지원: font, fonts_by_style, styles.body_text 등
-    base_font = rules.get('font', {})
-    fonts_by_style = rules.get('fonts_by_style', {})
+    # 기본 폰트 정보 추출 (여러 경로 시도)
+    default_font_name = "맑은 고딕"
+    default_font_size = 11
+    
+    # 1순위: rules['font'] (단수) - custom_rules에서 추출된 폰트
+    if 'font' in rules and isinstance(rules['font'], dict):
+        font_info = rules['font']
+        default_font_name = font_info.get('name', default_font_name)
+        default_font_size = font_info.get('size', default_font_size)
+    
+    # 2순위: rules['typography']['body']['font'] - base_public_v4.json 구조
+    elif 'typography' in rules:
+        typo = rules['typography']
+        if 'body' in typo and isinstance(typo['body'], dict):
+            body_font = typo['body'].get('font')
+            if body_font:
+                default_font_name = body_font if isinstance(body_font, str) else body_font.get('name', default_font_name)
+    
+    # 3순위: rules['fonts']['body'] (구형 호환)
+    elif 'fonts' in rules:
+        fonts = rules['fonts']
+        if 'body' in fonts and isinstance(fonts['body'], dict):
+            default_font_name = fonts['body'].get('name', default_font_name)
+    
+    # 스타일별 폰트 크기 추출
     styles = rules.get('styles', {})
-    fonts_by_script = rules.get('fonts_by_script', {})
     
-    # 기본 폰트 이름 (fonts_by_script.KR > font.name > 기본값)
-    default_font_name = (
-        fonts_by_script.get('KR', {}).get('name') or 
-        base_font.get('name') or 
-        "맑은 고딕"
-    )
-    # Unknown 처리
-    if default_font_name == "Unknown":
-        default_font_name = base_font.get('name') or "맑은 고딕"
+    heading1_size = default_font_size + 3
+    heading2_size = default_font_size + 2
+    heading3_size = default_font_size
+    body_size = default_font_size
     
-    # BodyText 폰트 정보
-    body_text_style = fonts_by_style.get('BodyText', {})
-    body_text_config = styles.get('body_text', {})
+    if isinstance(styles, dict):
+        if 'heading1' in styles and isinstance(styles['heading1'], dict):
+            h1 = styles['heading1']
+            heading1_size = h1.get('font_size', heading1_size)
+        if 'heading2' in styles and isinstance(styles['heading2'], dict):
+            h2 = styles['heading2']
+            heading2_size = h2.get('font_size', heading2_size)
+        if 'heading3' in styles and isinstance(styles['heading3'], dict):
+            h3 = styles['heading3']
+            heading3_size = h3.get('font_size', heading3_size)
+        if 'body_text' in styles and styles['body_text'] is not None:
+            body_text = styles['body_text']
+            if isinstance(body_text, dict):
+                body_size = body_text.get('font_size', body_text.get('size', body_size))
     
-    body_font_name = body_text_style.get('name') or default_font_name
-    if body_font_name == "Unknown":
-        body_font_name = default_font_name
+    # body_text 폰트 크기가 없으면 기본 폰트 크기 사용
+    if body_size == default_font_size:
+        # styles.body_text.font_size 또는 fonts_by_style 확인
+        fonts_by_style = rules.get('fonts_by_style')
+        if fonts_by_style and 'BodyText' in fonts_by_style:
+            body_style = fonts_by_style['BodyText']
+            if isinstance(body_style, dict):
+                body_size = body_style.get('size', body_style.get('font_size', body_size))
+        # styles.body_text 직접 확인
+        if isinstance(styles, dict) and 'body_text' in styles:
+            body_text = styles['body_text']
+            if isinstance(body_text, dict):
+                body_size = body_text.get('font_size', body_text.get('size', body_size))
     
-    # 본문 크기 우선순위: styles.body_text.size > styles.body_text.font_size > base_font.size
-    # ⚠️ fonts_by_style.BodyText.size는 비정상적으로 작은 값(1pt)이 있을 수 있으므로 사용하지 않음
-    body_font_size = (
-        body_text_config.get('size') or 
-        body_text_config.get('font_size') or 
-        base_font.get('size', 10)
-    )
-    
-    # 최종 안전장치: 8pt 미만이면 기본값 10pt로 설정
-    if body_font_size < 8:
-        body_font_size = 10
-    
-    # 디버깅 출력
-    if body_text_style.get('size', 0) < 8:
-        print(f"   [경고] fonts_by_style.BodyText.size({body_text_style.get('size')}pt)는 너무 작아서 무시하고, 본문 크기 {body_font_size}pt를 사용합니다.")
-    
-    # Heading1 폰트 정보
-    heading1_style = fonts_by_style.get('Heading1', {})
-    heading1_config = styles.get('heading1', {})
-    
-    heading1_font_name = heading1_style.get('name') or default_font_name
-    if heading1_font_name == "Unknown":
-        heading1_font_name = default_font_name
-    heading1_font_size = heading1_config.get('font_size') or heading1_style.get('size', 26)
+    # 안전성 체크: 폰트 크기가 너무 작으면 최소값 보정
+    if body_size < 8:
+        body_size = max(8, default_font_size if default_font_size >= 8 else 10)
     
     # Word 출력용 기본 스타일
     docx_style = {
         "meta": {
             "font": {
-                "name": body_font_name,
-                "size": body_font_size,
+                "name": default_font_name,
+                "size": body_size,
                 "bold": False
             },
             "para": {"align": "LEFT", "spacing_before": 0, "spacing_after": 0}
         },
         "Heading1": {
             "font": {
-                "name": heading1_font_name,
-                "size": heading1_font_size,
-                "bold": heading1_config.get('bold', True)
+                "name": default_font_name,
+                "size": heading1_size,
+                "bold": styles.get('heading1', {}).get('bold', True) if isinstance(styles, dict) else True
             },
             "para": {
-                "align": heading1_config.get('align', 'LEFT').upper(),
+                "align": styles.get('heading1', {}).get('align', 'LEFT').upper() if isinstance(styles, dict) else "LEFT",
                 "spacing_before": 8,
                 "spacing_after": 4
             }
         },
-        "BodyText": {
+        "Heading2": {
             "font": {
-                "name": body_font_name,
-                "size": body_font_size,
-                "bold": body_text_config.get('bold', False)
+                "name": default_font_name,
+                "size": heading2_size,
+                "bold": styles.get('heading2', {}).get('bold', True) if isinstance(styles, dict) else True
             },
             "para": {
-                "align": body_text_config.get('align', 'JUSTIFY').upper(),
-                "spacing_before": 0,
+                "align": styles.get('heading2', {}).get('align', 'LEFT').upper() if isinstance(styles, dict) else "LEFT",
+                "spacing_before": 6,
                 "spacing_after": 3
             }
         },
+        "Heading3": {
+            "font": {
+                "name": default_font_name,
+                "size": heading3_size,
+                "bold": styles.get('heading3', {}).get('bold', True) if isinstance(styles, dict) else True
+            },
+            "para": {
+                "align": styles.get('heading3', {}).get('align', 'LEFT').upper() if isinstance(styles, dict) else "LEFT",
+                "spacing_before": 4,
+                "spacing_after": 2
+            }
+        },
+        "BodyText": {
+            "font": {
+                "name": default_font_name,
+                "size": body_size,
+                "bold": False
+            },
+            "para": {"align": "JUSTIFY", "spacing_before": 0, "spacing_after": 3}
+        },
         "List": {
             "font": {
-                "name": body_font_name,
-                "size": body_font_size,
+                "name": default_font_name,
+                "size": body_size,
                 "bold": False
             },
             "para": {"align": "LEFT", "indent": 20, "spacing_after": 2},
@@ -267,9 +303,9 @@ def main():
     rules_path, text_path, out_path = sys.argv[1], sys.argv[2], sys.argv[3]
     try:
         path = json_to_docx(rules_path, text_path, out_path, use_normalizer=True)
-        print(f"[완료] Word 파일 생성: {path}")
+        print(f"✅ Word 파일 생성: {path}")
     except Exception as e:
-        print(f"[오류] {e}")
+        print(f"❌ 오류: {e}")
         sys.exit(1)
 
 
