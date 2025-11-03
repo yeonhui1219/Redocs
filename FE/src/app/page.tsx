@@ -8,7 +8,6 @@ import { useDraftStore } from '@/store/draftStore';
 import DraftingPanel from '@/components/DraftingPanel';
 import EditorPanel from '@/components/EditorPanel';
 import CorrectionPanel from '@/components/CorrectionPanel';
-import StyleManager from '@/components/StyleManager';
 
 export default function App() {
   
@@ -133,7 +132,6 @@ export default function App() {
         )}
 
       </div>
-      <StyleManager />
     </main>
   );
 }

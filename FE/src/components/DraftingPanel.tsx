@@ -3,19 +3,6 @@
 
 import React, { useRef } from 'react';
 import { useDraftStore } from '@/store/draftStore';
-import { PanelStyle } from '@/types';
-
-// 스타일을 반환하는 함수
-const getStyleClasses = (style: PanelStyle) => {
-  switch (style) {
-    case 'card':
-      return 'bg-white rounded-2xl shadow-xl border-4 border-blue-500';
-    case 'compact':
-      return 'bg-gray-50 rounded-md border border-gray-300';
-    default:
-      return 'bg-white rounded-lg shadow-lg';
-  }
-};
 
 export default function DraftingPanel() {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -31,7 +18,6 @@ export default function DraftingPanel() {
     draft, setDraft,
     uploadedFileName,
     setUploadedFileInfo, // `handleFile` 대신 `setUploadedFileInfo`를 가져옵니다.
-    panelStyles
   } = useDraftStore();
 
   // 파일을 백엔드에 업로드하는 새 함수
@@ -95,10 +81,8 @@ export default function DraftingPanel() {
     }
   };
 
-  const styleClasses = getStyleClasses(panelStyles.drafting);
-
   return (
-    <div className={`lg:col-span-12 flex flex-col h-full ${styleClasses}`}>
+    <div className={`lg:col-span-12 flex flex-col h-full bg-white rounded-lg shadow-lg`}>
       <div className="p-5 border-b border-gray-200">
         <h2 className="text-xl font-bold text-gray-800">새 문서 시작하기</h2>
       </div>

@@ -3,27 +3,12 @@
 
 import React from 'react';
 import { useDraftStore } from '@/store/draftStore';
-import { PanelStyle } from '@/types';
-
-// 스타일을 반환하는 함수
-const getStyleClasses = (style: PanelStyle) => {
-  switch (style) {
-    case 'card':
-      return 'bg-white rounded-2xl shadow-xl border-4 border-green-500';
-    case 'compact':
-      return 'bg-gray-50 rounded-md border border-gray-300';
-    default:
-      return 'bg-white rounded-lg shadow-lg';
-  }
-};
 
 export default function EditorPanel() {
-  const { uploadedFileName, previewDate, fileUrl, draft, panelStyles } = useDraftStore();
-
-  const styleClasses = getStyleClasses(panelStyles.editor);
+  const { uploadedFileName, previewDate, fileUrl, draft } = useDraftStore();
 
   return (
-    <div className={`lg:col-span-8 flex flex-col h-full ${styleClasses}`}>
+    <div className={`lg:col-span-8 flex flex-col h-full bg-white rounded-lg shadow-lg`}>
       <div className="p-5 border-b border-gray-200 flex justify-between items-center">
         <h2 className="text-xl font-bold text-gray-800">
           {uploadedFileName ? `문서 보기: ${uploadedFileName}` : '미리보기'}

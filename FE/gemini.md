@@ -13,9 +13,11 @@
     docker run -i -t -d -p 8080:80 -e JWT_ENABLED=true -e JWT_SECRET=my-secret-key -e DOC_SERVER_ALLOW_PRIVATE_IP_ADDRESS=true --restart=always onlyoffice/documentserver
     ```
 
-3.  **CORS 프록시 서버 실행**:
+3.  **백엔드 서버 실행**:
+    `backend` 디렉토리로 이동하여 FastAPI 서버를 실행합니다.
     ```bash
-    python cors_server.py
+    cd backend
+    uvicorn main:app --reload --host 0.0.0.0 --port 8001
     ```
 
 이 문서는 AI 어시스턴트가 이 프로젝트의 구조와 규칙을 이해하고, 더 효과적으로 지원하기 위해 작성되었습니다.
@@ -136,3 +138,95 @@
     1. **`draftStore.ts` & `types/index.ts`**: 스크립트 로드 상태를 관리하기 위한 `isScriptLoaded` 상태와 `setScriptLoaded` 액션을 추가했습니다.
     2. **`layout.tsx`**: `next/script`의 `onLoad` 콜백을 사용하여 스크립트 로드가 완료되면 `isScriptLoaded` 상태를 `true`로 설정하도록 수정했습니다. 이를 위해 `layout.tsx`를 클라이언트 컴포넌트(`'use client'`)로 전환했습니다.
     3. **`page.tsx`**: 편집기 초기화 `useEffect` 훅이 `isScriptLoaded`가 `true`일 때만 실행되도록 조건을 추가하여, 스크립트가 완전히 로드된 후에만 편집기를 생성하도록 보장했습니다.
+
+## 8. 배포 가이드 (Deployment Guide)
+
+실제 서비스 환경(`k13e109.p.ssafy.io`)에 배포할 때 필요한 주요 변경 사항입니다.
+
+### 1. 프론트엔드 주소 변경 (`.tsx` 파일)
+
+- **대상 파일**: `src/app/page.tsx`, `src/app/layout.tsx`
+- **도메인**: 모든 `localhost` 또는 `192.168.x.x` 같은 로컬 주소는 `k13e109.p.ssafy.io` 기반의 주소로 변경되어야 합니다.
+
+#### `src/app/page.tsx`
+
+1.  **API 요청 주소 변경**:
+    -   **기존 (로컬)**: `http://localhost:8001/upload`
+    -   **변경 (배포)**: `/api/upload` (상대 경로) 또는 `http://k13e109.p.ssafy.io/api/upload`
+        ```typescript
+        const uploadResponse = await fetch('/api/upload', { /* ... */ });
+        ```
+
+2.  **OnlyOffice Config 주소 변경**:
+    -   `document.url`: 백엔드에서 `http://k13e109.p.ssafy.io/uploads/FILENAME.docx` 형식의 완전한 URL을 반환해야 합니다.
+    -   `editorConfig.callbackUrl`: Nginx를 통해 외부에서 접근 가능한 주소로 변경합니다.
+        ```typescript
+        const config = {
+            "document": {
+                "url": documentInfo.fileUrl, // BE가 반환하는 값
+                // ...
+            },
+            "editorConfig": {
+                "callbackUrl": "http://k13e109.p.ssafy.io/api/onlyoffice/callback",
+                // ...
+            },
+            // ...
+        };
+        ```
+
+#### `src/app/layout.tsx`
+
+1.  **OnlyOffice API 스크립트 주소 변경**:
+    -   **기존 (로컬)**: `http://localhost:8080/.../api.js`
+    -   **변경 (배포)**: `http://k13e109.p.ssafy.io/onlyoffice/web-apps/apps/api/documents/api.js`
+        ```jsx
+        <Script src="http://k13e109.p.ssafy.io/onlyoffice/web-apps/apps/api/documents/api.js" ... />
+        ```
+
+### 2. OnlyOffice Docker 실행 명령어 (배포용)
+
+- `DOC_SERVER_ALLOW_PRIVATE_IP_ADDRESS` 옵션은 Nginx가 프록시 역할을 하므로 더 이상 필요하지 않습니다.
+- `JWT_SECRET`은 실제 프로덕션 환경에 맞는 강력한 비밀 키로 변경해야 합니다.
+
+#### 기본 명령어
+```bash
+docker run -i -t -d -p 8080:80 \
+  -e JWT_ENABLED=true \
+  -e JWT_SECRET=my-production-secret-key \
+  --restart=always onlyoffice/documentserver
+```
+
+#### 한글 폰트 적용 명령어
+
+로컬의 폰트 폴더(예: `my-fonts`)를 컨테이너 내부로 마운트하여 한글 폰트를 적용할 수 있습니다.
+
+1.  **폰트 폴더 마운트하여 컨테이너 실행**:
+    -   `-v "<호스트 경로>":"<컨테이너 경로>"` 옵션을 추가합니다.
+    -   예: `-v "C:\path\to\my-fonts":/usr/share/fonts/my-fonts`
+
+    ```bash
+    docker run -i -t -d -p 8080:80 \
+      -v "C:\Users\SSAFY\Desktop\1027_dev\S13P31E109\FE\my-fonts":/usr/share/fonts/my-fonts \
+      -e JWT_ENABLED=true \
+      -e JWT_SECRET=my-production-secret-key \
+      --restart=always onlyoffice/documentserver
+    ```
+
+2.  **컨테이너 내에서 폰트 캐시 갱신**:
+    컨테이너가 실행된 후, 아래 명령어를 통해 서버가 새 폰트를 인식하도록 합니다. (`<container_id>`는 `docker ps`로 확인)
+
+    ```bash
+    docker exec d65949ed6645 documentserver-generate-allfonts.sh
+
+### 3. 새로운 글꼴 추가 시
+
+`my-fonts` 폴더에 새로운 글꼴 파일(.ttf, .otf 등)을 추가한 경우, OnlyOffice 편집기에서 해당 글꼴을 인식하고 사용하려면 다음 단계를 따르세요:
+
+1.  **새 글꼴 파일 추가**: `C:\Users\SSAFY\Desktop\1027_dev\S13P31E109\FE\my-fonts` 경로에 새 글꼴 파일을 복사합니다.
+2.  **폰트 캐시 갱신**: 다음 명령어를 실행하여 OnlyOffice 컨테이너 내부의 폰트 캐시를 갱신합니다.
+    ```bash
+    docker exec d65949ed6645 documentserver-generate-allfonts.sh
+    ```
+    (참고: `d65949ed6645`는 현재 OnlyOffice 컨테이너 ID입니다. 컨테이너가 재시작되면 ID가 변경될 수 있으므로 `docker ps`로 확인 후 사용하세요.)
+3.  **브라우저 새로고침**: 웹 브라우저에서 OnlyOffice 편집기 페이지를 강제로 새로고침(Windows: `Ctrl + Shift + R`, Mac: `Cmd + Shift + R`)하여 캐시를 지우고 변경 사항을 적용합니다.
+    ```

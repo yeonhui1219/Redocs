@@ -1,4 +1,5 @@
 from fastapi import FastAPI, File, UploadFile, HTTPException
+from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from jose import jwt
@@ -11,6 +12,13 @@ import os
 # 1. 기본 설정
 app = FastAPI()
 JWT_SECRET = "my-secret-key"  # Docker 컨테이너에 설정한 비밀키와 반드시 일치해야 합니다.
+
+# --- Upload Endpoint ---
+UPLOAD_DIRECTORY = os.path.join(os.path.dirname(__file__), "uploads")
+# 업로드 폴더를 정적 파일 경로로 마운트합니다.
+# 이제 /uploads/{filename} 으로 파일에 접근할 수 있습니다.
+app.mount("/uploads", StaticFiles(directory=UPLOAD_DIRECTORY), name="uploads")
+
 
 # 2. CORS 미들웨어 설정
 # FE (localhost:3000)에서의 요청을 허용합니다.
@@ -34,9 +42,6 @@ class DocumentConfig(BaseModel):
 class TokenResponse(BaseModel):
     token: str
 
-
-# --- Upload Endpoint ---
-UPLOAD_DIRECTORY = os.path.join(os.path.dirname(__file__), "uploads")
 
 class UploadResponse(BaseModel):
     fileUrl: str
@@ -72,8 +77,9 @@ async def upload_file(file: UploadFile = File(...)):
     
     print(f"✅ File '{original_filename}' uploaded and saved as '{safe_filename}'")
     
-    # OnlyOffice 컨테이너가 접근할 URL (안전한 파일명 사용)
-    file_url = f"http://192.168.65.254:8000/{safe_filename}"
+    # OnlyOffice 컨테이너가 접근할 URL (포트를 8001로 변경)
+    # 경로도 /uploads/ 로 시작하도록 수정
+    file_url = f"http://192.168.65.254:8001/uploads/{safe_filename}"
     
     # OnlyOffice가 사용할 고유 키 (안전한 파일명 사용)
     file_key = f"{safe_filename}_{datetime.now().timestamp()}"
@@ -109,4 +115,4 @@ def generate_token(config: DocumentConfig):
 # 5. 서버 실행 (개발용)
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8001) # 8000번 포트는 파일서버가 사용하므로 8001번 사용
+    uvicorn.run(app, host="0.0.0.0", port=8001)

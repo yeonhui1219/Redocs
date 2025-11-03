@@ -4,7 +4,6 @@
 import React, { useState } from 'react';
 import { useDraftStore } from '@/store/draftStore';
 import CorrectionModal from './CorrectionModal';
-import { PanelStyle } from '@/types';
 
 // Tier 2 데이터 구조 정의
 interface CorrectionStats {
@@ -19,18 +18,6 @@ interface CorrectionStats {
   };
 }
 
-// 스타일을 반환하는 함수
-const getStyleClasses = (style: PanelStyle) => {
-  switch (style) {
-    case 'card':
-      return 'bg-white rounded-2xl shadow-xl border-4 border-red-500';
-    case 'compact':
-      return 'bg-gray-50 rounded-md border border-gray-300';
-    default:
-      return 'bg-white rounded-lg shadow-lg';
-  }
-};
-
 export default function CorrectionPanel() {
   const {
     score,
@@ -41,7 +28,6 @@ export default function CorrectionPanel() {
     isAutoCorrect,
     setIsAutoCorrect,
     setViewMode,
-    panelStyles
   } = useDraftStore();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -77,10 +63,8 @@ export default function CorrectionPanel() {
 
   const toggleAutoCorrect = () => setIsAutoCorrect(!isAutoCorrect);
 
-  const styleClasses = getStyleClasses(panelStyles.correction);
-
   return (
-    <div className={`lg:col-span-4 flex flex-col h-full ${styleClasses}`}>
+    <div className={`lg:col-span-4 flex flex-col h-full bg-white rounded-lg shadow-lg`}>
       <div className="p-5 border-b border-gray-200 flex justify-between items-center gap-2">
         <h2 className="text-xl font-bold text-gray-800 whitespace-nowrap">AI 교정 내용</h2>
         <div className='flex gap-2'>
