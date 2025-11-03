@@ -32,7 +32,13 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-web'
 
 //    Spring Boot DevTools: 자동 리로드, 빠른 개발환경 지원 (개발용 전용)
+    implementation 'javax.xml.bind:jaxb-api:2.3.1'
+    implementation 'com.sun.xml.bind:jaxb-impl:2.3.3'
+    implementation 'com.sun.xml.bind:jaxb-core:2.3.0.1'
+    implementation 'javax.activation:activation:1.1.1'
+
     developmentOnly 'org.springframework.boot:spring-boot-devtools'
+    implementation 'org.docx4j:docx4j-JAXB-ReferenceImpl:8.3.7'
 
 //    Lombok: 보일러플레이트 코드 자동 생성 (getter/setter, 생성자 등)
     compileOnly 'org.projectlombok:lombok'

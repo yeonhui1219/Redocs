@@ -1,0 +1,208 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:w15="http://schemas.microsoft.com/office/word/2012/wordml" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:a14="http://schemas.microsoft.com/office/drawing/2010/main" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:wp14="http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:sl="http://schemas.openxmlformats.org/schemaLibrary/2006/main" xmlns:wne="http://schemas.microsoft.com/office/word/2006/wordml" xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:cdr="http://schemas.openxmlformats.org/drawingml/2006/chartDrawing" xmlns:c14="http://schemas.microsoft.com/office/drawing/2007/8/2/chart" xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture" xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:dsp="http://schemas.microsoft.com/office/drawing/2008/diagram" xmlns:xvml="urn:schemas-microsoft-com:office:excel" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w10="urn:schemas-microsoft-com:office:word" xmlns:pvml="urn:schemas-microsoft-com:office:powerpoint" xmlns:cppr="http://schemas.microsoft.com/office/2006/coverPageProps" xmlns:odx="http://opendope.org/xpaths" xmlns:odc="http://opendope.org/conditions" xmlns:odq="http://opendope.org/questions" xmlns:oda="http://opendope.org/answers" xmlns:odi="http://opendope.org/components" xmlns:odgm="http://opendope.org/SmartArt/DataHierarchy" xmlns:b="http://schemas.openxmlformats.org/officeDocument/2006/bibliography" xmlns:msink="http://schemas.microsoft.com/ink/2010/main" xmlns:cdr14="http://schemas.microsoft.com/office/drawing/2010/chartDrawing" xmlns:c15="http://schemas.microsoft.com/office/drawing/2012/chart" xmlns:cs="http://schemas.microsoft.com/office/drawing/2012/chartStyle" xmlns:ns38="http://www.w3.org/1998/Math/MathML" xmlns:ns39="http://www.w3.org/2003/InkML" xmlns:a13cmd="http://schemas.microsoft.com/office/drawing/2013/main/command" xmlns:cx="http://schemas.microsoft.com/office/drawing/2014/chartex" xmlns:c16="http://schemas.microsoft.com/office/drawing/2014/chart" xmlns:dgm1611="http://schemas.microsoft.com/office/drawing/2016/11/diagram" xmlns:c173="http://schemas.microsoft.com/office/drawing/2017/03/chart" xmlns:am3d="http://schemas.microsoft.com/office/drawing/2017/model3d" xmlns:an18="http://schemas.microsoft.com/office/drawing/2018/animation" xmlns:anam3d="http://schemas.microsoft.com/office/drawing/2018/animation/model3d" xmlns:iact="http://schemas.microsoft.com/office/powerpoint/2014/inkAction" xmlns:thm15="http://schemas.microsoft.com/office/thememl/2012/main" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" xmlns:wpc="http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas" xmlns:wpg="http://schemas.microsoft.com/office/word/2010/wordprocessingGroup" xmlns:w16se="http://schemas.microsoft.com/office/word/2015/wordml/symex" xmlns:w16cid="http://schemas.microsoft.com/office/word/2016/wordml/cid" xmlns:wetp="http://schemas.microsoft.com/office/webextensions/taskpanes/2010/11" xmlns:we="http://schemas.microsoft.com/office/webextensions/webextension/2010/11" xmlns:comp="http://schemas.openxmlformats.org/drawingml/2006/compatibility" xmlns:lc="http://schemas.openxmlformats.org/drawingml/2006/lockedCanvas" xmlns:dgm14="http://schemas.microsoft.com/office/drawing/2010/diagram" xmlns:a15="http://schemas.microsoft.com/office/drawing/2012/main" xmlns:pic14="http://schemas.microsoft.com/office/drawing/2010/picture" xmlns:c16ac="http://schemas.microsoft.com/office/drawing/2014/chart/ac" xmlns:a16="http://schemas.microsoft.com/office/drawing/2014/main" xmlns:a1611="http://schemas.microsoft.com/office/drawing/2016/11/main" xmlns:dgm1612="http://schemas.microsoft.com/office/drawing/2016/12/diagram" xmlns:a16svg="http://schemas.microsoft.com/office/drawing/2016/SVG/main" xmlns:adec="http://schemas.microsoft.com/office/drawing/2017/decorative" xmlns:a18hc="http://schemas.microsoft.com/office/drawing/2018/hyperlinkcolor" xmlns:wp15="http://schemas.microsoft.com/office/word/2012/wordprocessingDrawing">
+    <w:abstractNum w:abstractNumId="0">
+        <w:nsid w:val="16892FB7"/>
+        <w:multiLevelType w:val="hybridMultilevel"/>
+        <w:tmpl w:val="5A4EB96A"/>
+        <w:lvl w:ilvl="0" w:tplc="0C090001">
+            <w:start w:val="1"/>
+            <w:numFmt w:val="bullet"/>
+            <w:lvlText w:val=""/>
+            <w:lvlJc w:val="left"/>
+            <w:pPr>
+                <w:ind w:left="720" w:hanging="360"/>
+            </w:pPr>
+            <w:rPr>
+                <w:rFonts w:hint="default" w:ascii="Symbol" w:hAnsi="Symbol"/>
+            </w:rPr>
+        </w:lvl>
+        <w:lvl w:ilvl="1" w:tplc="0C090003" w:tentative="true">
+            <w:start w:val="1"/>
+            <w:numFmt w:val="bullet"/>
+            <w:lvlText w:val="o"/>
+            <w:lvlJc w:val="left"/>
+            <w:pPr>
+                <w:ind w:left="1440" w:hanging="360"/>
+            </w:pPr>
+            <w:rPr>
+                <w:rFonts w:hint="default" w:ascii="Courier New" w:hAnsi="Courier New" w:cs="Courier New"/>
+            </w:rPr>
+        </w:lvl>
+        <w:lvl w:ilvl="2" w:tplc="0C090005" w:tentative="true">
+            <w:start w:val="1"/>
+            <w:numFmt w:val="bullet"/>
+            <w:lvlText w:val=""/>
+            <w:lvlJc w:val="left"/>
+            <w:pPr>
+                <w:ind w:left="2160" w:hanging="360"/>
+            </w:pPr>
+            <w:rPr>
+                <w:rFonts w:hint="default" w:ascii="Wingdings" w:hAnsi="Wingdings"/>
+            </w:rPr>
+        </w:lvl>
+        <w:lvl w:ilvl="3" w:tplc="0C090001" w:tentative="true">
+            <w:start w:val="1"/>
+            <w:numFmt w:val="bullet"/>
+            <w:lvlText w:val=""/>
+            <w:lvlJc w:val="left"/>
+            <w:pPr>
+                <w:ind w:left="2880" w:hanging="360"/>
+            </w:pPr>
+            <w:rPr>
+                <w:rFonts w:hint="default" w:ascii="Symbol" w:hAnsi="Symbol"/>
+            </w:rPr>
+        </w:lvl>
+        <w:lvl w:ilvl="4" w:tplc="0C090003" w:tentative="true">
+            <w:start w:val="1"/>
+            <w:numFmt w:val="bullet"/>
+            <w:lvlText w:val="o"/>
+            <w:lvlJc w:val="left"/>
+            <w:pPr>
+                <w:ind w:left="3600" w:hanging="360"/>
+            </w:pPr>
+            <w:rPr>
+                <w:rFonts w:hint="default" w:ascii="Courier New" w:hAnsi="Courier New" w:cs="Courier New"/>
+            </w:rPr>
+        </w:lvl>
+        <w:lvl w:ilvl="5" w:tplc="0C090005" w:tentative="true">
+            <w:start w:val="1"/>
+            <w:numFmt w:val="bullet"/>
+            <w:lvlText w:val=""/>
+            <w:lvlJc w:val="left"/>
+            <w:pPr>
+                <w:ind w:left="4320" w:hanging="360"/>
+            </w:pPr>
+            <w:rPr>
+                <w:rFonts w:hint="default" w:ascii="Wingdings" w:hAnsi="Wingdings"/>
+            </w:rPr>
+        </w:lvl>
+        <w:lvl w:ilvl="6" w:tplc="0C090001" w:tentative="true">
+            <w:start w:val="1"/>
+            <w:numFmt w:val="bullet"/>
+            <w:lvlText w:val=""/>
+            <w:lvlJc w:val="left"/>
+            <w:pPr>
+                <w:ind w:left="5040" w:hanging="360"/>
+            </w:pPr>
+            <w:rPr>
+                <w:rFonts w:hint="default" w:ascii="Symbol" w:hAnsi="Symbol"/>
+            </w:rPr>
+        </w:lvl>
+        <w:lvl w:ilvl="7" w:tplc="0C090003" w:tentative="true">
+            <w:start w:val="1"/>
+            <w:numFmt w:val="bullet"/>
+            <w:lvlText w:val="o"/>
+            <w:lvlJc w:val="left"/>
+            <w:pPr>
+                <w:ind w:left="5760" w:hanging="360"/>
+            </w:pPr>
+            <w:rPr>
+                <w:rFonts w:hint="default" w:ascii="Courier New" w:hAnsi="Courier New" w:cs="Courier New"/>
+            </w:rPr>
+        </w:lvl>
+        <w:lvl w:ilvl="8" w:tplc="0C090005" w:tentative="true">
+            <w:start w:val="1"/>
+            <w:numFmt w:val="bullet"/>
+            <w:lvlText w:val=""/>
+            <w:lvlJc w:val="left"/>
+            <w:pPr>
+                <w:ind w:left="6480" w:hanging="360"/>
+            </w:pPr>
+            <w:rPr>
+                <w:rFonts w:hint="default" w:ascii="Wingdings" w:hAnsi="Wingdings"/>
+            </w:rPr>
+        </w:lvl>
+    </w:abstractNum>
+    <w:abstractNum w:abstractNumId="1">
+        <w:nsid w:val="7E706046"/>
+        <w:multiLevelType w:val="hybridMultilevel"/>
+        <w:tmpl w:val="336E8F2C"/>
+        <w:lvl w:ilvl="0" w:tplc="0C09000F">
+            <w:start w:val="1"/>
+            <w:numFmt w:val="decimal"/>
+            <w:lvlText w:val="%1."/>
+            <w:lvlJc w:val="left"/>
+            <w:pPr>
+                <w:ind w:left="720" w:hanging="360"/>
+            </w:pPr>
+        </w:lvl>
+        <w:lvl w:ilvl="1" w:tplc="0C090019" w:tentative="true">
+            <w:start w:val="1"/>
+            <w:numFmt w:val="lowerLetter"/>
+            <w:lvlText w:val="%2."/>
+            <w:lvlJc w:val="left"/>
+            <w:pPr>
+                <w:ind w:left="1440" w:hanging="360"/>
+            </w:pPr>
+        </w:lvl>
+        <w:lvl w:ilvl="2" w:tplc="0C09001B" w:tentative="true">
+            <w:start w:val="1"/>
+            <w:numFmt w:val="lowerRoman"/>
+            <w:lvlText w:val="%3."/>
+            <w:lvlJc w:val="right"/>
+            <w:pPr>
+                <w:ind w:left="2160" w:hanging="180"/>
+            </w:pPr>
+        </w:lvl>
+        <w:lvl w:ilvl="3" w:tplc="0C09000F" w:tentative="true">
+            <w:start w:val="1"/>
+            <w:numFmt w:val="decimal"/>
+            <w:lvlText w:val="%4."/>
+            <w:lvlJc w:val="left"/>
+            <w:pPr>
+                <w:ind w:left="2880" w:hanging="360"/>
+            </w:pPr>
+        </w:lvl>
+        <w:lvl w:ilvl="4" w:tplc="0C090019" w:tentative="true">
+            <w:start w:val="1"/>
+            <w:numFmt w:val="lowerLetter"/>
+            <w:lvlText w:val="%5."/>
+            <w:lvlJc w:val="left"/>
+            <w:pPr>
+                <w:ind w:left="3600" w:hanging="360"/>
+            </w:pPr>
+        </w:lvl>
+        <w:lvl w:ilvl="5" w:tplc="0C09001B" w:tentative="true">
+            <w:start w:val="1"/>
+            <w:numFmt w:val="lowerRoman"/>
+            <w:lvlText w:val="%6."/>
+            <w:lvlJc w:val="right"/>
+            <w:pPr>
+                <w:ind w:left="4320" w:hanging="180"/>
+            </w:pPr>
+        </w:lvl>
+        <w:lvl w:ilvl="6" w:tplc="0C09000F" w:tentative="true">
+            <w:start w:val="1"/>
+            <w:numFmt w:val="decimal"/>
+            <w:lvlText w:val="%7."/>
+            <w:lvlJc w:val="left"/>
+            <w:pPr>
+                <w:ind w:left="5040" w:hanging="360"/>
+            </w:pPr>
+        </w:lvl>
+        <w:lvl w:ilvl="7" w:tplc="0C090019" w:tentative="true">
+            <w:start w:val="1"/>
+            <w:numFmt w:val="lowerLetter"/>
+            <w:lvlText w:val="%8."/>
+            <w:lvlJc w:val="left"/>
+            <w:pPr>
+                <w:ind w:left="5760" w:hanging="360"/>
+            </w:pPr>
+        </w:lvl>
+        <w:lvl w:ilvl="8" w:tplc="0C09001B" w:tentative="true">
+            <w:start w:val="1"/>
+            <w:numFmt w:val="lowerRoman"/>
+            <w:lvlText w:val="%9."/>
+            <w:lvlJc w:val="right"/>
+            <w:pPr>
+                <w:ind w:left="6480" w:hanging="180"/>
+            </w:pPr>
+        </w:lvl>
+    </w:abstractNum>
+    <w:num w:numId="1">
+        <w:abstractNumId w:val="1"/>
+    </w:num>
+    <w:num w:numId="2">
+        <w:abstractNumId w:val="0"/>
+    </w:num>
+</w:numbering>
