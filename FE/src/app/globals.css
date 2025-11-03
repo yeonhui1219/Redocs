@@ -4,12 +4,21 @@
   --background: #ffffff;
   --foreground: #171717;
 }
-
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+
+  --color-blue-100: #4e83f9;
+  --color-blue-200: #c3d7ff;
+  --color-blue-300: #4e83f9;
+  --color-blue-400: #4e83f9;
+  --color-blue-500: #4e83f9;
+  --color-blue-600: #4e83f9; /* 메인 */
+  --color-blue-700: #3a70e9; /* hover */
+  --color-blue-800: #2d5ecc; /* active */
+  --color-blue-900: #204ea7; /* deep */
 }
 
 @media (prefers-color-scheme: dark) {
