@@ -1,0 +1,56 @@
+# Python 관련
+*.pyc
+*.pyo
+*.pyd
+__pycache__/
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+
+# 가상환경
+venv/
+env/
+ENV/
+.venv/
+
+# 환경 변수 및 설정 파일
+.env
+.env.local
+.env.*.local
+*.env
+
+# IDE 관련
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# 데이터베이스
+*.db
+*.sqlite
+*.sqlite3
+
+# 로그 파일
+*.log
+logs/
+myapp.log
+
+# FastAPI/uvicorn 관련
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+
+# Alembic (마이그레이션)
+alembic.ini
+migrations/
+
+# 캐시 및 임시 파일
+.cache/
+*.tmp
+temp/
+

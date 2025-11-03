@@ -1,0 +1,45 @@
+plugins {
+    id 'java'
+    id 'org.springframework.boot' version '3.5.7'
+    id 'io.spring.dependency-management' version '1.1.7'
+}
+
+group = 'io.ssafy.p.k13e109'
+version = '0.0.1-SNAPSHOT'
+description = 'redocs'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(17)
+    }
+}
+
+configurations {
+    compileOnly {
+        extendsFrom annotationProcessor
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+
+//    Spring Web: REST API, MVC, JSON 처리 등을 위한 기본 웹 기능 제공
+    implementation 'org.springframework.boot:spring-boot-starter-web'
+
+//    Spring Boot DevTools: 자동 리로드, 빠른 개발환경 지원 (개발용 전용)
+    developmentOnly 'org.springframework.boot:spring-boot-devtools'
+
+//    Lombok: 보일러플레이트 코드 자동 생성 (getter/setter, 생성자 등)
+    compileOnly 'org.projectlombok:lombok'
+    annotationProcessor 'org.projectlombok:lombok'
+
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+}
