@@ -1,6 +1,6 @@
 """
-DOCX 보고서 형식 자동화 시스템
-- DOCX → JSON 변환 및 규칙 추출
+문서 보고서 형식 자동화 시스템
+- DOCX/HWPX → JSON 변환 및 규칙 추출
 - 텍스트 + 규칙 → DOCX 생성
 """
 import argparse
@@ -9,23 +9,35 @@ import json
 from pathlib import Path
 
 from converter.docx_to_json import convert_docx_to_json
+from converter.hwpx_to_json import convert_hwpx_to_json
 from analyzer.rule_extractor import extract_rules
 from analyzer.rules import DocumentRules
 from utils.file_handler import write_json, read_json, ensure_dir
 from utils.rule_merger import load_and_merge_rules, extract_differences, save_custom_rules
 
 
-def mode_extract(docx_path: str, output_dir: str, base_rules_path: str = "base_public_v4.json"):
+def mode_extract(input_path: str, output_dir: str, base_rules_path: str = "base_public_v4.json"):
     """
-    모드 1: DOCX에서 규칙 추출 (base와 비교하여 차이점만 저장)
+    모드 1: DOCX/HWPX에서 규칙 추출 (base와 비교하여 차이점만 저장)
     
     Args:
-        docx_path: 입력 DOCX 파일 경로
+        input_path: 입력 파일 경로 (DOCX 또는 HWPX)
         output_dir: 출력 디렉토리
         base_rules_path: 기본 규칙 파일 경로 (기본값: base_public_v4.json)
     """
-    print("\n[DOCX에서 규칙 추출 중...]")
-    print(f"   입력: {docx_path}")
+    input_file = Path(input_path)
+    file_ext = input_file.suffix.lower()
+    
+    # 파일 형식 확인
+    if file_ext == '.docx':
+        file_type = "DOCX"
+    elif file_ext == '.hwpx':
+        file_type = "HWPX"
+    else:
+        raise ValueError(f"지원하지 않는 파일 형식입니다: {file_ext}. .docx 또는 .hwpx 파일을 사용해주세요.")
+    
+    print(f"\n[{file_type}에서 규칙 추출 중...]")
+    print(f"   입력: {input_path}")
     print(f"   출력: {output_dir}")
     print(f"   기본 규칙: {base_rules_path}")
     
@@ -39,18 +51,30 @@ def mode_extract(docx_path: str, output_dir: str, base_rules_path: str = "base_p
         print(f"\n[경고] 기본 규칙 파일을 찾을 수 없습니다: {base_rules_path}")
         print(f"     전체 규칙을 추출합니다.")
     
-    # 1. DOCX → JSON 변환
+    # 1. 파일 형식에 따라 변환
     ensure_dir(output_dir)
-    converted_data = convert_docx_to_json(docx_path, output_dir)
-    # convert_docx_to_json은 {'flattened': json_path} 반환
-    json_path = converted_data.get('flattened')
-    if json_path:
-        # JSON 파일 경로를 읽어서 로드
-        with open(json_path, 'r', encoding='utf-8') as f:
+    if file_ext == '.docx':
+        converted_data = convert_docx_to_json(input_path, output_dir)
+    else:  # .hwpx
+        converted_data = convert_hwpx_to_json(input_path, output_dir)
+    # 변환 함수는 {'flattened': flattened_data, 'merged': merged_data} 반환
+    flattened = converted_data.get('flattened')
+    
+    # flattened가 데이터 객체인지 파일 경로인지 확인
+    if isinstance(flattened, dict):
+        # 데이터 객체인 경우 바로 사용
+        json_data = flattened
+    elif isinstance(flattened, str):
+        # 파일 경로인 경우 (호환성을 위해)
+        with open(flattened, 'r', encoding='utf-8') as f:
             json_data = json.load(f)
     else:
-        # 직접 Dict 반환인 경우
-        json_data = converted_data
+        # merged가 있으면 merged 사용, 없으면 converted_data 자체 사용
+        merged = converted_data.get('merged')
+        if merged:
+            json_data = merged
+        else:
+            json_data = converted_data
     
     # 2. 규칙 추출
     print("\n[서식 규칙 추출 중...]")
@@ -61,6 +85,17 @@ def mode_extract(docx_path: str, output_dir: str, base_rules_path: str = "base_p
     if base_rules:
         print("\n[기본 규칙과 비교 중...]")
         differences = extract_differences(base_rules, company_rules_dict)
+        
+        # 4. AI 검증 (차이점이 있고 복잡한 규칙인 경우)
+        from utils.rule_merger import should_validate_with_ai, ai_validate_differences
+        if should_validate_with_ai(differences):
+            print("\n[AI 검증 모드 활성화]")
+            differences = ai_validate_differences(
+                json_data, 
+                differences, 
+                base_rules,
+                company_rules_dict
+            )
         
         # 차이점만 저장
         custom_rules_path = Path(output_dir) / "custom_rules.json"
@@ -171,12 +206,13 @@ def mode_apply(text_path: str, rules_path: str, output_path: str, base_rules_pat
 
 def main():
     parser = argparse.ArgumentParser(
-        description="DOCX 보고서 형식 자동화 시스템",
+        description="문서 보고서 형식 자동화 시스템 (DOCX/HWPX 지원)",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 예시:
-  # 1단계: DOCX에서 규칙 추출
+  # 1단계: DOCX/HWPX에서 규칙 추출
   python main.py extract input.docx output_dir/
+  python main.py extract input.hwpx output_dir/
   
   # 2단계: 텍스트에 규칙 적용하여 DOCX 생성
   python main.py apply input.txt output_dir/custom_rules.json output.docx
@@ -186,8 +222,8 @@ def main():
     subparsers = parser.add_subparsers(dest='mode', help='작업 모드')
     
     # extract 모드
-    parser_extract = subparsers.add_parser('extract', help='DOCX에서 규칙 추출')
-    parser_extract.add_argument('docx', help='입력 DOCX 파일')
+    parser_extract = subparsers.add_parser('extract', help='DOCX/HWPX에서 규칙 추출')
+    parser_extract.add_argument('input_file', help='입력 파일 (DOCX 또는 HWPX)')
     parser_extract.add_argument('output', help='출력 디렉토리')
     
     # apply 모드
@@ -199,7 +235,7 @@ def main():
     args = parser.parse_args()
     
     if args.mode == 'extract':
-        mode_extract(args.docx, args.output)
+        mode_extract(args.input_file, args.output)
     elif args.mode == 'apply':
         mode_apply(args.text, args.rules, args.output)
     else:

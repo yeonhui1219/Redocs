@@ -1,0 +1,113 @@
+{
+  "metadata": {
+    "type": "company_custom_rules",
+    "description": "base_public_v4.json과 다른 부분만 포함한 회사별 규칙"
+  },
+  "font": {
+    "name": "Malgun Gothic",
+    "size": 11,
+    "bold": false,
+    "italic": false,
+    "underline": false
+  },
+  "spacing": {
+    "word_spacing": 1.0,
+    "character_spacing": 0.0,
+    "line_spacing": 160.0
+  },
+  "indentation": {
+    "first_line_indent": 0,
+    "left_indent": 0,
+    "right_indent": 0
+  },
+  "date_format": {
+    "format": "",
+    "patterns": []
+  },
+  "punctuation": {
+    "comma": ",",
+    "period": ".",
+    "question": "?",
+    "exclamation": "!"
+  },
+  "layout": {
+    "page_size": "A4",
+    "margin_top": 20,
+    "margin_bottom": 15,
+    "margin_left": 25,
+    "margin_right": 25,
+    "paragraph_spacing_before": 0,
+    "paragraph_spacing_after": 6,
+    "line_spacing": 160.0
+  },
+  "styles": {
+    "heading1": {
+      "font_size": 16,
+      "bold": true,
+      "align": "center",
+      "page_break": false
+    },
+    "heading2": {
+      "font_size": 13,
+      "bold": true,
+      "align": "left",
+      "page_break": false
+    },
+    "heading3": {
+      "font_size": 11,
+      "bold": true,
+      "align": "left",
+      "page_break": false
+    },
+    "heading_number_style": "dot",
+    "body_text": {
+      "font_name": "Malgun Gothic",
+      "font_size": 11,
+      "bold": false
+    }
+  },
+  "number_format": {
+    "thousand_separator": ",",
+    "decimal_places": 2,
+    "percent_format": "%",
+    "currency_format": "₩ ",
+    "time_format": "24h",
+    "range_dash": "~",
+    "number_patterns": [],
+    "time_patterns": [],
+    "currency_patterns": []
+  },
+  "replacements": {
+    "replacements": [
+      {
+        "pattern": "\\s{2,}",
+        "replacement": " "
+      },
+      {
+        "pattern": "\\.{2,}",
+        "replacement": "."
+      }
+    ],
+    "forbidden_words": [
+      "최대한",
+      "기여드리다",
+      "의의"
+    ],
+    "recommended_words": [
+      "가능한",
+      "기여하다",
+      "의미"
+    ]
+  },
+  "fonts_by_style": null,
+  "fonts_by_script": {
+    "KR": {
+      "name": "Malgun Gothic"
+    },
+    "LATIN": {
+      "name": "Times New Roman"
+    }
+  },
+  "fonts_by_region": null,
+  "images": null
+}

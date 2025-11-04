@@ -27,3 +27,6 @@ output/
 # Keep input directory
 !input/.gitkeep
 
+# Environment variables
+.env
+

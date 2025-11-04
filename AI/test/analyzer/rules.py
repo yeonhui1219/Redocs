@@ -173,7 +173,23 @@ class DocumentRules:
         if 'layout' in data:
             result.layout = LayoutRule(**data.get('layout', {}))
         if 'styles' in data:
-            result.styles = StyleRule(**data.get('styles', {}))
+            styles_data = data.get('styles', {})
+            if isinstance(styles_data, dict):
+                # heading1, heading2, heading3이 딕셔너리인 경우 HeadingStyle 객체로 변환
+                heading1 = HeadingStyle(**styles_data.get('heading1', {})) if isinstance(styles_data.get('heading1'), dict) else styles_data.get('heading1')
+                heading2 = HeadingStyle(**styles_data.get('heading2', {})) if isinstance(styles_data.get('heading2'), dict) else styles_data.get('heading2')
+                heading3 = HeadingStyle(**styles_data.get('heading3', {})) if isinstance(styles_data.get('heading3'), dict) else styles_data.get('heading3')
+                body_text_data = styles_data.get('body_text')
+                body_text = FontRule(**body_text_data) if isinstance(body_text_data, dict) else body_text_data
+                result.styles = StyleRule(
+                    heading1=heading1,
+                    heading2=heading2,
+                    heading3=heading3,
+                    body_text=body_text,
+                    heading_number_style=styles_data.get('heading_number_style', 'dot')
+                )
+            else:
+                result.styles = styles_data
         if 'number_format' in data:
             result.number_format = NumberFormatRule(**data.get('number_format', {}))
         if 'replacements' in data:

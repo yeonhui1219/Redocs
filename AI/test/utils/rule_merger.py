@@ -2,6 +2,7 @@
 import json
 from typing import Dict, Any, Optional
 from pathlib import Path
+from config import AI_RULE_EXTRACTION
 
 
 def deep_merge(base: Dict[str, Any], overlay: Dict[str, Any]) -> Dict[str, Any]:
@@ -106,4 +107,179 @@ def save_custom_rules(differences: Dict[str, Any], output_path: str):
         json.dump(result, f, ensure_ascii=False, indent=2)
     
     return result
+
+
+def should_validate_with_ai(differences: Dict[str, Any]) -> bool:
+    """
+    차이점을 AI로 검증해야 하는지 판단
+    
+    Args:
+        differences: 추출된 차이점 딕셔너리
+        
+    Returns:
+        AI 검증 필요 여부
+    """
+    # AI 사용이 비활성화되어 있으면 False
+    if not AI_RULE_EXTRACTION.get("enabled", False):
+        return False
+    
+    # API 키가 없으면 False
+    if not AI_RULE_EXTRACTION.get("api_key"):
+        return False
+    
+    # 차이점이 없으면 False
+    if not differences:
+        return False
+    
+    # 차이점이 metadata만 있으면 False
+    if len(differences) == 1 and "metadata" in differences:
+        return False
+    
+    # 검증 대상 규칙이 차이점에 포함되어 있는지 확인
+    validate_rules = AI_RULE_EXTRACTION.get("validate_rules", {})
+    
+    # styles나 replacements가 차이점에 있으면 검증 필요
+    if validate_rules.get("styles", False) and "styles" in differences:
+        return True
+    if validate_rules.get("replacements", False) and "replacements" in differences:
+        return True
+    
+    return False
+
+
+def ai_validate_differences(json_data: Dict[str, Any], 
+                           differences: Dict[str, Any],
+                           base_rules: Dict[str, Any],
+                           code_rules_dict: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    AI로 차이점 검증 및 보완
+    
+    Args:
+        json_data: 문서 JSON 데이터
+        differences: 코드로 추출한 차이점
+        base_rules: 기본 규칙
+        code_rules_dict: 코드로 추출한 전체 규칙 (참고용)
+        
+    Returns:
+        AI 검증된 차이점 딕셔너리
+    """
+    try:
+        from analyzer.ai_rule_extractor import AIRuleExtractor
+        
+        # AI 추출기 생성
+        ai_extractor = AIRuleExtractor(
+            api_key=AI_RULE_EXTRACTION["api_key"],
+            base_url=AI_RULE_EXTRACTION["base_url"],
+            model=AI_RULE_EXTRACTION["model"]
+        )
+        
+        validated_differences = differences.copy()
+        
+        # 스타일 규칙 검증
+        if "styles" in differences and AI_RULE_EXTRACTION["validate_rules"].get("styles", False):
+            print("\n[AI로 스타일 규칙 검증 중...]")
+            from analyzer.rules import DocumentRules, StyleRule
+            
+            # 코드 결과에서 스타일 규칙 추출
+            code_rules = DocumentRules.from_dict(code_rules_dict)
+            
+            # code_rules.styles가 딕셔너리인 경우 StyleRule 객체로 변환
+            if isinstance(code_rules.styles, dict):
+                code_style_rule = StyleRule(**code_rules.styles) if code_rules.styles else StyleRule()
+            else:
+                code_style_rule = code_rules.styles if code_rules.styles else StyleRule()
+            
+            # AI 검증
+            ai_style_rule = ai_extractor.validate_style_rule(
+                json_data, 
+                code_style_rule, 
+                base_rules
+            )
+            
+            # AI 결과를 딕셔너리로 변환하고 base와 비교하여 차이점만 추출
+            ai_style_dict = {}
+            
+            if ai_style_rule.heading1:
+                ai_style_dict["heading1"] = {
+                    "font_size": ai_style_rule.heading1.font_size,
+                    "bold": ai_style_rule.heading1.bold,
+                    "align": ai_style_rule.heading1.align,
+                    "page_break": ai_style_rule.heading1.page_break
+                }
+            if ai_style_rule.heading2:
+                ai_style_dict["heading2"] = {
+                    "font_size": ai_style_rule.heading2.font_size,
+                    "bold": ai_style_rule.heading2.bold,
+                    "align": ai_style_rule.heading2.align,
+                    "page_break": ai_style_rule.heading2.page_break
+                }
+            if ai_style_rule.heading3:
+                ai_style_dict["heading3"] = {
+                    "font_size": ai_style_rule.heading3.font_size,
+                    "bold": ai_style_rule.heading3.bold,
+                    "align": ai_style_rule.heading3.align,
+                    "page_break": ai_style_rule.heading3.page_break
+                }
+            
+            if ai_style_rule.heading_number_style:
+                ai_style_dict["heading_number_style"] = ai_style_rule.heading_number_style
+            
+            if ai_style_rule.body_text:
+                ai_style_dict["body_text"] = {
+                    "font_name": ai_style_rule.body_text.name,
+                    "font_size": ai_style_rule.body_text.size,
+                    "bold": ai_style_rule.body_text.bold
+                }
+            
+            # base와 비교하여 차이점만 추출
+            base_style = base_rules.get("styles", {})
+            style_differences = extract_differences(base_style, ai_style_dict)
+            
+            if style_differences:
+                validated_differences["styles"] = style_differences
+                print("   [AI 검증 완료] 스타일 규칙 보완됨")
+            else:
+                # AI 검증 결과가 base와 같으면 차이점에서 제거
+                validated_differences.pop("styles", None)
+                print("   [AI 검증 완료] 스타일 규칙이 base와 동일함")
+        
+        # 치환 규칙 검증
+        if "replacements" in differences and AI_RULE_EXTRACTION["validate_rules"].get("replacements", False):
+            print("\n[AI로 치환 규칙 검증 중...]")
+            from analyzer.rules import DocumentRules
+            
+            # 코드 결과에서 치환 규칙 추출
+            code_rules = DocumentRules.from_dict(code_rules_dict)
+            
+            # AI 검증
+            ai_replacement_rule = ai_extractor.validate_replacement_rule(
+                json_data,
+                code_rules.replacements,
+                base_rules
+            )
+            
+            # AI 결과를 딕셔너리로 변환
+            ai_replacement_dict = {
+                "replacements": ai_replacement_rule.replacements,
+                "forbidden_words": ai_replacement_rule.forbidden_words,
+                "recommended_words": ai_replacement_rule.recommended_words
+            }
+            
+            # base와 비교하여 차이점만 추출
+            base_replacement = base_rules.get("replacements", {})
+            replacement_differences = extract_differences(base_replacement, ai_replacement_dict)
+            
+            if replacement_differences:
+                validated_differences["replacements"] = replacement_differences
+                print("   [AI 검증 완료] 치환 규칙 보완됨")
+            else:
+                validated_differences.pop("replacements", None)
+                print("   [AI 검증 완료] 치환 규칙이 base와 동일함")
+        
+        return validated_differences
+        
+    except Exception as e:
+        print(f"   [AI 검증 오류] 코드 결과 사용: {e}")
+        return differences  # 폴백: 원본 차이점 반환
+
 
