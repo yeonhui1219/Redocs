@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta charset="UTF-8"><title>HWP 테스트</title></head>
+<body>
+<h3>HWP 생성 테스트</h3>
+<input id="title" placeholder="제목" value="제목"><br><br>
+<textarea id="body" rows="6" cols="60" placeholder="내용">내용</textarea><br><br>
+<button id="btn">생성</button>
+<script>
+    document.getElementById('btn').onclick = async () => {
+        const title = document.getElementById('title').value;
+        const body  = document.getElementById('body').value;
+        const res = await fetch('/api/hwp', {
+            method: 'POST',
+            headers: {'Content-Type':'application/json'},
+            body: JSON.stringify({ title, body })
+        });
+        if (!res.ok) { alert('실패: ' + res.status); return; }
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'result.hwp'; // 서버가 주는 파일명 대신 강제 저장하고 싶을 때
+        a.click();
+        URL.revokeObjectURL(url);
+    };
+</script>
+</body>
+</html>
