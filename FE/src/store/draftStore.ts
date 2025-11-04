@@ -27,6 +27,7 @@ export const useDraftStore = create<StoreState>((set, get) => ({
   previewDate: '',
   isAutoCorrect: false,
   isScriptLoaded: false, // 스크립트 로드 상태
+  docEditor: null, // OnlyOffice 에디터 인스턴스
 
   // === 2. Actions (단순 상태 변경) ===
   setViewMode: (mode) => set({ viewMode: mode }),
@@ -40,6 +41,7 @@ export const useDraftStore = create<StoreState>((set, get) => ({
   setDraft: (draft) => set({ draft }),
   setIsAutoCorrect: (toggle) => set({ isAutoCorrect: toggle }),
   setScriptLoaded: (isLoaded) => set({ isScriptLoaded: isLoaded }),
+  setDocEditor: (editor) => set({ docEditor: editor }),
 
   // === 3. Actions (비즈니스 로직) ===
 

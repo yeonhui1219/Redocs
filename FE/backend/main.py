@@ -77,9 +77,9 @@ async def upload_file(file: UploadFile = File(...)):
     
     print(f"✅ File '{original_filename}' uploaded and saved as '{safe_filename}'")
     
-    # OnlyOffice 컨테이너가 접근할 URL (포트를 8001로 변경)
-    # 경로도 /uploads/ 로 시작하도록 수정
-    file_url = f"http://192.168.65.254:8001/uploads/{safe_filename}"
+    # OnlyOffice 컨테이너가 접근할 URL을 `host.docker.internal:8001`로 변경합니다.
+    # 이는 컨테이너가 호스트 머신(이 코드를 실행하는 PC)에 접근할 수 있도록 보장합니다.
+    file_url = f"http://host.docker.internal:8001/uploads/{safe_filename}"
     
     # OnlyOffice가 사용할 고유 키 (안전한 파일명 사용)
     file_key = f"{safe_filename}_{datetime.now().timestamp()}"
@@ -90,6 +90,43 @@ async def upload_file(file: UploadFile = File(...)):
         "title": original_filename, # 제목은 원본 한글 파일명 사용
     }
 # -----------------------
+
+# --- Text Form Properties Endpoint ---
+class SentenceRequest(BaseModel):
+    sentence: str
+
+class TextFormProperties(BaseModel):
+    key: str
+    tip: str
+    required: bool
+    placeholder: str
+    maxCharacters: int
+    comb: bool
+    multiLine: bool
+    autoFit: bool
+
+class TextFormResponse(BaseModel):
+    form_properties: TextFormProperties
+
+@app.post("/api/correct-sentence", response_model=TextFormResponse)
+async def correct_sentence(request: SentenceRequest):
+    """요청받은 문장을 교정하는 대신, '오늘의 저녁 메뉴' 텍스트 폼 속성을 반환합니다."""
+    print(f"Received sentence (for context): {request.sentence}")
+    
+    form_data = TextFormProperties(
+        key="DinnerMenu",
+        tip="오늘의 저녁 메뉴를 입력하세요",
+        required=True,
+        placeholder="오늘의 저녁 메뉴",
+        maxCharacters=50,
+        comb=False,
+        multiLine=False,
+        autoFit=True
+    )
+    
+    print(f"Returning text form properties for '오늘의 저녁 메뉴'.")
+    return {"form_properties": form_data}
+# --------------------------------
 
 
 # 4. JWT 토큰 생성 API 엔드포인트

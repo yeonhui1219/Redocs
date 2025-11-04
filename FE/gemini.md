@@ -83,12 +83,12 @@
 
 ## 5. 핵심 파일 (Core Files)
 
-- `src/app/page.tsx`: 애플리케이션의 메인 진입점 컴포넌트입니다.
+- `src/app/page.tsx`: 애플리케이션의 메인 페이지 컴포넌트. 전체적인 레이아웃을 담당하며, 핵심 기능은 `DraftingPanel`과 `EditorPanel`에 위임합니다.
 - `src/app/layout.tsx`: 모든 페이지에 공통으로 적용되는 최상위 레이아웃입니다.
 - `src/store/draftStore.ts`: Zustand를 사용한 전역 상태 관리 파일입니다. 문서 초안, AI 결과 등 핵심 상태를 다룹니다.
 - `src/components/`: 모든 주요 UI 컴포넌트가 이곳에 위치합니다.
-  - `DraftingPanel.tsx`: 초기 문서 작성 화면
-  - `EditorPanel.tsx`: AI 추천 적용 및 수정 화면
+  - `DraftingPanel.tsx`: 초기 문서 작성 및 파일 업로드 화면
+  - `EditorPanel.tsx`: `@onlyoffice/document-editor-react` 래퍼 컴포넌트를 사용하여 OnlyOffice 에디터를 렌더링하고, 관련 설정 및 JWT 토큰 요청을 모두 처리하는 핵심 컴포넌트입니다.
   - `CorrectionPanel.tsx`: AI 교정 제안 화면
 - `tailwind.config.ts` (또는 `postcss.config.mjs`): Tailwind CSS의 테마, 플러그인 등을 설정합니다. (현재 프로젝트는 `postcss.config.mjs`를 통해 연동)
 
@@ -101,6 +101,19 @@
 - **임의의 CSS 작성 지양**: 가급적 Tailwind CSS 유틸리티 클래스를 사용하고, 필요한 경우에만 `globals.css`에 최소한의 CSS를 추가하세요.
 
 ## 7. 변경 내역 (Changelog)
+
+- **2025-11-04**: OnlyOffice 연동 방식 리팩토링 (`@onlyoffice/document-editor-react` 도입)
+  - **문제**: `useEffect`를 사용한 수동 초기화 방식은 코드가 복잡하고, 경쟁 상태(race condition) 등 잠재적 오류 발생 가능성이 높음.
+  - **해결**: 공식 React 래퍼(wrapper)인 `@onlyoffice/document-editor-react` 패키지를 도입.
+    1.  **`EditorPanel.tsx`**: 이제 이 컴포넌트가 `<DocumentEditor>`를 직접 렌더링하고, `config` 생성, 토큰 요청 등 모든 연동 로직을 담당. 관심사를 명확히 분리.
+    2.  **`page.tsx`**: 복잡한 `useEffect` 초기화 로직을 모두 제거하고, 스토어(`docEditor`)를 통해 준비된 에디터 인스턴스를 받아 사용하는 역할만 수행하도록 단순화.
+    3.  **안정성 향상**: 래퍼의 `onReady` prop을 통해 에디터 API가 완전히 준비된 상태에서만 인스턴스를 받아오므로, "Api not available" 같은 오류를 원천적으로 방지.
+
+- **2025-11-04**: OnlyOffice 런타임 오류 수정 (`TypeError: endsWith`)
+  - **문제**: 에디터 로드 시 `Cannot read properties of undefined (reading 'endsWith')` 런타임 오류 발생.
+  - **원인**: `@onlyoffice/document-editor-react` 컴포넌트에 필수 prop인 `documentServerUrl`이 누락됨. 이로 인해 컴포넌트 내부에서 서버 주소를 찾지 못해 URL 관련 처리 중 오류 발생.
+  - **해결**: `EditorPanel.tsx`의 `<DocumentEditor>` 컴포넌트에 `documentServerUrl="http://localhost:8080"` prop을 명시적으로 추가하여 문제를 해결.
+
 
 - **2025-10-30**: 한글 파일명 웹소켓 오류 해결 (UUID 전략 적용)
   - **문제**: 한글 파일명 사용 시 OnlyOffice 웹소켓 연결 실패 (400 Bad Request).
@@ -143,34 +156,35 @@
 
 실제 서비스 환경(`k13e109.p.ssafy.io`)에 배포할 때 필요한 주요 변경 사항입니다.
 
-### 1. 프론트엔드 주소 변경 (`.tsx` 파일)
+### 1. 프론트엔드 주소 변경
 
-- **대상 파일**: `src/app/page.tsx`, `src/app/layout.tsx`
-- **도메인**: 모든 `localhost` 또는 `192.168.x.x` 같은 로컬 주소는 `k13e109.p.ssafy.io` 기반의 주소로 변경되어야 합니다.
+- **대상 파일**: `src/components/EditorPanel.tsx`, `src/app/layout.tsx`
+- **도메인**: 모든 `localhost` 주소는 실제 서비스 도메인(예: `k13e109.p.ssafy.io`) 기반의 주소로 변경되어야 합니다.
 
-#### `src/app/page.tsx`
+#### `src/components/EditorPanel.tsx`
 
-1.  **API 요청 주소 변경**:
-    -   **기존 (로컬)**: `http://localhost:8001/upload`
-    -   **변경 (배포)**: `/api/upload` (상대 경로) 또는 `http://k13e109.p.ssafy.io/api/upload`
-        ```typescript
-        const uploadResponse = await fetch('/api/upload', { /* ... */ });
+`EditorPanel.tsx` 내부에서 OnlyOffice 설정을 담당하므로, 두 개의 주요 주소를 변경해야 합니다.
+
+1.  **`documentServerUrl` 변경**:
+    -   **기존 (로컬)**: `http://localhost:8080`
+    -   **변경 (배포)**: `http://k13e109.p.ssafy.io/onlyoffice/`
+        ```jsx
+        <DocumentEditor
+          documentServerUrl="http://k13e109.p.ssafy.io/onlyoffice/"
+          // ... other props
+        />
         ```
 
-2.  **OnlyOffice Config 주소 변경**:
-    -   `document.url`: 백엔드에서 `http://k13e109.p.ssafy.io/uploads/FILENAME.docx` 형식의 완전한 URL을 반환해야 합니다.
-    -   `editorConfig.callbackUrl`: Nginx를 통해 외부에서 접근 가능한 주소로 변경합니다.
+2.  **`callbackUrl` 변경**:
+    -   **기존 (로컬)**: `http://host.docker.internal:3000/api/onlyoffice/callback`
+    -   **변경 (배포)**: `http://k13e109.p.ssafy.io/api/onlyoffice/callback`
         ```typescript
-        const config = {
-            "document": {
-                "url": documentInfo.fileUrl, // BE가 반환하는 값
-                // ...
-            },
-            "editorConfig": {
-                "callbackUrl": "http://k13e109.p.ssafy.io/api/onlyoffice/callback",
-                // ...
-            },
+        const baseConfig = {
             // ...
+            editorConfig: {
+                callbackUrl: "http://k13e109.p.ssafy.io/api/onlyoffice/callback",
+                // ...
+            },
         };
         ```
 
@@ -202,31 +216,40 @@ docker run -i -t -d -p 8080:80 \
 
 1.  **폰트 폴더 마운트하여 컨테이너 실행**:
     -   `-v "<호스트 경로>":"<컨테이너 경로>"` 옵션을 추가합니다.
-    -   예: `-v "C:\path\to\my-fonts":/usr/share/fonts/my-fonts`
+    -   **Windows 사용자 참고**: Docker는 Windows 경로를 처리할 때 문제가 발생할 수 있습니다. 백슬래시(`\`) 대신 슬래시(`/`)를 사용하세요.
+    -   예: `-v "C:/Users/SSAFY/Desktop/1103_font/S13P31E109/FE/my-fonts":/usr/share/fonts/my-fonts`
 
     ```bash
     docker run -i -t -d -p 8080:80 \
-      -v "C:\Users\SSAFY\Desktop\1027_dev\S13P31E109\FE\my-fonts":/usr/share/fonts/my-fonts \
+      -v "C:/Users/SSAFY/Desktop/1103_font/S13P31E109/FE/my-fonts":/usr/share/fonts/my-fonts \
       -e JWT_ENABLED=true \
       -e JWT_SECRET=my-production-secret-key \
       --restart=always onlyoffice/documentserver
     ```
 
 2.  **컨테이너 내에서 폰트 캐시 갱신**:
-    컨테이너가 실행된 후, 아래 명령어를 통해 서버가 새 폰트를 인식하도록 합니다. (`<container_id>`는 `docker ps`로 확인)
+    컨테이너가 실행된 후, 아래 명령어를 통해 서버가 새 폰트를 인식하도록 합니다.
 
     ```bash
-    docker exec d65949ed6645 documentserver-generate-allfonts.sh
+    # 1. 'docker ps' 명령어로 현재 실행 중인 onlyoffice 컨테이너의 ID를 확인합니다.
+    docker ps
+
+    # 2. 확인한 컨테이너 ID를 사용하여 아래 명령어를 실행합니다.
+    docker exec <container_id> documentserver-generate-allfonts.sh
+    ```
 
 ### 3. 새로운 글꼴 추가 시
 
 `my-fonts` 폴더에 새로운 글꼴 파일(.ttf, .otf 등)을 추가한 경우, OnlyOffice 편집기에서 해당 글꼴을 인식하고 사용하려면 다음 단계를 따르세요:
 
-1.  **새 글꼴 파일 추가**: `C:\Users\SSAFY\Desktop\1027_dev\S13P31E109\FE\my-fonts` 경로에 새 글꼴 파일을 복사합니다.
+1.  **새 글꼴 파일 추가**: 로컬의 `my-fonts` 폴더에 새 글꼴 파일을 복사합니다.
 2.  **폰트 캐시 갱신**: 다음 명령어를 실행하여 OnlyOffice 컨테이너 내부의 폰트 캐시를 갱신합니다.
     ```bash
-    docker exec d65949ed6645 documentserver-generate-allfonts.sh
+    # 1. 'docker ps' 명령어로 현재 실행 중인 onlyoffice 컨테이너의 ID를 확인합니다.
+    docker ps
+
+    # 2. 확인한 컨테이너 ID를 사용하여 아래 명령어를 실행합니다.
+    docker exec <container_id> documentserver-generate-allfonts.sh
     ```
-    (참고: `d65949ed6645`는 현재 OnlyOffice 컨테이너 ID입니다. 컨테이너가 재시작되면 ID가 변경될 수 있으므로 `docker ps`로 확인 후 사용하세요.)
 3.  **브라우저 새로고침**: 웹 브라우저에서 OnlyOffice 편집기 페이지를 강제로 새로고침(Windows: `Ctrl + Shift + R`, Mac: `Cmd + Shift + R`)하여 캐시를 지우고 변경 사항을 적용합니다.
     ```

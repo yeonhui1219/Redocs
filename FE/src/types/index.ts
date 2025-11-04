@@ -30,6 +30,7 @@ export interface DraftState {
   previewDate: string;
   isAutoCorrect: boolean;
   isScriptLoaded: boolean; // 스크립트 로드 상태
+  docEditor: any | null; // OnlyOffice 에디터 인스턴스
 }
 
 // 스토어의 Actions 타입
@@ -50,4 +51,5 @@ export interface DraftActions {
   updateAiResults: () => void;
   cleanupFileUrl: () => void;
   setScriptLoaded: (isLoaded: boolean) => void;
+  setDocEditor: (editor: any) => void;
 }

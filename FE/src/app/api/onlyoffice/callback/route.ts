@@ -38,7 +38,7 @@ export async function POST(request: NextRequest) {
       // 2. 파일을 public_docs 폴더에 저장
       //    주의: 이 경로는 서버 환경에 따라 달라질 수 있습니다.
       //    현재 구조는 프로젝트 루트(S13P31E109)에서 실행한다고 가정합니다.
-      const savePath = path.join(process.cwd(), 'public_docs', fileName);
+      const savePath = path.join(process.cwd(), 'backend', 'uploads', fileName);
       
       console.log(`⬇️ Downloading new version of ${fileName} from ${fileUrl}`);
       console.log(`💾 Saving to: ${savePath}`);

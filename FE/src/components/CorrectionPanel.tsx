@@ -28,6 +28,7 @@ export default function CorrectionPanel() {
     isAutoCorrect,
     setIsAutoCorrect,
     setViewMode,
+    docEditor, // 스토어에서 에디터 인스턴스를 가져옵니다.
   } = useDraftStore();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -63,11 +64,79 @@ export default function CorrectionPanel() {
 
   const toggleAutoCorrect = () => setIsAutoCorrect(!isAutoCorrect);
 
+  // --- 문장 교정 핸들러 ---
+  const handleCorrectSelection = async () => {
+    if (!docEditor) {
+      alert("에디터가 준비되지 않았습니다.");
+      return;
+    }
+
+    try {
+      // 1. OnlyOffice API를 사용하여 선택된 텍스트를 가져옵니다.
+      // GetSelectedText는 콜백 기반이므로 Promise로 감싸 비동기 처리를 합니다.
+      const selectedText = await new Promise<string>((resolve, reject) => {
+        try {
+          // @ts-ignore
+          docEditor.getOfficeJsApi().GetSelectedText({
+            callback: (text: string) => {
+              resolve(text);
+            },
+          });
+        } catch (error) {
+          reject(error);
+        }
+      });
+
+      if (!selectedText || selectedText.trim() === '') {
+        alert("교정할 텍스트를 먼저 선택해주세요.");
+        return;
+      }
+
+      // 2. 백엔드 API에 교정 요청을 보냅니다.
+      const response = await fetch('http://localhost:8001/api/correct-sentence', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ sentence: selectedText }),
+      });
+
+      if (!response.ok) {
+        throw new Error('문장 교정 API 호출에 실패했습니다.');
+      }
+
+      const { corrected_sentence } = await response.json();
+
+      // 3. 교정된 텍스트로 원본 텍스트를 교체합니다.
+      // @ts-ignore
+      docEditor.getOfficeJsApi().SearchAndReplace({
+        searchString: selectedText,
+        replaceString: corrected_sentence,
+        matchCase: true, // 대소문자 구분
+      });
+
+      alert("선택된 영역이 교정되었습니다.");
+
+    } catch (error) {
+      console.error("An error occurred during sentence correction:", error);
+      alert("오류가 발생했습니다. 콘솔을 확인해주세요.");
+    }
+  };
+  // -----------------------
+
   return (
     <div className={`lg:col-span-4 flex flex-col h-full bg-white rounded-lg shadow-lg`}>
       <div className="p-5 border-b border-gray-200 flex justify-between items-center gap-2">
         <h2 className="text-xl font-bold text-gray-800 whitespace-nowrap">AI 교정 내용</h2>
         <div className='flex gap-2'>
+          {/* --- 새 버튼 추가 --- */}
+          <button 
+            onClick={handleCorrectSelection} 
+            className="px-4 py-2 bg-purple-600 text-white text-sm font-medium rounded-md shadow-sm hover:bg-purple-700 whitespace-nowrap"
+          >
+            선택 영역 교정
+          </button>
+          {/* ------------------ */}
           <button onClick={() => setViewMode('drafting')} className="px-4 py-2 bg-yellow-600 text-white text-sm font-medium rounded-md shadow-sm hover:bg-yellow-700 whitespace-nowrap">
             수정하기
           </button>

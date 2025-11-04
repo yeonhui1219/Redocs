@@ -10,105 +10,49 @@ import EditorPanel from '@/components/EditorPanel';
 import CorrectionPanel from '@/components/CorrectionPanel';
 
 export default function App() {
-  
   const {
     viewMode,
     updateAiResults,
     cleanupFileUrl,
-    fileUrl,
-    uploadedFileName,
-    documentKey, // documentKey를 스토어에서 가져옵니다.
-    isScriptLoaded,
+    docEditor, // 스토어에서 에디터 인스턴스를 가져옵니다.
+    setDocEditor, // 클린업 시 인스턴스 정리를 위해 필요
   } = useDraftStore();
 
-  const editorRef = React.useRef<any>(null);
+  // Function to handle replacing selected text
+  const handleReplaceSelectedText = () => {
+    // 스토어의 에디터 인스턴스를 직접 사용합니다.
+    if (docEditor && docEditor.Api) {
+      docEditor.Api.InsertText('오늘의 저녁 메뉴 :');
+      console.log("✅ Text replaced with '오늘의 저녁 메뉴 :'");
+    } else {
+      console.warn('🔴 OnlyOffice editor not initialized or Api not available.');
+    }
+  };
 
-  // === Effect Hook (AI 결과 시뮬레이션 및 클린업) ===
+  // === Effect Hook (AI 결과 시뮬레이션) ===
   useEffect(() => {
     if (viewMode === 'reviewing') {
-      // viewMode가 'reviewing'으로 바뀌면 AI 결과 시뮬레이션 실행
       const timerId = setTimeout(() => updateAiResults(), 500);
       return () => clearTimeout(timerId);
     }
   }, [viewMode, updateAiResults]);
 
-  // PDF URL 클린업 Effect
+  // === Effect Hook (URL 및 에디터 인스턴스 클린업) ===
   useEffect(() => {
-    // 컴포넌트가 언마운트될 때 (예: 페이지 이동 시) PDF URL 해제
+    // 컴포넌트가 언마운트될 때 URL과 에디터 인스턴스를 정리합니다.
     return () => {
       cleanupFileUrl();
-    };
-  }, [cleanupFileUrl]);
-
-  // === Effect Hook (OnlyOffice 초기화) ===
-  useEffect(() => {
-    // OnlyOffice 초기화를 위한 비동기 함수
-    const initializeEditor = async () => {
-      // documentKey가 있어야만 실행합니다.
-      if (viewMode === 'reviewing' && fileUrl && uploadedFileName && documentKey && isScriptLoaded) {
-        const fileType = uploadedFileName.split('.').pop();
-
-        // 1. 토큰을 제외한 기본 config 객체 생성
-        const baseConfig = {
-          document: {
-            fileType: fileType,
-            key: documentKey, // UUID 기반의 안전한 키를 사용합니다.
-            title: uploadedFileName, // 제목은 원본 파일명을 그대로 사용합니다.
-            url: fileUrl,
-          },
-          documentType: 'word',
-          editorConfig: {
-            mode: 'edit',
-            callbackUrl: 'http://192.168.65.254:3000/api/onlyoffice/callback',
-          },
-        };
-
-        try {
-          // 2. 백엔드 서버에 토큰 요청
-          console.log("Requesting JWT token from backend...");
-          const tokenResponse = await fetch('http://localhost:8001/generate-token', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify(baseConfig),
-          });
-
-          if (!tokenResponse.ok) {
-            throw new Error('Failed to fetch JWT token');
-          }
-
-          const { token } = await tokenResponse.json();
-          console.log("✅ JWT Token received.");
-
-          // 3. 토큰을 포함한 최종 config 객체로 편집기 초기화
-          const finalConfig = { ...baseConfig, token: token };
-
-          // @ts-ignore
-          editorRef.current = new window.DocsAPI.DocEditor('onlyoffice-editor', finalConfig);
-
-        } catch (error) {
-          console.error("❌ Error initializing OnlyOffice Editor:", error);
-        }
+      // EditorPanel에서 destroyEditor가 호출되지만, 만약을 위해 스토어 상태도 정리합니다.
+      if (docEditor) {
+        setDocEditor(null);
       }
     };
+  }, [cleanupFileUrl, docEditor, setDocEditor]);
 
-    initializeEditor();
-
-    // 클린업 함수
-    return () => {
-      if (editorRef.current) {
-        editorRef.current.destroyEditor();
-        editorRef.current = null;
-      }
-    };
-  }, [viewMode, fileUrl, uploadedFileName, documentKey, isScriptLoaded]);
-
-  // === 4. JSX 렌더링 (조건부) ===
+  // === JSX 렌더링 ===
   return (
     <main className="bg-gray-100 p-4 lg:p-8 min-h-screen font-sans">
       <div className="max-w-full mx-auto" style={{ height: 'calc(100vh - 4rem)' }}>
-
         {/* 1단계: 'drafting' 모드일 때 */}
         {viewMode === 'drafting' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 h-full">
@@ -116,21 +60,29 @@ export default function App() {
           </div>
         )}
 
-        {/* 2단계: 'editing' 모드일 때 (EditorPanel만 전체 너비로) */}
+        {/* 2단계: 'editing' 모드일 때 */}
         {viewMode === 'editing' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 h-full">
             <EditorPanel />
           </div>
         )}
 
-        {/* 3단계: 'reviewing' 모드일 때 (EditorPanel과 CorrectionPanel 분할) */}
+        {/* 3단계: 'reviewing' 모드일 때 */}
         {viewMode === 'reviewing' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 h-full">
             <EditorPanel />
             <CorrectionPanel />
+            <button
+              onClick={handleReplaceSelectedText}
+              className={`col-span-12 lg:col-span-1 text-white font-bold py-2 px-4 rounded mt-4 ${
+                !docEditor ? 'bg-gray-400 cursor-not-allowed' : 'bg-blue-500 hover:bg-blue-700'
+              }`}
+              disabled={!docEditor} // docEditor가 있을 때만 활성화
+            >
+              {!docEditor ? '에디터 준비 중...' : '선택 텍스트 교체'}
+            </button>
           </div>
         )}
-
       </div>
     </main>
   );
