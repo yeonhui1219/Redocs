@@ -38,6 +38,9 @@ dependencies {
     compileOnly 'org.projectlombok:lombok'
     annotationProcessor 'org.projectlombok:lombok'
 
+//    hwp 파일 입출력 라이브러리
+    implementation 'kr.dogfoot:hwplib:1.1.10'
+
 }
 
 tasks.named('test') {
