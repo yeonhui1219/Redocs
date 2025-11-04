@@ -102,6 +102,13 @@
 
 ## 7. 변경 내역 (Changelog)
 
+- **2025-11-04**: `layout.tsx` 구조 리팩토링 및 `metadata` 내보내기 오류 해결
+  - **문제**: `'use client'`가 적용된 `layout.tsx`에서 `metadata`를 내보내려 할 때 Next.js 빌드 오류 발생.
+  - **해결**: 서버/클라이언트 컴포넌트 관심사를 분리.
+    1.  **`src/components/ScriptLoader.tsx`**: OnlyOffice 스크립트 로딩을 전담하는 새로운 클라이언트 컴포넌트 생성.
+    2.  **`src/app/layout.tsx`**: `'use client'` 지시어를 제거하여 서버 컴포넌트로 복원하고, `metadata`를 다시 내보내도록 수정. `ScriptLoader` 컴포넌트를 가져와 사용.
+    3.  **결과**: SEO를 위한 `metadata`와 클라이언트 측 스크립트 로딩 기능을 모두 유지하면서 Next.js 모범 사례에 부합하는 구조로 개선.
+
 - **2025-11-04**: OnlyOffice 연동 방식 리팩토링 (`@onlyoffice/document-editor-react` 도입)
   - **문제**: `useEffect`를 사용한 수동 초기화 방식은 코드가 복잡하고, 경쟁 상태(race condition) 등 잠재적 오류 발생 가능성이 높음.
   - **해결**: 공식 React 래퍼(wrapper)인 `@onlyoffice/document-editor-react` 패키지를 도입.
@@ -158,7 +165,7 @@
 
 ### 1. 프론트엔드 주소 변경
 
-- **대상 파일**: `src/components/EditorPanel.tsx`, `src/app/layout.tsx`
+- **대상 파일**: `src/components/EditorPanel.tsx`, `src/components/ScriptLoader.tsx`
 - **도메인**: 모든 `localhost` 주소는 실제 서비스 도메인(예: `k13e109.p.ssafy.io`) 기반의 주소로 변경되어야 합니다.
 
 #### `src/components/EditorPanel.tsx`
@@ -188,7 +195,7 @@
         };
         ```
 
-#### `src/app/layout.tsx`
+#### `src/components/ScriptLoader.tsx`
 
 1.  **OnlyOffice API 스크립트 주소 변경**:
     -   **기존 (로컬)**: `http://localhost:8080/.../api.js`
@@ -210,46 +217,50 @@ docker run -i -t -d -p 8080:80 \
   --restart=always onlyoffice/documentserver
 ```
 
-#### 한글 폰트 적용 명령어
+#### 한글 폰트 적용 명령어 (Dockerfile 방식)
 
-로컬의 폰트 폴더(예: `my-fonts`)를 컨테이너 내부로 마운트하여 한글 폰트를 적용할 수 있습니다.
+로컬 폰트 폴더 마운트(`-v` 옵션) 방식이 불안정한 경우, 폰트를 포함한 커스텀 Docker 이미지를 직접 빌드하는 것이 가장 확실한 방법입니다.
 
-1.  **폰트 폴더 마운트하여 컨테이너 실행**:
-    -   `-v "<호스트 경로>":"<컨테이너 경로>"` 옵션을 추가합니다.
-    -   **Windows 사용자 참고**: Docker는 Windows 경로를 처리할 때 문제가 발생할 수 있습니다. 백슬래시(`\`) 대신 슬래시(`/`)를 사용하세요.
-    -   예: `-v "C:/Users/SSAFY/Desktop/1103_font/S13P31E109/FE/my-fonts":/usr/share/fonts/my-fonts`
+1.  **`Dockerfile` 생성**:
+    프로젝트 루트(`FE` 폴더)에 `Dockerfile`이라는 이름의 파일을 생성하고 아래 내용을 추가합니다.
+
+    ```dockerfile
+    FROM onlyoffice/documentserver
+
+    # my-fonts 폴더를 이미지 안으로 복사
+    COPY my-fonts/ /usr/share/fonts/my-fonts/
+
+    # 폰트 캐시를 업데이트하고 서비스를 재시작
+    RUN documentserver-generate-allfonts.sh
+    ```
+
+2.  **커스텀 이미지 빌드**:
+    `FE` 폴더에서 아래 명령어를 실행하여 `my-onlyoffice-fonts`라는 이름의 새 이미지를 빌드합니다. (`my-fonts` 폴더와 `Dockerfile`이 같은 위치에 있어야 합니다.)
+
+    ```bash
+    docker build -t my-onlyoffice-fonts .
+    ```
+
+3.  **빌드된 이미지로 컨테이너 실행**:
+    이제 `-v` 옵션 없이, 새로 만든 이미지 이름으로 컨테이너를 실행합니다.
 
     ```bash
     docker run -i -t -d -p 8080:80 \
-      -v "C:/Users/SSAFY/Desktop/1103_font/S13P31E109/FE/my-fonts":/usr/share/fonts/my-fonts \
       -e JWT_ENABLED=true \
       -e JWT_SECRET=my-production-secret-key \
-      --restart=always onlyoffice/documentserver
+      --restart=always my-onlyoffice-fonts
     ```
-
-2.  **컨테이너 내에서 폰트 캐시 갱신**:
-    컨테이너가 실행된 후, 아래 명령어를 통해 서버가 새 폰트를 인식하도록 합니다.
-
-    ```bash
-    # 1. 'docker ps' 명령어로 현재 실행 중인 onlyoffice 컨테이너의 ID를 확인합니다.
-    docker ps
-
-    # 2. 확인한 컨테이너 ID를 사용하여 아래 명령어를 실행합니다.
-    docker exec <container_id> documentserver-generate-allfonts.sh
-    ```
+    이 방식은 폰트가 이미지에 포함되어 있으므로, 컨테이너를 새로 실행할 때마다 폰트 캐시를 갱신할 필요가 없습니다.
 
 ### 3. 새로운 글꼴 추가 시
 
-`my-fonts` 폴더에 새로운 글꼴 파일(.ttf, .otf 등)을 추가한 경우, OnlyOffice 편집기에서 해당 글꼴을 인식하고 사용하려면 다음 단계를 따르세요:
+`my-fonts` 폴더에 새로운 글꼴 파일(.ttf, .otf 등)을 추가한 경우, 변경 사항을 적용하려면 커스텀 이미지를 다시 빌드해야 합니다.
 
 1.  **새 글꼴 파일 추가**: 로컬의 `my-fonts` 폴더에 새 글꼴 파일을 복사합니다.
-2.  **폰트 캐시 갱신**: 다음 명령어를 실행하여 OnlyOffice 컨테이너 내부의 폰트 캐시를 갱신합니다.
+2.  **이미지 재빌드**:
     ```bash
-    # 1. 'docker ps' 명령어로 현재 실행 중인 onlyoffice 컨테이너의 ID를 확인합니다.
-    docker ps
-
-    # 2. 확인한 컨테이너 ID를 사용하여 아래 명령어를 실행합니다.
-    docker exec <container_id> documentserver-generate-allfonts.sh
+    docker build -t my-onlyoffice-fonts .
     ```
-3.  **브라우저 새로고침**: 웹 브라우저에서 OnlyOffice 편집기 페이지를 강제로 새로고침(Windows: `Ctrl + Shift + R`, Mac: `Cmd + Shift + R`)하여 캐시를 지우고 변경 사항을 적용합니다.
+3.  **기존 컨테이너 중지/삭제 후 새 이미지로 재실행**: 위 3단계의 `docker run` 명령어를 다시 실행하여 새 컨테이너를 시작합니다.
+4.  **브라우저 새로고침**: 웹 브라우저에서 OnlyOffice 편집기 페이지를 강제로 새로고침(`Ctrl + Shift + R`)하여 변경 사항을 적용합니다.
     ```
