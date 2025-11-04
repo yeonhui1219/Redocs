@@ -2,11 +2,12 @@
 import sys, os
 sys.path.append(str(os.path.dirname(os.path.dirname(__file__))))  # retriever import 경로
 
-import re, json, argparse
+import re, json, argparse, traceback
 from pathlib import Path
 import requests
 
 from retriever.rag_llm import check_chunk, GMS_URL, GMS_KEY
+from checker.rules import load_rules, mask_protect, unmask, looks_safe, endings_violation
 
 BASE_DIR = Path("/workspace/ai-doc-checker")
 NUMBERING_DIR = BASE_DIR / "data" / "numbering"
@@ -77,19 +78,19 @@ def make_symbol(sample: str, n: int) -> str:
     return f"{n}."
 
 # ---- symbol recognizers (symbol -> (depth, idx, matched_text)) ----
-def _hang_to_idx(ch: str) -> int:
+def _hang_to_idx(ch: str) -> int | None:
     try:
         return _HANG.index(ch) + 1
     except ValueError:
         return None
 
-def _circled_num_to_idx(ch: str) -> int:
+def _circled_num_to_idx(ch: str) -> int | None:
     cp = ord(ch)
     if 0x2460 <= cp <= 0x2473:
         return cp - 0x2460 + 1
     return None
 
-def _circled_hangul_to_idx(ch: str) -> int:
+def _circled_hangul_to_idx(ch: str) -> int | None:
     cp = ord(ch)
     if 0x326E <= cp <= 0x327B:  # ㉮~㉻ (여유)
         return cp - 0x326E + 1
@@ -99,7 +100,7 @@ def build_recognizers(levels):
     """
     각 depth의 샘플을 보고 해당 depth에서 쓸 정규식/파서 생성
     반환: [(depth, sample, regex, parser_func), ...]
-    parser_func(s) -> idx or None, matched_text
+    parser_func(s) -> (idx or None, matched_text or None)
     """
     recs = []
     for depth, syms in enumerate(levels):
@@ -228,15 +229,22 @@ def renumber(doc_text: str, schema: dict):
     return "\n\n".join(out), log
 
 # --------------- PASS2: LLM style fix ---------------
-def generate_fix(original: str, rule: str, suggestion: str, symbol_prefix: str | None) -> str:
+def generate_fix(original: str, rule: str, suggestion: str, symbol_prefix: str | None,
+                 system_prompt: str, user_prompt_suffix: str, protected_patterns: list[str]):
     if not (rule and suggestion):
         return original
-    sysmsg = (
-        "너는 공문서 스타일 교정가다. 의미는 유지하고 어투(합니다/입니다)/띄어쓰기/표기만 수정해라. "
-        "문장 순서나 사실관계는 바꾸지 마. "
-        "문단 시작의 번호 기호(예: '1.', '가.', '1)', '(1)')는 절대 바꾸거나 제거하지 마."
+
+    masked, repls = mask_protect(original, protected_patterns or [])
+
+    sysmsg = system_prompt or (
+        "너는 한국어 공문서 문체 교정 전담자다. 의미/사실/수치/순서/고유명사는 절대 바꾸지 말고, "
+        "맞춤법/띄어쓰기/조사/공백/종결어미만 최소 수정하라. 번호/불릿/기호/들여쓰기는 변경 금지."
     )
-    usermsg = f"[규칙]\n{rule}\n\n[수정 지침]\n{suggestion}\n\n[원문]\n{original}\n\n수정된 문장만 출력해."
+    usermsg = (
+        f"[규칙]\n{rule}\n\n[세부 지침]\n{suggestion}\n\n[원문]\n{masked}\n\n"
+        f"{user_prompt_suffix or '수정된 문장만 출력해.'}"
+    )
+
     try:
         r = requests.post(
             GMS_URL,
@@ -244,7 +252,7 @@ def generate_fix(original: str, rule: str, suggestion: str, symbol_prefix: str |
             json={"model": "gpt-4o-mini", "messages": [
                 {"role": "system", "content": sysmsg},
                 {"role": "user", "content": usermsg},
-            ], "max_completion_tokens": 200},
+            ], "max_tokens": 400},
             timeout=60,
         )
         if r.status_code != 200:
@@ -252,46 +260,112 @@ def generate_fix(original: str, rule: str, suggestion: str, symbol_prefix: str |
             return original
         data = r.json()
         fixed = data.get("choices", [{}])[0].get("message", {}).get("content", "").strip()
-        if not fixed:
-            return original
-        if symbol_prefix and not fixed.lstrip().startswith(symbol_prefix):
+        if symbol_prefix and fixed and not fixed.lstrip().startswith(symbol_prefix):
             fixed = f"{symbol_prefix} {fixed.lstrip()}"
-        return fixed
+        fixed = unmask(fixed or "", repls)
+        return fixed if looks_safe(original, fixed) else original
     except Exception as e:
         print("[LLM] ERROR:", e)
         return original
 
+def _normalize_rules(rules_obj):
+    """rules.json이 list/dict 어떤 형태여도 안전하게 정규화"""
+    if isinstance(rules_obj, list):
+        return {"system_prompt": "", "rules": rules_obj}
+    if isinstance(rules_obj, dict):
+        if "rules" not in rules_obj:
+            # 호환 키들
+            rules_obj["rules"] = rules_obj.get("checks") or rules_obj.get("items") or []
+        if "system_prompt" not in rules_obj:
+            rules_obj["system_prompt"] = ""
+        # 옵션 키 기본값
+        rules_obj.setdefault("user_prompt_suffix", "")
+        rules_obj.setdefault("protected_patterns", [])
+        return rules_obj
+    # 최후 방어
+    return {"system_prompt": "", "rules": [], "user_prompt_suffix": "", "protected_patterns": []}
+
 def fix_style(doc_text: str, org: str, schema: dict):
-    levels = normalize_levels(schema.get("levels"))
-    recognizers = build_recognizers(levels)
-    paras = split_paragraphs(doc_text)
-
-    fixed = []
+    """
+    텍스트를 규칙에 맞게 수정하고 (수정된 텍스트, 로그 리스트) 튜플을 반환.
+    어떤 경우에도 None을 반환하지 않도록 방어.
+    """
     logs = []
-    for i, p in enumerate(paras, 1):
-        # 심볼 접두 재보존용
-        _, _, symtxt, _ = parse_paragraph(p, recognizers)
+    try:
+        levels = normalize_levels(schema.get("levels"))
+        recognizers = build_recognizers(levels)
+        paras = split_paragraphs(doc_text)
 
-        res = check_chunk(p)
-        try:
-            parsed = json.loads(res)
-        except json.JSONDecodeError:
-            parsed = {"result": "ERROR", "raw": res}
+        # 규칙 로드 & 정규화
+        rules_raw = load_rules(org)
+        rules = _normalize_rules(rules_raw)
 
-        parsed["paragraph_index"] = i
-        parsed["original"] = p
-        parsed["org"] = org
+        ALWAYS_FIX = os.getenv("ALWAYS_FIX", "0") == "1"
 
-        if parsed.get("result") == "VIOLATION":
-            newp = generate_fix(p, parsed.get("rule"), parsed.get("suggestion"), symtxt)
-        else:
-            newp = p
+        fixed = []
 
-        parsed["fixed_preview"] = newp[:160]
-        logs.append(parsed)
-        fixed.append(newp)
+        for i, p in enumerate(paras, 1):
+            # 번호 심볼(있으면) 보존용
+            _, _, symtxt, _ = parse_paragraph(p, recognizers)
 
-    return "\n\n".join(fixed), logs
+            # RAG 점검 or 강제 교정
+            if ALWAYS_FIX:
+                parsed = {
+                    "result": "VIOLATION",
+                    "rule": rules.get("llm_rule", "문체 교정"),
+                    "suggestion": rules.get("llm_suggestion", "맞춤법/띄어쓰기/조사/공백만 최소 수정"),
+                }
+            else:
+                res = check_chunk(p)
+                try:
+                    parsed = json.loads(res)
+                except json.JSONDecodeError:
+                    parsed = {"result": "ERROR", "raw": res}
+
+            parsed["paragraph_index"] = i
+            parsed["original"] = p
+            parsed["org"] = org
+
+            # 종결어미 관련 규칙은 실제 위반시에만 적용
+            if parsed.get("result") == "VIOLATION":
+                rule_txt = parsed.get("rule", "")
+                sugg_txt = parsed.get("suggestion", "")
+
+                if ("종결" in rule_txt) or ("어미" in rule_txt) or ("ending" in rule_txt.lower()):
+                    if not endings_violation(p):
+                        newp = p
+                    else:
+                        newp = generate_fix(
+                            p, rule_txt, sugg_txt, symtxt,
+                            system_prompt=rules.get("system_prompt", ""),
+                            user_prompt_suffix=rules.get("user_prompt_suffix", ""),
+                            protected_patterns=rules.get("protected_patterns", []),
+                        )
+                else:
+                    newp = generate_fix(
+                        p, rule_txt, sugg_txt, symtxt,
+                        system_prompt=rules.get("system_prompt", ""),
+                        user_prompt_suffix=rules.get("user_prompt_suffix", ""),
+                        protected_patterns=rules.get("protected_patterns", []),
+                    )
+            else:
+                newp = p
+
+            parsed["fixed_preview"] = (newp or "")[:160]
+            logs.append(parsed)
+            fixed.append(newp)
+
+        return "\n\n".join(fixed), logs
+
+    except Exception as e:
+        # 예외가 나도 항상 (원문, 에러로그) 튜플 반환
+        errlog = {
+            "result": "ERROR",
+            "error": str(e),
+            "traceback": traceback.format_exc()
+        }
+        logs.append(errlog)
+        return doc_text, logs
 
 # ---------------- CLI ----------------
 def main():

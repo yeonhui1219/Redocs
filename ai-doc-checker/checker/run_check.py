@@ -1,8 +1,9 @@
 import requests, json, re
 from retriever.retriever import Retriever
 
-GMS_KEY = "너키"
-GMS_URL = "https://gms.ssafy.io/gmsapi/api.openai.com/v1/chat/completions"
+GMS_URL = os.getenv("GMS_URL", "https://gms.ssafy.io/gmsapi/api.openai.com/v1/chat/completions").strip()
+_raw_key = os.getenv("GMS_KEY", "").strip()
+GMS_KEY = _raw_key if _raw_key.startswith("sk-") else (f"sk-{_raw_key}" if _raw_key else "")
 
 retriever = Retriever()
 

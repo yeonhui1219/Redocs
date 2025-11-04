@@ -1,6 +1,7 @@
 # /workspace/ai-doc-checker/retriever/build_index.py
 import os, json, uuid
 from pathlib import Path
+
 from retriever import Retriever, chunk_text
 
 # ▷ RAG에 넣지 않을 섹션 prefix (번호/레이아웃/타이포 등은 제외)
@@ -38,6 +39,19 @@ def iter_items_from_file(fpath: Path):
 
     # dict형 (fallback)
     if isinstance(data, dict):
+                # 1) 우리가 만든 래핑 포맷: {"system_prompt": "...", "rules": [ {...}, ... ]}
+        rules = data.get("rules")
+        if isinstance(rules, list):
+            for it in rules:
+                if not isinstance(it, dict):
+                    continue
+                title = it.get("title")
+                section = it.get("section")
+                content = it.get("content") or ""
+                if content.strip() and should_index_section(section):
+                    yield title, section, content
+            return
+        # 2) 일반 단일 문서 포맷: {"title": "...", "section": "...", "content": "..."}
         title = data.get("title")
         section = data.get("section")
         content = data.get("content") or ""

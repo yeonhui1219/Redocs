@@ -1,9 +1,10 @@
-import requests, json
+import requests, json, os
 from retriever.retriever import Retriever
 
 # === GMS 세팅 ===
-GMS_KEY = "S13P32E109-790665fe-4adf-402c-bb65-d3d0bbb2547b".strip()
-GMS_URL = "https://gms.ssafy.io/gmsapi/api.openai.com/v1/chat/completions"
+GMS_URL = os.getenv("GMS_URL", "https://gms.ssafy.io/gmsapi/api.openai.com/v1/chat/completions").strip()
+_raw_key = os.getenv("GMS_KEY", "").strip()
+GMS_KEY = _raw_key if _raw_key.startswith("sk-") else (f"sk-{_raw_key}" if _raw_key else "")
 
 # === RAG용 Retriever 연결 ===
 retriever = Retriever()

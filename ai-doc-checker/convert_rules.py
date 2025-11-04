@@ -140,9 +140,17 @@ def main():
             continue
         flatten(docs, top_key, top_val)
 
+        # --- run_auto_fix.py 호환: 리스트를 dict로 래핑해서 저장 ---
+    rules_obj = {
+        "system_prompt": "공문서 스타일 규칙을 일관되게 적용하고, 번호체계/표기/종결형을 점검·교정합니다.",
+        "rules": docs
+        # 필요 시 향후에 여기다 endings, numbering_schema 등을 병합해 넣을 수 있음
+    }
+
     DST_RULES.parent.mkdir(parents=True, exist_ok=True)
-    DST_RULES.write_text(json.dumps(docs, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"✅ 변환 완료! {len(docs)}개 규칙을 {DST_RULES} 에 저장했습니다.")
+    DST_RULES.write_text(json.dumps(rules_obj, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"✅ 변환 완료! {len(docs)}개 룰을 래핑하여 {DST_RULES} 에 저장했습니다.")
+    print("   (형식: { system_prompt: str, rules: [ ... ] })")
     print("   예시 3개:")
     for d in docs[:3]:
         first_line = d["content"].splitlines()[0] if d["content"] else ""
