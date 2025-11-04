@@ -1,10 +1,8 @@
-'use client';
-
-import Script from 'next/script';
-import { useDraftStore } from '@/store/draftStore';
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import Header from "@/components/Header";
+import ScriptLoader from "@/components/ScriptLoader";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -16,29 +14,22 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+export const metadata: Metadata = {
+  title: "Redocs",
+  description: "AI 문서 교정 플랫폼",
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const setScriptLoaded = useDraftStore((state) => state.setScriptLoaded);
-
   return (
-    <html lang="en">
-      <head>
-        <Script
-          src="http://localhost:8080/web-apps/apps/api/documents/api.js"
-          strategy="afterInteractive"
-          onLoad={() => {
-            console.log('OnlyOffice API 스크립트 로드 완료');
-            setScriptLoaded(true);
-          }}
-        />
-      </head>
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
-      >
-        {children}
+    <html lang="ko" className={`${geistSans.variable} ${geistMono.variable}`}>
+      <body className="antialiased bg-gray-50">
+        <Header />
+        <main>{children}</main>
+        <ScriptLoader />
       </body>
     </html>
   );
