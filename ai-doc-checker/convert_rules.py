@@ -4,8 +4,8 @@ from pathlib import Path
 
 # 1) 원본 후보 경로 둘 다 체크
 CANDIDATES = [
-    Path("/workspace/ai-doc-checker/data/rules_public_full.json"),
-    Path("/workspace/ai-doc-checker/data/rules/rules_public_full.json"),
+    Path("/workspace/S13P31E109/ai-doc-checker/data/rules_public_full.json"),
+    Path("/workspace/S13P31E109/ai-doc-checker/data/rules/rules_public_full.json"),
 ]
 
 SRC = None

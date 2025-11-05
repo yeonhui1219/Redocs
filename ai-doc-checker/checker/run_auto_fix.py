@@ -237,13 +237,24 @@ def generate_fix(original: str, rule: str, suggestion: str, symbol_prefix: str |
     masked, repls = mask_protect(original, protected_patterns or [])
 
     sysmsg = system_prompt or (
-        "너는 한국어 공문서 문체 교정 전담자다. 의미/사실/수치/순서/고유명사는 절대 바꾸지 말고, "
-        "맞춤법/띄어쓰기/조사/공백/종결어미만 최소 수정하라. 번호/불릿/기호/들여쓰기는 변경 금지."
+        "너는 한국어 공문서 문체 교정 전문가다. "
+        "의미, 수치, 사실 관계는 그대로 유지하되, "
+        "공문서에 어울리는 자연스러운 문체로 다듬어라. "
+        "맞춤법, 띄어쓰기, 조사, 종결어미, 문장 흐름을 매끄럽게 수정할 수 있다. "
+        "문장 순서나 단락 구조를 바꾸거나 요약하지 말라."
     )
+
     usermsg = (
-        f"[규칙]\n{rule}\n\n[세부 지침]\n{suggestion}\n\n[원문]\n{masked}\n\n"
-        f"{user_prompt_suffix or '수정된 문장만 출력해.'}"
+        f"[규칙]\n{rule}\n\n[세부 지침]\n{suggestion}\n\n"
+        f"[원문]\n{masked}\n\n"   # ← f 추가!
+        "위 문장에서 문체(어미, 조사, 띄어쓰기, 공백)만 최소 수정하세요. "
+        "의미, 수치, 내용, 어순, 문장 추가/삭제 금지. "
+        "특히 요약, 재작성, 정리, 수정된 문장 외 다른 출력 금지. "
+        "원문과 최대한 유사하게 유지하고 수정된 문장만 출력하세요."
     )
+
+
+
 
     try:
         r = requests.post(
@@ -260,6 +271,8 @@ def generate_fix(original: str, rule: str, suggestion: str, symbol_prefix: str |
             return original
         data = r.json()
         fixed = data.get("choices", [{}])[0].get("message", {}).get("content", "").strip()
+        print("[LLM 교정 미리보기]", fixed[:150])
+
         if symbol_prefix and fixed and not fixed.lstrip().startswith(symbol_prefix):
             fixed = f"{symbol_prefix} {fixed.lstrip()}"
         fixed = unmask(fixed or "", repls)
