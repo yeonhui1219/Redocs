@@ -29,9 +29,45 @@ def deep_merge(base: Dict[str, Any], overlay: Dict[str, Any]) -> Dict[str, Any]:
     return result
 
 
+def are_values_equivalent(value1: Any, value2: Any) -> bool:
+    """
+    값 동치 비교 (정규화 후 비교)
+    예) 날짜 포맷 변형은 동일로 취급
+    """
+    # None 또는 기본값 스킵
+    if value1 is None or value2 is None:
+        return value1 == value2
+    
+    # 문자열 비교 (정규화된 날짜 형식 등)
+    if isinstance(value1, str) and isinstance(value2, str):
+        # 공백 정규화
+        v1_norm = ' '.join(value1.split())
+        v2_norm = ' '.join(value2.split())
+        if v1_norm == v2_norm:
+            return True
+    
+    # 딕셔너리 비교 (날짜 형식의 primary 등)
+    if isinstance(value1, dict) and isinstance(value2, dict):
+        # date 형식의 primary 비교
+        if 'primary' in value1 and 'primary' in value2:
+            v1_primary = value1['primary'].strip()
+            v2_primary = value2['primary'].strip()
+            # 기본 비교
+            if v1_primary == v2_primary:
+                return True
+            # 정규화 후 비교 (간단한 변형 허용)
+            v1_norm = ' '.join(v1_primary.split())
+            v2_norm = ' '.join(v2_primary.split())
+            if v1_norm == v2_norm:
+                return True
+    
+    return False
+
+
 def extract_differences(base: Dict[str, Any], company: Dict[str, Any]) -> Dict[str, Any]:
     """
     base와 company 규칙을 비교하여 차이점만 추출
+    동치 비교 및 confidence 기반 필터링 포함
     
     Args:
         base: 기본 규칙 딕셔너리
@@ -41,8 +77,45 @@ def extract_differences(base: Dict[str, Any], company: Dict[str, Any]) -> Dict[s
         base와 다른 부분만 포함한 딕셔너리 (차이점만)
     """
     differences = {}
+    confidence_threshold = 0.5  # confidence < 0.5인 항목은 review_needed 표시
     
     for key, company_value in company.items():
+        # 메타데이터는 제외
+        if key == 'metadata':
+            continue
+        
+        # report.confidence 낮은 항목은 review_needed 표시
+        if key == 'report' and isinstance(company_value, dict):
+            confidence = company_value.get('confidence', 1.0)
+            if confidence < confidence_threshold:
+                company_value['review_needed'] = True
+        
+        # 특수 처리: typography 규칙 비교
+        if key == 'typography' and isinstance(company_value, dict):
+            base_typography = base.get('typography', {})
+            if isinstance(base_typography, dict):
+                company_body = company_value.get('body', {})
+                base_body = base_typography.get('body', {})
+                
+                if isinstance(company_body, dict) and isinstance(base_body, dict):
+                    company_font = company_body.get('name')
+                    base_font = base_body.get('font') or base_body.get('name')
+                    
+                    # 폰트 이름이 같으면 차이점에서 제외
+                    if base_font and company_font and base_font == company_font:
+                        continue
+        
+        # 특수 처리: format.date (primary 비교)
+        if key == 'format' and isinstance(company_value, dict):
+            company_date = company_value.get('date', {})
+            base_date = base.get('format', {}).get('date', {})
+            
+            if isinstance(company_date, dict) and isinstance(base_date, dict):
+                # primary 동치 비교
+                if are_values_equivalent(company_date.get('primary'), base_date.get('primary')):
+                    # primary가 같으면 date 전체 제외
+                    continue
+        
         if key not in base:
             # base에 없는 키는 그대로 추가
             differences[key] = company_value
@@ -51,8 +124,8 @@ def extract_differences(base: Dict[str, Any], company: Dict[str, Any]) -> Dict[s
             sub_diff = extract_differences(base[key], company_value)
             if sub_diff:  # 차이점이 있으면
                 differences[key] = sub_diff
-        elif base[key] != company_value:
-            # 값이 다르면 차이점으로 추가
+        elif not are_values_equivalent(base[key], company_value):
+            # 값이 다르면 차이점으로 추가 (동치 비교)
             differences[key] = company_value
     
     return differences
