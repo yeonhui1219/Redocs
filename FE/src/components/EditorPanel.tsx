@@ -1,7 +1,7 @@
 // src/components/EditorPanel.tsx
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { DocumentEditor } from '@onlyoffice/document-editor-react';
 import { useDraftStore } from '@/store/draftStore';
 
@@ -13,15 +13,16 @@ export default function EditorPanel() {
     draft,
     documentKey,
     isScriptLoaded,
-    setDocEditor, // 스토어에 에디터 인스턴스를 저장하기 위한 액션
   } = useDraftStore();
 
   const [config, setConfig] = useState<any>(null);
+  const documentKeyRef = useRef<string | null>(null);
 
+  // Effect to initialize the editor configuration
   useEffect(() => {
-    // 에디터 초기화를 위한 비동기 함수
     const initializeEditorConfig = async () => {
       if (fileUrl && uploadedFileName && documentKey && isScriptLoaded) {
+        documentKeyRef.current = documentKey;
         const name = uploadedFileName || '';
         const parts = name.split('.');
         const fileType = parts.length > 1 ? parts.pop() || '' : '';
@@ -34,18 +35,27 @@ export default function EditorPanel() {
             url: fileUrl,
           },
           documentType: 'word',
+          type: 'embedded',
           editorConfig: {
             mode: 'edit',
             callbackUrl: 'http://host.docker.internal:3000/api/onlyoffice/callback',
+            lang: 'ko',
             user: {
               id: 'user-1',
               name: 'Gemini User',
             },
           },
+          events: {
+            onDocumentReady: () => {
+              console.log('✅ Document is loaded and ready for API calls.');
+            },
+            onError: (event: any) => {
+              console.error('❌ ONLYOFFICE Editor reports an error:', event.data);
+            },
+          },
         };
 
         try {
-          // 백엔드 서버에 토큰 요청
           const tokenResponse = await fetch('http://localhost:8001/generate-token', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -55,8 +65,6 @@ export default function EditorPanel() {
           if (!tokenResponse.ok) throw new Error('Failed to fetch JWT token');
 
           const { token } = await tokenResponse.json();
-
-          // 최종 config 객체 생성
           setConfig({ ...baseConfig, token });
         } catch (error) {
           console.error("❌ Error creating OnlyOffice config:", error);
@@ -67,10 +75,28 @@ export default function EditorPanel() {
     initializeEditorConfig();
   }, [fileUrl, uploadedFileName, documentKey, isScriptLoaded]);
 
-  const handleReady = (editor: any) => {
-    console.log('🟢 Editor is ready! Storing instance in Zustand.');
-    setDocEditor(editor);
-  };
+  // 클린업: 유령 인스턴스 제거
+  useEffect(() => {
+    return () => {
+      const editorId = documentKeyRef.current;
+      if (editorId && window.DocEditor?.instances?.[editorId]) {
+        console.log(`🧹 Destroying editor instance ${editorId} on unmount...`);
+        try {
+          window.DocEditor.instances[editorId].destroyEditor();
+          delete window.DocEditor.instances[editorId];
+        } catch (error) {
+          console.error('Error destroying editor:', error);
+        }
+      }
+      
+      // DOM 강제 청소
+      const editorContainer = document.getElementById(editorId || '');
+      if (editorContainer) {
+        console.log(`🧹 Wiping DOM for container: ${editorId}`);
+        editorContainer.innerHTML = '';
+      }
+    };
+  }, []); // 마운트/언마운트 시에만 실행
 
   return (
     <div className={`lg:col-span-8 flex flex-col h-full bg-white rounded-lg shadow-lg`}>
@@ -81,13 +107,15 @@ export default function EditorPanel() {
         <span className="text-sm text-gray-500">{previewDate}</span>
       </div>
       <div className="flex-1 relative bg-gray-200">
-        {fileUrl && isScriptLoaded && config ? (
+        {fileUrl && isScriptLoaded && config && documentKey ? (
           <DocumentEditor
-            id="onlyoffice-editor"
+            id={documentKey}
             documentServerUrl="http://localhost:8080"
             config={config}
-            onReady={handleReady}
             className="w-full h-full"
+            onDocumentReady={() => {
+              console.log('✅ Document is loaded and ready for API calls.');
+            }}
           />
         ) : (
           <div className="p-8 text-gray-800 bg-white h-full">

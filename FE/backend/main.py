@@ -52,7 +52,7 @@ class UploadResponse(BaseModel):
 async def upload_file(file: UploadFile = File(...)):
     """파일을 업로드받아 UUID로 저장하고, 원본 파일명은 제목으로 사용합니다."""
     # --- 파일 형식 검증 로직 ---
-    allowed_types = ['docx', 'pdf']
+    allowed_types = ['docx', 'pdf', 'hwp', 'hwpx']
     original_filename = file.filename
     file_extension = original_filename.split('.')[-1].lower() if '.' in original_filename else ''
     if file_extension not in allowed_types:

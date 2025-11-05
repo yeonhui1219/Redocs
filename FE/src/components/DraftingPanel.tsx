@@ -24,11 +24,11 @@ export default function DraftingPanel() {
   const uploadFileToServer = async (file: File) => {
     if (!file) return;
 
-    const allowedTypes = ['docx', 'pdf'];
+    const allowedTypes = ['docx', 'pdf', 'hwp', 'hwpx'];
     const fileExtension = file.name.split('.').pop()?.toLowerCase();
 
     if (!fileExtension || !allowedTypes.includes(fileExtension)) {
-      alert('지원되는 파일 형식(.docx, .pdf)이 아닙니다.');
+      alert('지원되는 파일 형식(.docx, .pdf, .hwp, .hwpx)이 아닙니다.');
       return;
     }
 
@@ -132,12 +132,12 @@ export default function DraftingPanel() {
                 <path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8m-12 4h.02" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
               <p className="mt-1 text-sm text-gray-600">파일을 끌어다 놓거나 클릭하여 업로드</p>
-              <p className="text-xs text-gray-500">PDF</p>
+              <p className="text-xs text-gray-500">DOCX, PDF, HWP, HWPX</p>
               <input
                 type="file"
                 ref={fileInputRef}
                 onChange={handleFileChange}
-                accept=".docx,.pdf"
+                accept=".docx,.pdf,.hwp,.hwpx"
                 className="hidden"
               />
             </div>

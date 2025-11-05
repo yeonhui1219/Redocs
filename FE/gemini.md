@@ -109,12 +109,16 @@
     2.  **`src/app/layout.tsx`**: `'use client'` 지시어를 제거하여 서버 컴포넌트로 복원하고, `metadata`를 다시 내보내도록 수정. `ScriptLoader` 컴포넌트를 가져와 사용.
     3.  **결과**: SEO를 위한 `metadata`와 클라이언트 측 스크립트 로딩 기능을 모두 유지하면서 Next.js 모범 사례에 부합하는 구조로 개선.
 
-- **2025-11-04**: OnlyOffice 연동 방식 리팩토링 (`@onlyoffice/document-editor-react` 도입)
-  - **문제**: `useEffect`를 사용한 수동 초기화 방식은 코드가 복잡하고, 경쟁 상태(race condition) 등 잠재적 오류 발생 가능성이 높음.
-  - **해결**: 공식 React 래퍼(wrapper)인 `@onlyoffice/document-editor-react` 패키지를 도입.
-    1.  **`EditorPanel.tsx`**: 이제 이 컴포넌트가 `<DocumentEditor>`를 직접 렌더링하고, `config` 생성, 토큰 요청 등 모든 연동 로직을 담당. 관심사를 명확히 분리.
-    2.  **`page.tsx`**: 복잡한 `useEffect` 초기화 로직을 모두 제거하고, 스토어(`docEditor`)를 통해 준비된 에디터 인스턴스를 받아 사용하는 역할만 수행하도록 단순화.
-    3.  **안정성 향상**: 래퍼의 `onReady` prop을 통해 에디터 API가 완전히 준비된 상태에서만 인스턴스를 받아오므로, "Api not available" 같은 오류를 원천적으로 방지.
+- **2025-11-05**: OnlyOffice React 연동 최종 전략 수립 (`Api not available` 오류 해결)
+  - **문제**: `CorrectionPanel` 등에서 버튼 클릭으로 `docEditor.Api.GetDocument()`를 호출할 때, `docEditor` 또는 `.Api`가 `undefined`가 되는 `TypeError` 발생.
+  - **원인 (디버깅 결과)**: React 18의 `StrictMode`와 `Fast Refresh`로 인해 발생하는 타이밍 문제(Race Condition).
+    1.  컴포넌트가 재렌더링될 때, `useEffect`의 클린업 함수가 이전 편집기 인스턴스("유령 인스턴스")를 파괴하기 전에 새 `useEffect`가 실행됨.
+    2.  OnlyOffice 스크립트는 중복 생성을 방지하기 위해 새 인스턴스 로드를 건너뜀 (`Skip loading. Instance already exists`).
+    3.  결과적으로 새 편집기 인스턴스가 제대로 로드되지 않아 `onReady` 콜백이 호출되지 않고, Zustand 등에 저장하려던 `docEditor` 객체가 `null`로 남게 됨.
+  - **최종 해결 전략**: 공식 GitHub 이슈(#48)에서 권장하는 가장 안정적인 방식으로 전환.
+    1.  **`@onlyoffice/document-editor-react` 래퍼 사용 유지**: 컴포넌트 렌더링은 공식 래퍼를 계속 사용.
+    2.  **인스턴스 참조 방식 변경**: `onReady` 콜백이나 Zustand 스토어(`setDocEditor`)에 의존하는 대신, 필요할 때마다 **`window.DocEditor.instances[documentKey]`** 전역 객체에서 직접 에디터 인스턴스를 가져와 사용.
+    3.  **안정성 확보**: 이 방식은 `onReady` 이벤트의 타이밍 문제나 React 재렌더링 사이클에 영향을 받지 않으므로, 언제든지 안정적으로 API 인스턴스에 접근할 수 있어 "Api not available" 오류를 원천적으로 해결.
 
 - **2025-11-04**: OnlyOffice 런타임 오류 수정 (`TypeError: endsWith`)
   - **문제**: 에디터 로드 시 `Cannot read properties of undefined (reading 'endsWith')` 런타임 오류 발생.

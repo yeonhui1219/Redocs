@@ -9,18 +9,30 @@ import DraftingPanel from '@/components/DraftingPanel';
 import EditorPanel from '@/components/EditorPanel';
 import CorrectionPanel from '@/components/CorrectionPanel';
 
+declare global {
+  interface Window {
+    DocEditor: any;
+  }
+}
+
 export default function App() {
   const {
     viewMode,
     updateAiResults,
     cleanupFileUrl,
-    docEditor, // 스토어에서 에디터 인스턴스를 가져옵니다.
-    setDocEditor, // 클린업 시 인스턴스 정리를 위해 필요
+    documentKey, // Get documentKey to access the editor instance
   } = useDraftStore();
+
+  const getEditorInstance = () => {
+    if (documentKey && window.DocEditor && window.DocEditor.instances && window.DocEditor.instances[documentKey]) {
+      return window.DocEditor.instances[documentKey];
+    }
+    return null;
+  };
 
   // Function to handle replacing selected text
   const handleReplaceSelectedText = () => {
-    // 스토어의 에디터 인스턴스를 직접 사용합니다.
+    const docEditor = getEditorInstance();
     if (docEditor && docEditor.Api) {
       docEditor.Api.InsertText('오늘의 저녁 메뉴 :');
       console.log("✅ Text replaced with '오늘의 저녁 메뉴 :'");
@@ -37,19 +49,17 @@ export default function App() {
     }
   }, [viewMode, updateAiResults]);
 
-  // === Effect Hook (URL 및 에디터 인스턴스 클린업) ===
+  // === Effect Hook (URL 클린업) ===
   useEffect(() => {
-    // 컴포넌트가 언마운트될 때 URL과 에디터 인스턴스를 정리합니다.
+    // 컴포넌트가 언마운트될 때 URL을 정리합니다.
     return () => {
       cleanupFileUrl();
-      // EditorPanel에서 destroyEditor가 호출되지만, 만약을 위해 스토어 상태도 정리합니다.
-      if (docEditor) {
-        setDocEditor(null);
-      }
     };
-  }, [cleanupFileUrl, docEditor, setDocEditor]);
+  }, [cleanupFileUrl]);
 
   // === JSX 렌더링 ===
+  const isEditorReady = !!getEditorInstance();
+
   return (
     <main className="bg-gray-100 p-4 lg:p-8 min-h-screen font-sans">
       <div className="max-w-full mx-auto" style={{ height: 'calc(100vh - 4rem)' }}>
@@ -75,11 +85,11 @@ export default function App() {
             <button
               onClick={handleReplaceSelectedText}
               className={`col-span-12 lg:col-span-1 text-white font-bold py-2 px-4 rounded mt-4 ${
-                !docEditor ? 'bg-gray-400 cursor-not-allowed' : 'bg-blue-500 hover:bg-blue-700'
+                !isEditorReady ? 'bg-gray-400 cursor-not-allowed' : 'bg-blue-500 hover:bg-blue-700'
               }`}
-              disabled={!docEditor} // docEditor가 있을 때만 활성화
+              disabled={!isEditorReady} // docEditor가 있을 때만 활성화
             >
-              {!docEditor ? '에디터 준비 중...' : '선택 텍스트 교체'}
+              {!isEditorReady ? '에디터 준비 중...' : '선택 텍스트 교체'}
             </button>
           </div>
         )}
