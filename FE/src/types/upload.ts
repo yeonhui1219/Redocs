@@ -15,3 +15,16 @@ export interface FileUploadCardProps {
   defaultAutoAnalyze?: boolean;
   onFileUpload: (file: File[], meta: UploadFileInfo) => void;
 }
+
+// 목록 전용
+export type UploadStatus = "READY" | "UPLOADING" | "ERROR";
+
+export interface UploadList {
+  id: string;
+  name: string;
+  size: number;
+  type: DocType;
+  uploadedAt: string;
+  status: UploadStatus;
+  autoAnalyze: boolean;
+}
