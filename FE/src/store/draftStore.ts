@@ -10,12 +10,10 @@ export const useDraftStore = create<StoreState>((set, get) => ({
   company: '회사 A',
   team: '팀 A',
   personalStyle: '개인 기본',
-  recipient: '△△기관 귀중',
-  sender: 'OO기관 OO부서',
-  title: '장비 교체 일정 통보에 관한 공문',
-  draft: `1. 귀 기관의 무궁한 발전을 기원합니다.
-2. 금번 장비 정기 교체 일정이 도래하여...
-3. 교체 작업은...`,
+  recipient: '',
+  sender: '',
+  title: '',
+  draft: ``,
   uploadedFileName: null,
   fileUrl: null,
   documentKey: null, // OnlyOffice 고유 문서 키

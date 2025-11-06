@@ -129,22 +129,12 @@ export default function CorrectionPanel() {
       <div className="p-5 border-b border-gray-200 flex justify-between items-center gap-2">
         <h2 className="text-xl font-bold text-gray-800 whitespace-nowrap">AI 교정 내용</h2>
         <div className='flex gap-2'>
-          {/* --- 새 버튼 추가 --- */}
-          <button 
-            onClick={handleCorrectSelection} 
-            className="px-4 py-2 bg-purple-600 text-white text-sm font-medium rounded-md shadow-sm hover:bg-purple-700 whitespace-nowrap"
-          >
-            선택 영역 교정
-          </button>
           {/* ------------------ */}
           <button onClick={() => setViewMode('drafting')} className="px-4 py-2 bg-yellow-600 text-white text-sm font-medium rounded-md shadow-sm hover:bg-yellow-700 whitespace-nowrap">
             수정하기
           </button>
           <button onClick={handleOpenModal} className="px-4 py-2 bg-green-600 text-white text-sm font-medium rounded-md shadow-sm hover:bg-green-700 whitespace-nowrap">
             리포트 보기
-          </button>
-          <button onClick={handleExport} className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-md shadow-sm hover:bg-blue-700 whitespace-nowrap">
-            내보내기
           </button>
         </div>
       </div>
