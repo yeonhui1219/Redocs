@@ -38,6 +38,22 @@ dependencies {
     compileOnly 'org.projectlombok:lombok'
     annotationProcessor 'org.projectlombok:lombok'
 
+//    hwp 파일 입출력 라이브러리
+    implementation 'kr.dogfoot:hwplib:1.1.10'
+
+//    jpa
+    implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+    runtimeOnly 'com.h2database:h2'
+
+//    validation: 입력값 검증
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+
+//    S3, STS, Presigner(S3Presigner)
+    implementation platform("software.amazon.awssdk:bom:2.25.40")
+    implementation "software.amazon.awssdk:s3"
+    implementation 'software.amazon.awssdk:sts'
+    implementation "software.amazon.awssdk:auth"
+
 }
 
 tasks.named('test') {

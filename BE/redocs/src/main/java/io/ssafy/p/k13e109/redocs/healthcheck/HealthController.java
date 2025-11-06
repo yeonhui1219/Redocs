@@ -1,4 +1,4 @@
-package io.ssafy.p.k13e109.redocs.controller;
+package io.ssafy.p.k13e109.redocs.healthcheck.controller;
 
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
