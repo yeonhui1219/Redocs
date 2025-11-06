@@ -1,3 +1,4 @@
+# AI/Dockerfile
 FROM python:3.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -10,21 +11,25 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
+# curl 설치 + pip 업그레이드
 RUN apt-get update && apt-get install -y --no-install-recommends curl \
- && rm -rf /var/lib/apt/lists/* \
- && python -m pip install --upgrade pip
+    && rm -rf /var/lib/apt/lists/* \
+    && python -m pip install --upgrade pip
 
-COPY requirements.txt /tmp/requirements.txt
+# requirements 설치 (컨텍스트가 레포 루트이므로 AI/ 접두어 사용)
+COPY AI/requirements.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir -r /tmp/requirements.txt
 
-COPY start.sh /start.sh
+# 실행 스크립트 복사
+COPY AI/start.sh /start.sh
 RUN sed -i 's/\r$//' /start.sh && chmod +x /start.sh
 
-COPY app /app/app
+# 앱 코드 복사
+COPY AI/app /app/app
 
 EXPOSE 8000
 
-# ✅ curl 사용 + 올바른 경로 사용
+# ✅ 헬스체크: curl로 /health 확인
 HEALTHCHECK --interval=15s --timeout=3s --retries=10 \
   CMD curl -sf http://127.0.0.1:${PORT}${HEALTH_PATH} || exit 1
 
