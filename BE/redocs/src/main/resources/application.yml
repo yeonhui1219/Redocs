@@ -3,6 +3,9 @@ spring:
     active: dev
   application:
     name: redocs
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
 
 server:
   servlet:
@@ -10,3 +13,18 @@ server:
       charset: UTF-8
       enabled: true
       force: true
+
+app:
+  s3:
+    bucket: e109-redocs
+    region: ap-northeast-2
+    presign-exp-seconds: 900
+    prefix:
+      raw: raw
+      extracted: extracted
+  upload:
+    minCount: 10
+    maxPerFileBytes: 52428800     # 50MB
+    maxTotalBytes: 1073741824     # 1GB
+  aws:
+    profile: redocs-dev
