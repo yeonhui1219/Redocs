@@ -15,6 +15,7 @@ export interface FileUploadCardProps {
   initialDocType?: DocType;
   defaultAutoAnalyze?: boolean;
   onFileUpload: (file: File[], meta: UploadFileInfo) => void;
+  onCompanyChange?: (company: string) => void;
 }
 
 // 목록 전용

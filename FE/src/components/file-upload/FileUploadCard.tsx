@@ -78,7 +78,7 @@ export default function FileUploadCard({
   };
 
   return (
-    <div className="mx-auto w-full max-w-3xl rounded-2xl border border-gray-200 bg-white p-8 shadow-sm">
+    <div className=" w-full rounded-2xl border border-gray-200 bg-white p-8 shadow-sm">
       <div
         onClick={openPicker}
         onDragOver={(e) => {
