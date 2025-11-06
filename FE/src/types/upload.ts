@@ -1,3 +1,4 @@
+import { StyleCheckFormProps } from "./stylecheck";
 //  문서 유형
 export type DocType = "공문서" | "보고서" | "기타";
 
@@ -28,3 +29,10 @@ export interface UploadList {
   status: UploadStatus;
   autoAnalyze: boolean;
 }
+
+export type FileStyleProps = {
+  title?: string;
+  data: StyleCheckFormProps;
+  onRegisterClick?: (data: StyleCheckFormProps) => void;
+  disabled?: boolean;
+};

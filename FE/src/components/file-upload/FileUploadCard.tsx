@@ -10,11 +10,14 @@ import {
   SelectItem,
 } from "@/components/ui/select";
 
+const LS_COMPANY_KEY = "redocs_company"; // ← 통일
+
 export default function FileUploadCard({
   company,
   initialDocType = "공문서",
   defaultAutoAnalyze = true,
   onFileUpload,
+  onCompanyChange,
 }: FileUploadCardProps) {
   const [docType, setDocType] = useState<DocType>(initialDocType);
   const [autoAnalyze, setAutoAnalyze] = useState(defaultAutoAnalyze);
@@ -23,7 +26,7 @@ export default function FileUploadCard({
 
   const [companyInput, setCompanyInput] = useState<string>(() => {
     if (typeof window === "undefined") return "";
-    const saved = localStorage.getItem("redocs_company");
+    const saved = localStorage.getItem(LS_COMPANY_KEY); // ← 통일
     return saved ?? "";
   });
 
@@ -50,7 +53,11 @@ export default function FileUploadCard({
       alert("회사/기관을 입력해주세요.");
       return;
     }
-    if (!company) localStorage.setItem("lastCompany", finalCompany);
+
+    // ⬇️ 업로드 시에도 상위/스토리지 동기화(필수 아님, 안정성 위해)
+    onCompanyChange?.(finalCompany);
+    if (!company) localStorage.setItem(LS_COMPANY_KEY, finalCompany); // ← 통일
+
     onFileUpload?.(files, { company: finalCompany, docType, autoAnalyze });
   };
 
@@ -58,6 +65,16 @@ export default function FileUploadCard({
     e.preventDefault();
     e.currentTarget.classList.remove("ring-2", "ring-blue-400", "bg-blue-50");
     handleFiles(e.dataTransfer.files);
+  };
+
+  // ⬇️ 추가: 입력 변경 시 부모로 올리고 스토리지에 저장
+  const handleCompanyInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    setCompanyInput(value);
+    onCompanyChange?.(value);
+    if (typeof window !== "undefined") {
+      localStorage.setItem(LS_COMPANY_KEY, value);
+    }
   };
 
   return (
@@ -123,7 +140,7 @@ export default function FileUploadCard({
             <>
               <input
                 value={companyInput}
-                onChange={(e) => setCompanyInput(e.target.value)}
+                onChange={handleCompanyInputChange}
                 placeholder="회사/기관명을 입력하세요"
                 list="company-suggestions"
                 className="w-64 rounded-lg border border-gray-200 bg-white px-3 py-2 text-gray-800"
@@ -136,9 +153,9 @@ export default function FileUploadCard({
             </>
           )}
         </div>
+
         <div>
           <label className="mb-1 block text-xs text-gray-500">문서 유형</label>
-
           <Select
             value={docType}
             onValueChange={(v) => setDocType(v as DocType)}
@@ -146,7 +163,6 @@ export default function FileUploadCard({
             <SelectTrigger className="w-64">
               <SelectValue placeholder="문서 유형 선택" />
             </SelectTrigger>
-
             {/* 포털로 body에 붙기 때문에 클리핑 안 됨 */}
             <SelectContent side="bottom" align="start" className="z-1000">
               <SelectItem value="공문서">공문서</SelectItem>
