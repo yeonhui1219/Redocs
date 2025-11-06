@@ -436,3 +436,4 @@ save_file = 'company_rules.json'  # 큰 파일 (base 포함)
 - [QUICK_START.md](QUICK_START.md) - 빠른 시작 가이드
 - [README_PIPELINE.md](README_PIPELINE.md) - 파이프라인 상세 설명
 
+

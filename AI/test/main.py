@@ -8,13 +8,14 @@ import sys
 import json
 from pathlib import Path
 from typing import Optional, Tuple
+from datetime import datetime
 
 from converter.docx_to_json import convert_docx_to_json
 from converter.hwpx_to_json import convert_hwpx_to_json
 from analyzer.rule_extractor import extract_rules
 from analyzer.rules import DocumentRules
 from utils.file_handler import write_json, read_json, ensure_dir
-from utils.rule_merger import load_and_merge_rules, extract_differences, save_custom_rules
+from utils.rule_merger import load_and_merge_rules, extract_differences, save_custom_rules, deep_merge
 from utils.rules_normalizer import RulesNormalizer
 from utils.rules_aggregator import RulesAggregator
 
@@ -511,7 +512,7 @@ def mode_pipeline(input_dir: str, output_dir: str, base_rules_path: str = "base_
     - C 단계: 정규화
     - D 단계: 집계/통계 (corpus_stats.json)
     - E 단계: 합의 규칙 산출 (company_rules.json)
-    - F 단계: base 대비 차이 추출 (company_diff.json)
+    - F 단계: base + 차이점 병합 (merged_rules.json)
     
     Args:
         input_dir: 입력 디렉토리 (DOCX/HWPX 파일들)
@@ -576,15 +577,8 @@ def mode_pipeline(input_dir: str, output_dir: str, base_rules_path: str = "base_
     
     corpus_stats = aggregator.generate_corpus_stats()
     
-    # corpus_stats.json 저장
-    aggregated_dir = company_dir / "aggregated"
-    aggregated_dir.mkdir(parents=True, exist_ok=True)
-    corpus_stats_path = aggregated_dir / "corpus_stats.json"
-    
-    with open(corpus_stats_path, 'w', encoding='utf-8') as f:
-        json.dump(corpus_stats, f, ensure_ascii=False, indent=2)
-    
-    print(f"   [완료] corpus_stats.json 저장: {corpus_stats_path}")
+    # corpus_stats는 메모리에서만 사용 (파일로 저장하지 않음)
+    print(f"   [완료] 통계 계산 완료")
     print(f"   - 문서 수: {corpus_stats['docs']}")
     
     # 4. 합의 규칙 산출 (E 단계)
@@ -595,27 +589,31 @@ def mode_pipeline(input_dir: str, output_dir: str, base_rules_path: str = "base_
     if company_name:
         company_rules['context']['organization'] = company_name
     
-    # company_rules.json 저장
-    company_rules_path = aggregated_dir / "company_rules.json"
-    
-    with open(company_rules_path, 'w', encoding='utf-8') as f:
-        json.dump(company_rules, f, ensure_ascii=False, indent=2)
-    
-    print(f"   [완료] company_rules.json 저장: {company_rules_path}")
+    # company_rules는 메모리에서만 사용 (파일로 저장하지 않음)
+    print(f"   [완료] 회사 규칙 산출 완료")
     print(f"   - 기본 폰트: {company_rules['typography']['body']['name']}")
     print(f"   - 날짜 형식: {company_rules['format']['date']['primary']}")
     print(f"   - 신뢰도: {company_rules['report']['confidence']:.2f}")
     
     # ============================================
-    # F 단계: base 대비 차이 추출
+    # F 단계: base + 차이점 병합 (merged_rules.json 생성)
     # ============================================
-    print(f"\n[3/5] F 단계: base 대비 차이점 추출 중...")
+    print(f"\n[3/5] F 단계: base 규칙과 차이점 병합 중...")
     
-    company_diff_path = None
+    merged_rules_path = None
+    
     # base 규칙 로드
     if not Path(base_rules_path).exists():
         print(f"[경고] 기본 규칙 파일을 찾을 수 없습니다: {base_rules_path}")
-        print(f"     차이점 추출을 건너뜁니다.")
+        print(f"     병합을 건너뜁니다. company_rules를 사용합니다.")
+        # base가 없으면 company_rules를 그대로 사용
+        merged_rules = company_rules
+        merged_rules.setdefault("metadata", {}).update({
+            "type": "merged_rules",
+            "description": "base 규칙 없이 회사 규칙만 사용",
+            "company": company_name,
+            "merged_at": datetime.now().isoformat(),
+        })
     else:
         with open(base_rules_path, 'r', encoding='utf-8') as f:
             base_rules = json.load(f)
@@ -623,27 +621,22 @@ def mode_pipeline(input_dir: str, output_dir: str, base_rules_path: str = "base_
         # 차이점 추출
         differences = extract_differences(base_rules, company_rules)
         
-        # company_diff.json 저장
-        company_diff_path = aggregated_dir / "company_diff.json"
+        # ★ base + 차이점 병합 (차이점으로 base 덮어쓰기)
+        merged_rules = deep_merge(base_rules.copy(), differences)
         
-        result = {
-            "metadata": {
-                "type": "company_diff",
-                "description": "base 규칙과 다른 부분만 포함한 회사별 규칙",
-                "company_rules": str(company_rules_path),
-                "base_rules": str(base_rules_path),
-            },
-            **differences
-        }
-        
-        with open(company_diff_path, 'w', encoding='utf-8') as f:
-            json.dump(result, f, ensure_ascii=False, indent=2)
-        
-        print(f"   [완료] company_diff.json 저장: {company_diff_path}")
+        # 메타데이터 추가
+        merged_rules.setdefault("metadata", {}).update({
+            "type": "merged_rules",
+            "description": "base 규칙에 차이점을 덮어쓴 통합 규칙",
+            "base_version": base_rules.get("metadata", {}).get("version", "v5"),
+            "company": company_name,
+            "base_rules": str(base_rules_path),
+            "merged_at": datetime.now().isoformat(),
+        })
         
         # 차이점 요약
         if differences:
-            print(f"\n   [발견된 차이점 요약:]")
+            print(f"\n   [병합된 차이점 요약:]")
             if 'typography' in differences:
                 typo = differences.get('typography', {})
                 if 'body' in typo:
@@ -655,15 +648,23 @@ def mode_pipeline(input_dir: str, output_dir: str, base_rules_path: str = "base_
             if 'numbering' in differences:
                 print(f"   - 번호 체계: {len(differences.get('numbering', {}).get('levels', {}))}개 레벨")
         else:
-            print(f"   [참고] base 규칙과 차이점이 없습니다.")
+            print(f"   [참고] base 규칙과 차이점이 없습니다. (base 규칙 그대로 사용)")
+    
+    # merged_rules.json 저장 (output/{company}/merged_rules.json)
+    merged_rules_path = company_dir / "merged_rules.json"
+    with open(merged_rules_path, 'w', encoding='utf-8') as f:
+        json.dump(merged_rules, f, ensure_ascii=False, indent=2)
+    
+    print(f"   [완료] merged_rules.json 저장: {merged_rules_path}")
+    print(f"   - base 규칙에 차이점을 덮어쓴 통합 규칙")
     
     # ============================================
     # G 단계: LLM용 형식으로 변환
     # ============================================
     print(f"\n[4/5] G 단계: LLM용 형식으로 변환 중...")
     
-    # company_diff.json이 있으면 그것을 사용, 없으면 company_rules.json 사용
-    input_rules_for_llm = company_diff_path if company_diff_path and company_diff_path.exists() else company_rules_path
+    # merged_rules.json 사용
+    input_rules_for_llm = merged_rules_path if merged_rules_path and merged_rules_path.exists() else None
     llm_rules_path = None
     numbering_dir_path = None
     
@@ -685,10 +686,8 @@ def mode_pipeline(input_dir: str, output_dir: str, base_rules_path: str = "base_
     print(f"\n[5/5] 파이프라인 완료!")
     print(f"{'='*60}")
     print(f"\n[생성된 파일:]")
-    print(f"   - corpus_stats.json: {corpus_stats_path}")
-    print(f"   - company_rules.json: {company_rules_path}")
-    if company_diff_path and company_diff_path.exists():
-        print(f"   - company_diff.json: {company_diff_path}")
+    if merged_rules_path and merged_rules_path.exists():
+        print(f"   - merged_rules.json: {merged_rules_path} (★ 통합 규칙)")
     if llm_rules_path and Path(llm_rules_path).exists():
         print(f"   - LLM용 규칙: {llm_rules_path}")
     print(f"\n[회사 폴더:] {company_dir}")

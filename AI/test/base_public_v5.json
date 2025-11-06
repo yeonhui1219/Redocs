@@ -1,13 +1,31 @@
 {
   "metadata": {
-    "title": "Redocs 공공기관 Base 규칙 v3",
-    "version": "1.0.0",
-    "compiled_at": "2025-11-03 05:40:35",
+    "title": "Redocs 공공기관 Base 규칙 v5",
+    "version": "1.1.0",
+    "compiled_at": "2025-11-06 09:00:00",
     "sources": [
       "2025 개정 공문서 작성법_박종덕.pdf",
       "보고서 작성법(대통령 비서실).pdf"
     ],
-    "description": "공문서 작성 세부 디테일까지 반영한 통합 Base 규칙(v4)."
+    "description": "공문서 작성 세부 디테일까지 반영한 통합 Base 규칙(v4).",
+    "changelog": [
+      {
+        "date": "2025-11-06",
+        "changes": [
+          "용지·여백 규격 추가",
+          "결재선(signature_block) 구조 추가",
+          "큰글자 서식(13pt) 모드 추가",
+          "문장 종결 ‘바랍니다’ 허용, ‘드림’ 금지",
+          "제목 ‘… 건’ 접미 규칙 추가",
+          "첨부 번호 표기 형식 보강",
+          "세미콜론 사용 자제, ‘·’ 공동기관 표기 규칙 추가",
+          "날짜: 요일 금지, 끝 마침표 필수",
+          "강조 색상 팔레트 제한 추가",
+          "문장 길이(약 40자) 권고",
+          "기관명 영문 병기 및 줄임말 금지 규칙 추가"
+        ]
+      }
+    ]
   },
   "layout": {
     "structure": [
@@ -77,7 +95,9 @@
         "다중표현·중첩어 제거",
         "문장 지나친 생략 금지"
       ],
-      "non_overbearing": true
+      "non_overbearing": true,
+      "sentence_length_limit_chars": 40,
+      "sentence_length_note": "한 문장 40자 내외 권장(필요시 문장 분할)"
     },
     "orthography": {
       "description": "공문서에서의 띄어쓰기 원칙. 기관명·날짜·조항·법령명·기간표현 등 표준 띄어쓰기 규범을 명시.",
@@ -160,6 +180,21 @@
             "기일 내",
             "규정된 사항 외"
           ]
+        },
+        {
+          "category": "기관명 영문 병기",
+          "rule": "기관명 뒤 괄호 안에 영문 약칭 병기 가능",
+          "examples": [
+            "행정안전부(MOIS)",
+            "서울특별시(Seoul Metropolitan Government)"
+          ]
+        },
+        {
+          "category": "줄임말 사용",
+          "rule": "공문서에서는 비표준 줄임말 사용 금지",
+          "examples": [
+            "행안부(X) → 행정안전부(O)"
+          ]
         }
       ],
       "note": "표준국어대사전 등재어 중 ‘각조, 각호, 각항’은 단어로 등재되어 있으나, 공문서에서는 ‘각 조, 각 항, 각 호’로 띄어 쓰는 것을 원칙으로 한다."
@@ -168,7 +203,8 @@
       "formal": {
         "allowed": [
           "합니다",
-          "입니다"
+          "입니다",
+          "바랍니다"
         ],
         "example_sentences": [
           "보고드립니다.",
@@ -192,7 +228,10 @@
         "list_or_table": "목록 또는 표 안에서는 어미 생략 가능 (‘-’, ‘없음’ 등)",
         "press_release": "보도자료 등 대외 공표 문서는 ‘이다’, ‘로 한다’ 평체 사용 가능"
       },
-      "politeness_rule": "명령/금지 대신 안내·권고형 선호(비고압성)"
+      "politeness_rule": "명령/금지 대신 안내·권고형 선호(비고압성)",
+      "forbidden_phrases": [
+        "드림"
+      ]
     }
   },
   "patterns": {
@@ -209,7 +248,9 @@
         "부터",
         "까지"
       ],
-      "year_omission_allowed": true
+      "year_omission_allowed": true,
+      "weekday_not_allowed": true,
+      "final_period_required": true
     },
     "time": {
       "system": "24h",
@@ -234,15 +275,33 @@
   },
   "typography": {
     "body": {
-      "font": "휴먼명조"
+      "font": "맑은 고딕",
+      "size_pt": 11,
+      "note": "가장 일반적인 기본값"
     },
-    "table": {
-      "font": "휴먼명조",
+    "title": {
+      "font": "맑은 고딕 Bold",
       "size_pt": [
         13,
         14
       ],
-      "cell_padding_lr_pt": 3
+      "alignment": "center",
+      "note": "문서 제목, 중앙 정렬, 강조"
+    },
+    "table": {
+      "font": "맑은 고딕",
+      "size_pt": 10,
+      "cell_padding_lr_pt": 3,
+      "note": "좁은 공간용"
+    },
+    "footnote": {
+      "font": "맑은 고딕",
+      "size_pt": 9,
+      "note": "각주/참고/첨부 문서 표시, 보조 정보용"
+    },
+    "line_spacing": {
+      "percentage": 160,
+      "note": "전자문서 표준 간격"
     },
     "title_box": {
       "color_by_type": {
@@ -252,6 +311,17 @@
         "event": "오렌지"
       },
       "note": "표준색은 연한옥색 사용 권고"
+    },
+    "large_text_mode": {
+      "enabled": true,
+      "font": "맑은 고딕",
+      "size_pt": 13,
+      "use_case": [
+        "민원서식",
+        "고령층 대상 안내문",
+        "가독성 우선 문서"
+      ],
+      "note": "큰글자 서식 확대 권고"
     }
   },
   "header": {
@@ -299,7 +369,15 @@
         "우리 기관 급식 식재료 배송 적격 업체 재모집 건",
         "한국공공언어진흥원 식재료 배송 적격 업체 재모집 건"
       ]
-    ]
+    ],
+    "suffix_rule": {
+      "require_geon": true,
+      "examples": [
+        "○○ 사업 추진 협조 요청 건",
+        "식재료 배송 적격 업체 재모집 건"
+      ],
+      "note": "문서제목 말미에 ‘건’ 사용 원칙"
+    }
   },
   "items": {
     "first_item_semantics": "정보 개수 표시",
@@ -336,7 +414,11 @@
       "※ 별송",
       "※ 별도 보냄",
       "※ 따로 보냄"
-    ]
+    ],
+    "numbering_format": {
+      "multi": "1, 2, 3 … (마침표 생략)",
+      "single": "한 개면 번호 생략 후 명칭만 표기"
+    }
   },
   "ending_marker": {
     "token": "끝.",
@@ -382,6 +464,21 @@
       "relative_min_ratio": 0.9,
       "tracking_min_ratio": -0.1,
       "note": "‘서식→글자 모양’ 상대크기 90%, 자간 -10% 내에서 축소"
+    },
+    "color_policy": {
+      "allowed_palette": [
+        "검정",
+        "짙은 회색",
+        "남색",
+        "파랑(중채)",
+        "하늘색(표/상자 배경)"
+      ],
+      "avoid": [
+        "원색 빨강 대면적",
+        "형광색",
+        "과도한 배경 하이라이트"
+      ],
+      "note": "과도한 색상 강조 금지"
     }
   },
   "audience": {
@@ -449,7 +546,8 @@
       "alternatives_allowed": [
         "무기호",
         "쉼표"
-      ]
+      ],
+      "joint_institutions": "기관 공동 표기 시 ‘·’ 사용 (예: 행정안전부·서울특별시)"
     },
     "colon": {
       "after_headings": true,
@@ -474,6 +572,10 @@
     "quotes": {
       "double_angle_or_guillemet": "책/신문 제목 표기(큰따옴표 대체 가능)",
       "single_angle_or_guillemet": "소제목·작품·법령·규정 등(작은따옴표 대체 가능)"
+    },
+    "semicolon": {
+      "avoid": true,
+      "note": "세미콜론 사용 자제"
     }
   },
   "terminology": {
@@ -511,5 +613,28 @@
     "spacing_accuracy": {
       "description": "띄어쓰기 교정 정확도"
     }
+  },
+  "layout_settings": {
+    "paper_size": "A4 (210×297mm)",
+    "margins_mm": {
+      "top": 20,
+      "bottom": 15,
+      "left": 25,
+      "right": 25
+    },
+    "note": "전자결재 기본 서식 권장 여백"
+  },
+  "signature_block": {
+    "approval_line": [
+      "작성자",
+      "검토자",
+      "결재자"
+    ],
+    "position": "본문 우상단(기관 관례에 따라 하단도 허용)",
+    "style": {
+      "font": "맑은 고딕",
+      "size_pt": 10
+    },
+    "note": "온-나라 등 전자결재 기본 양식 기준"
   }
 }

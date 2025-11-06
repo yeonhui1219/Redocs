@@ -14,6 +14,10 @@ class TextNormalizer:
         # 섹션 제목 패턴 정의
         self.SECTION_TITLES = r"(개요|진행\s*현황|주요\s*성과|향후\s*계획|결론)"
     
+    def normalize(self, raw: str) -> str:
+        """normalize_text_for_rules의 alias (표준 인터페이스)"""
+        return self.normalize_text_for_rules(raw)
+    
     def normalize_text_for_rules(self, raw_text: str) -> str:
         """전체 텍스트 정규화 파이프라인"""
         text = raw_text
