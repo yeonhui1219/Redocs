@@ -17,6 +17,7 @@
     `backend` 디렉토리로 이동하여 FastAPI 서버를 실행합니다.
     ```bash
     cd backend
+    pip install -r requirements.txt
     uvicorn main:app --reload --host 0.0.0.0 --port 8001
     ```
 

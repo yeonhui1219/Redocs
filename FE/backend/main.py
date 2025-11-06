@@ -52,7 +52,7 @@ class UploadResponse(BaseModel):
 async def upload_file(file: UploadFile = File(...)):
     """파일을 업로드받아 UUID로 저장하고, 원본 파일명은 제목으로 사용합니다."""
     # --- 파일 형식 검증 로직 ---
-    allowed_types = ['docx', 'pdf']
+    allowed_types = ['docx','hwpx','hwp']
     original_filename = file.filename
     file_extension = original_filename.split('.')[-1].lower() if '.' in original_filename else ''
     if file_extension not in allowed_types:
@@ -107,26 +107,6 @@ class TextFormProperties(BaseModel):
 
 class TextFormResponse(BaseModel):
     form_properties: TextFormProperties
-
-@app.post("/api/correct-sentence", response_model=TextFormResponse)
-async def correct_sentence(request: SentenceRequest):
-    """요청받은 문장을 교정하는 대신, '오늘의 저녁 메뉴' 텍스트 폼 속성을 반환합니다."""
-    print(f"Received sentence (for context): {request.sentence}")
-    
-    form_data = TextFormProperties(
-        key="DinnerMenu",
-        tip="오늘의 저녁 메뉴를 입력하세요",
-        required=True,
-        placeholder="오늘의 저녁 메뉴",
-        maxCharacters=50,
-        comb=False,
-        multiLine=False,
-        autoFit=True
-    )
-    
-    print(f"Returning text form properties for '오늘의 저녁 메뉴'.")
-    return {"form_properties": form_data}
-# --------------------------------
 
 
 # 4. JWT 토큰 생성 API 엔드포인트

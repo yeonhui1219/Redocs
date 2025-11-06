@@ -72,15 +72,6 @@ export default function App() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 h-full">
             <EditorPanel />
             <CorrectionPanel />
-            <button
-              onClick={handleReplaceSelectedText}
-              className={`col-span-12 lg:col-span-1 text-white font-bold py-2 px-4 rounded mt-4 ${
-                !docEditor ? 'bg-gray-400 cursor-not-allowed' : 'bg-blue-500 hover:bg-blue-700'
-              }`}
-              disabled={!docEditor} // docEditor가 있을 때만 활성화
-            >
-              {!docEditor ? '에디터 준비 중...' : '선택 텍스트 교체'}
-            </button>
           </div>
         )}
       </div>
