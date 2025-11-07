@@ -1,11 +1,11 @@
 # AI/app/main.py
-import os, sys, json, tempfile, subprocess, datetime
+import os, sys, json, tempfile, subprocess, datetime, uuid
 from pathlib import Path
 from typing import Optional, List, Tuple
 from dataclasses import dataclass
 from base64 import b64decode
 
-# 3rd-party imports 먼저
+# 3rd-party
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException
 from pydantic import BaseModel
 from dotenv import load_dotenv
@@ -13,27 +13,26 @@ import boto3
 from botocore.config import Config
 from botocore.exceptions import ClientError
 
-# python-docx (한글 글꼴 세팅 포함)
+# python-docx
 from docx import Document
 from docx.oxml.ns import qn
 from docx.shared import Pt
 
-# --- API prefix & FastAPI 인스턴스 ---
+# ===== API prefix & FastAPI =====
 API_PREFIX = "/fastapi"
 app = FastAPI(
     title="redocs-fastapi-worker",
-    version="0.5.2",
-    docs_url=f"{API_PREFIX}/docs",            # Swagger UI 경로 고정
-    redoc_url=f"{API_PREFIX}/redoc",          # (선택) ReDoc
-    openapi_url=f"{API_PREFIX}/openapi.json"  # Swagger가 참조할 스펙 경로 고정
+    version="0.5.3",
+    docs_url=f"{API_PREFIX}/docs",
+    redoc_url=f"{API_PREFIX}/redoc",
+    openapi_url=f"{API_PREFIX}/openapi.json",
 )
 
-# --- .env 로더 (레포 루트 → AI/.env 순서) ---
+# ===== env loader =====
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=True)
-# ------------------------------------------------
 
-# ---------- 설정 ----------
+# ===== settings =====
 AWS_REGION = os.getenv("AWS_REGION", "ap-northeast-2")
 S3_BUCKET  = os.getenv("S3_BUCKET", "e109-redocs")
 FINAL_PREFIX    = os.getenv("S3_PREFIX_FINAL", "final")
@@ -64,7 +63,7 @@ CFG = Config(retries={"max_attempts": 5, "mode": "standard"})
 s3  = boto3.client("s3", region_name=AWS_REGION, config=CFG)
 PY  = sys.executable
 
-# ---------- 유틸 ----------
+# ===== utils =====
 def _looks_mojibake(s: str) -> bool:
     return ("Ã" in s) or ("Â" in s) or ("¼" in s) or ("±" in s) or ("´" in s) or ("µ" in s)
 
@@ -146,7 +145,6 @@ def deep_merge(base: dict, override: dict) -> dict:
             out[k] = v
     return out
 
-# ---------- 공통 처리 ----------
 def write_rules_for_org(org: str, rules: dict):
     rules_json = json.dumps(rules, ensure_ascii=False, indent=2)
     RULE_DIR.mkdir(parents=True, exist_ok=True)
@@ -179,7 +177,13 @@ def collect_fixed_docx_bytes(out_dir: Path, fallback_input: Path) -> bytes:
         return fallback_input.read_bytes()
     return txt_to_docx_bytes(fallback_input.read_text(encoding="utf-8"))
 
-# ---------- 모델 ----------
+def _gen_job_id() -> str:
+    return datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+
+def _gen_file_id() -> str:
+    return uuid.uuid4().hex[:12]
+
+# ===== models =====
 class ProcessS3Response(BaseModel):
     jobId: str
     renderedDocxKey: str
@@ -197,7 +201,7 @@ class ProcessCompanyResponse(BaseModel):
     processed: int
     results: List[ProcessItemResult]
 
-# ---------- 헬스 ----------
+# ===== health =====
 @app.get(f"{API_PREFIX}/health")
 def health_root():
     return {"ok": True, "time": datetime.datetime.now().isoformat()}
@@ -209,14 +213,99 @@ def health():
         "AIDC_HOME": str(AIDC_HOME),
         "bucket": S3_BUCKET,
         "region": AWS_REGION,
-        "time": datetime.datetime.now().isoformat()
+        "time": datetime.datetime.now().isoformat(),
     }
 
-# === 단건 처리 ===
+# ===== Quick process (draft만으로 OK) =====
+@app.post("/api/quick-process", response_model=ProcessS3Response)
+async def quick_process(
+    doc_type: Optional[str] = Form("generic"),
+    companySlug: Optional[str] = Form("default"),
+    jobId: Optional[str] = Form(None),
+    fileId: Optional[str] = Form(None),
+    final_base_key: Optional[str] = Form("final/base_public_v5.json"),
+
+    draft_text: Optional[str] = Form(None),
+    draft_text_b64: Optional[str] = Form(None),
+    draft_file: Optional[UploadFile] = File(None),
+
+    want_presigned: Optional[bool] = Form(False),
+):
+    if not (draft_text or draft_text_b64 or draft_file):
+        raise HTTPException(400, "초안이 없습니다. draft_file 또는 draft_text_b64 또는 draft_text 중 하나 필요.")
+
+    jobId  = jobId  or _gen_job_id()
+    fileId = fileId or _gen_file_id()
+
+    # base 규칙: 실패해도 빈 규칙으로 진행
+    base_rules = {}
+    if final_base_key:
+        try:
+            base_rules = json.loads(s3_read_text(S3_BUCKET, final_base_key) or "{}")
+        except Exception:
+            base_rules = {}
+
+    # override 규칙(있으면 병합, 없으면 무시)
+    rules = dict(base_rules)
+    for candidate in [
+        f"{FINAL_PREFIX}/{doc_type}/{companySlug}/{jobId}/{fileId}.json",
+        f"{FINAL_PREFIX}/{doc_type}/{companySlug}/{jobId}/{fileId}/rules.json",
+    ]:
+        over_txt = s3_read_text_optional(S3_BUCKET, candidate)
+        if over_txt:
+            try:
+                rules = deep_merge(rules, json.loads(over_txt))
+                break
+            except Exception:
+                pass
+
+    write_rules_for_org("default", rules)
+
+    for p in (RULE_DIR, OUTPUT_DIR, WS_RULE_DIR, WS_INDEX):
+        p.mkdir(parents=True, exist_ok=True)
+
+    with tempfile.TemporaryDirectory() as td:
+        td = Path(td)
+        draft_path = td / "draft.txt"
+
+        if draft_file is not None:
+            raw = await draft_file.read()
+            if getattr(draft_file, "filename", "").lower().endswith(".docx"):
+                draft_path = td / "draft.docx"
+                draft_path.write_bytes(raw)
+            else:
+                draft_path.write_text(smart_decode_bytes(raw), encoding="utf-8")
+        elif draft_text_b64:
+            raw = b64decode(draft_text_b64)
+            draft_path.write_text(smart_decode_bytes(raw), encoding="utf-8")
+        else:
+            draft_path.write_text(coerce_utf8_from_latin1(draft_text) or "", encoding="utf-8")
+
+        build_index()
+        out_dir = OUTPUT_DIR / f"{jobId}_{fileId}"
+        run_auto_fix(draft_path, "default", out_dir)
+        docx_bytes = collect_fixed_docx_bytes(out_dir, draft_path)
+
+    rendered_key = f"{RENDERED_PREFIX}/{doc_type}/{companySlug}/{jobId}/{fileId}.docx"
+    s3_put_bytes(
+        S3_BUCKET, rendered_key, docx_bytes,
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    )
+
+    url = None
+    if want_presigned:
+        url = s3.generate_presigned_url(
+            ClientMethod="get_object",
+            Params={"Bucket": S3_BUCKET, "Key": rendered_key},
+            ExpiresIn=3600,
+        )
+    return ProcessS3Response(jobId=jobId, renderedDocxKey=rendered_key, presignedUrl=url)
+
+# ===== Strict process (기존) =====
 @app.post("/api/process-s3", response_model=ProcessS3Response)
 async def process_s3(
-    doc_type: str = Form(...),            # public|report|news...
-    companySlug: str = Form(...),         # e.g., samsung-electronics
+    doc_type: str = Form(...),
+    companySlug: str = Form(...),
     jobId: str = Form(...),
     fileId: str = Form(...),
     final_base_key: Optional[str] = Form("final/base_public_v5.json"),
@@ -279,13 +368,12 @@ async def process_s3(
         build_index()
         out_dir = OUTPUT_DIR / f"{jobId}_{fileId}"
         run_auto_fix(draft_path, org, out_dir)
-
         docx_bytes = collect_fixed_docx_bytes(out_dir, draft_path)
 
     rendered_key = f"{RENDERED_PREFIX}/{doc_type}/{companySlug}/{jobId}/{fileId}.docx"
     s3_put_bytes(
         S3_BUCKET, rendered_key, docx_bytes,
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     )
 
     url = None
@@ -295,10 +383,9 @@ async def process_s3(
             Params={"Bucket": S3_BUCKET, "Key": rendered_key},
             ExpiresIn=3600,
         )
-
     return ProcessS3Response(jobId=jobId, renderedDocxKey=rendered_key, presignedUrl=url)
 
-# ====== 회사 단위 스캔 & 배치 처리 ======
+# ===== Company-wide batch =====
 @dataclass
 class FinalItem:
     job_id: Optional[str]
@@ -306,12 +393,6 @@ class FinalItem:
     json_key: str
 
 def parse_job_file_from_key(key: str, doc_type: str, company_slug: str) -> Tuple[Optional[str], str]:
-    """
-    key 예시
-      A) final/{type}/{company}/{jobId}/{fileId}.json
-      B) final/{type}/{company}/{fileId}.json
-      C) final/{type}/{company}/{jobId}/{fileId}/rules.json
-    """
     parts = key.split("/")
     if len(parts) < 4:
         return None, Path(parts[-1]).stem
@@ -404,7 +485,7 @@ async def process_company(
                 rendered_key = f"{RENDERED_PREFIX}/{doc_type}/{companySlug}/{job_id}/{file_id}.docx"
                 s3_put_bytes(
                     S3_BUCKET, rendered_key, docx_bytes,
-                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                 )
 
                 if want_presigned:
