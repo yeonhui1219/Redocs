@@ -3,26 +3,34 @@ package io.ssafy.p.k13e109.redocs.s3.support;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import java.text.Normalizer;
+
 @Component
 public class KeyBuilder {
 
     @Value("${app.s3.prefix.raw:raw}")
     private String rawPrefix;
 
-    public String rawKey(String jobId, String fileId, String filename) {
-        String slug = toSlug(filename);
-        return String.format("%s/%s/%s-%s", rawPrefix, jobId, fileId, slug);
+    /** 회사명 → slug (한글 허용, / \ 공백 등만 안전 치환) */
+    public String toCompanySlug(String raw) {
+        if (raw == null) return "company";
+        String s = raw.trim();
+        if (s.isEmpty()) return "company";
+
+        s = Normalizer.normalize(s, Normalizer.Form.NFC);
+        s = s.replaceAll("[/\\\\]+", "-");  // 폴더 구분자 방지
+        s = s.replaceAll("[\\?#%&+]+", "-");
+        s = s.replaceAll("\\s+", "-");
+        s = s.replaceAll("-{2,}", "-").replaceAll("(^-|-$)", "");
+        if (s.isBlank()) s = "company";
+        if (s.length() > 64) s = s.substring(0, 64);
+        return s;
     }
 
-    private String toSlug(String name) {
-        // 공백/특수문자 치환 및 과도한 길이 컷
-        String sanitized = name.replaceAll("[^a-zA-Z0-9._-]", "_");
-        if (sanitized.length() > 200) {
-            String ext = "";
-            int dot = sanitized.lastIndexOf('.');
-            if (dot > 0) { ext = sanitized.substring(dot); }
-            sanitized = sanitized.substring(0, 200 - ext.length()) + ext;
-        }
-        return sanitized;
+    //키 규칙: 'raw/{type(report|news)}/{companySlug}/{jobId}/{fileId}'
+    public String rawKey(String type, String companySlug, String jobId, String fileId) {
+        String t = (type == null ? "report" : type.trim().toLowerCase());
+        String c = toCompanySlug(companySlug);
+        return String.format("%s/%s/%s/%s/%s", rawPrefix, t, c, jobId, fileId);
     }
 }
