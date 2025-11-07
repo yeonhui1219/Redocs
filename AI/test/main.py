@@ -9,6 +9,7 @@ import json
 from pathlib import Path
 from typing import Optional, Tuple
 from datetime import datetime
+from dataclasses import asdict
 
 from converter.docx_to_json import convert_docx_to_json
 from converter.hwpx_to_json import convert_hwpx_to_json
@@ -18,18 +19,121 @@ from utils.file_handler import write_json, read_json, ensure_dir
 from utils.rule_merger import load_and_merge_rules, extract_differences, save_custom_rules, deep_merge
 from utils.rules_normalizer import RulesNormalizer
 from utils.rules_aggregator import RulesAggregator
+from utils.template_aggregator import TemplateAggregator
+from utils.template_freezer import TemplateFreezer
+from utils.template_applier import TemplateApplier
 
 
 # ===== convert_rules.py 로직 통합 =====
 
-def convert_rules_to_llm_format(input_rules_path: str, output_dir: str = "data", company_name: Optional[str] = None) -> Optional[Tuple[str, str]]:
+def _add_template_to_review_json(review_json_path: str, template_path: str, publisher: str):
+    """
+    review.json에 템플릿 정보 추가
+    
+    Args:
+        review_json_path: review.json 파일 경로
+        template_path: 템플릿 JSON 파일 경로
+        publisher: 발행자 이름
+    """
+    try:
+        # review.json 읽기
+        with open(review_json_path, 'r', encoding='utf-8') as f:
+            review_data = json.load(f)
+        
+        if not isinstance(review_data, list):
+            print(f"   [경고] review.json 형식이 예상과 다릅니다. 템플릿 정보를 추가하지 않습니다.")
+            return
+        
+        # 템플릿 파일 읽기
+        template_path_obj = Path(template_path)
+        if not template_path_obj.exists():
+            print(f"   [경고] 템플릿 파일을 찾을 수 없습니다: {template_path}")
+            return
+        
+        with open(template_path, 'r', encoding='utf-8') as f:
+            template_data = json.load(f)
+        
+        # 템플릿 정보를 review.json 형식으로 변환
+        # 템플릿 메타 정보
+        review_data.append({
+            "title": "공문서 작성법",
+            "section": "template-metadata",
+            "content": json.dumps({
+                "version": template_data.get("version", ""),
+                "publisher": template_data.get("publisher", publisher),
+                "created_at": template_data.get("created_at", ""),
+                "total_documents": template_data.get("total_documents", 0),
+                "total_elements": len(template_data.get("elements", [])),
+            }, ensure_ascii=False, indent=2)
+        })
+        
+        # 템플릿 요소들 (필수 요소만)
+        elements = template_data.get("elements", [])
+        if elements:
+            # 요소들을 그룹화하여 추가
+            elements_by_type = {}
+            for elem in elements:
+                elem_type = elem.get("type", "unknown")
+                if elem_type not in elements_by_type:
+                    elements_by_type[elem_type] = []
+                # 이미지/로고의 경우 추가 정보 포함
+                elem_data = {
+                    "page": elem.get("page", 0),
+                    "type": elem_type,
+                    "position": {
+                        "x_pct": elem.get("x_pct", 0),
+                        "y_pct": elem.get("y_pct", 0),
+                        "width_pct": elem.get("width_pct"),
+                        "height_pct": elem.get("height_pct"),
+                    }
+                }
+                
+                # 텍스트 요소
+                if elem_type == "text":
+                    elem_data["text_norm"] = elem.get("text_norm", "")
+                    elem_data["text"] = elem.get("text", "")
+                    elem_data["font"] = elem.get("font", {})
+                # 이미지/로고 요소
+                elif elem_type in ["image", "logo"]:
+                    elem_data["sha1"] = elem.get("text_norm", "")  # SHA1 해시
+                    elem_data["fingerprint"] = elem.get("fingerprint", "")
+                    # 이미지 파일 경로 정보 (있는 경우)
+                    if "filename" in elem:
+                        elem_data["filename"] = elem.get("filename")
+                
+                elements_by_type[elem_type].append(elem_data)
+            
+            # 타입별로 추가
+            for elem_type, elem_list in elements_by_type.items():
+                review_data.append({
+                    "title": "공문서 작성법",
+                    "section": f"template-elements-{elem_type}",
+                    "content": json.dumps(elem_list, ensure_ascii=False, indent=2)
+                })
+        
+        # review.json 저장
+        with open(review_json_path, 'w', encoding='utf-8') as f:
+            json.dump(review_data, f, ensure_ascii=False, indent=2)
+        
+        print(f"   [완료] 템플릿 정보를 review.json에 추가했습니다.")
+        print(f"   - 템플릿 요소 수: {len(elements)}개")
+        
+    except Exception as e:
+        print(f"   [경고] review.json에 템플릿 정보 추가 실패: {e}")
+        import traceback
+        traceback.print_exc()
+
+def convert_rules_to_llm_format(input_rules_path: str, output_dir: str = "data", company_name: Optional[str] = None, report_format: Optional[str] = None, base_rules_path: Optional[str] = None, job_id: Optional[str] = None) -> Optional[Tuple[str, str]]:
     """
     규칙 JSON을 LLM/RAG용 형식으로 변환
     
     Args:
-        input_rules_path: 입력 규칙 JSON 파일 경로 (company_diff.json)
+        input_rules_path: 입력 규칙 JSON 파일 경로 (diff_rules.json)
         output_dir: 출력 디렉토리 (기본값: "data")
         company_name: 회사명 (출력 경로에 사용)
+        report_format: 보고서 형식 (출력 경로에 사용)
+        base_rules_path: base 규칙 파일 경로 (하위 호환성, 현재는 사용하지 않음)
+        job_id: 작업 ID (출력 경로에 포함, 선택사항)
         
     Returns:
         (rules_json_path, numbering_dir_path) 튜플
@@ -78,6 +182,9 @@ def convert_rules_to_llm_format(input_rules_path: str, output_dir: str = "data",
         
         # 딕셔너리
         if isinstance(node, dict):
+            if not node:
+                # 빈 딕셔너리는 건너뛰기
+                return
             if "description" in node and isinstance(node["description"], str):
                 add_doc(docs, f"{name}-description", node["description"])
             for key, val in node.items():
@@ -141,9 +248,21 @@ def convert_rules_to_llm_format(input_rules_path: str, output_dir: str = "data",
     with open(input_path, 'r', encoding='utf-8') as f:
         data = json.load(f)
     
+    # numbering은 base 규칙을 기본으로 사용하므로 별도로 포함하지 않음
+    
     # 출력 경로 설정
     output_path = Path(output_dir)
-    if company_name:
+    if company_name and report_format:
+        if job_id:
+            # output/{type}/{company}/{jobId}/review.json (jobId 포함)
+            rules_dir = output_path / report_format / company_name / job_id
+            numbering_dir = output_path / report_format / company_name / job_id
+        else:
+            # output/{type}/{company}/review.json (jobId 없음, 하위 호환성)
+            rules_dir = output_path / report_format / company_name
+            numbering_dir = output_path / report_format / company_name
+    elif company_name:
+        # output/rules/{company_name}/review.json (하위 호환성)
         rules_dir = output_path / "rules" / company_name
         numbering_dir = output_path / "numbering" / company_name
     else:
@@ -153,14 +272,17 @@ def convert_rules_to_llm_format(input_rules_path: str, output_dir: str = "data",
     rules_dir.mkdir(parents=True, exist_ok=True)
     
     # 1) 평탄화하여 LLM/RAG용 규칙 생성
+    # numbering도 포함하여 모든 정보를 평탄화
     docs = []
+    
     for top_key, top_val in data.items():
         if top_key == "metadata":
             continue
+        # numbering도 평탄화하여 rules 배열에 포함
         flatten(docs, top_key, top_val)
     
-    # rules.json 저장
-    rules_json_path = rules_dir / "rules.json"
+    # review.json 저장 (평탄화된 배열 형태로 LLM/RAG 활용 용이)
+    rules_json_path = rules_dir / "review.json"
     with open(rules_json_path, 'w', encoding='utf-8') as f:
         json.dump(docs, f, ensure_ascii=False, indent=2)
     
@@ -172,7 +294,7 @@ def convert_rules_to_llm_format(input_rules_path: str, output_dir: str = "data",
             first_line = d["content"].splitlines()[0] if d["content"] else ""
             print(f"     • {d['section']}: {first_line[:60]}...")
     
-    # 2) 번호체계 추출
+    # 2) 번호체계 추출 (하위 호환성을 위해 유지, 하지만 review.json에 이미 포함됨)
     extract_numbering_schemas(data, numbering_dir)
     
     return str(rules_json_path), str(numbering_dir)
@@ -372,7 +494,7 @@ def mode_apply(text_path: str, rules_path: str, output_path: str, base_rules_pat
         Path(temp_rules_path).unlink(missing_ok=True)
 
 
-def mode_batch(input_dir: str, output_dir: str, base_rules_path: str = "base_public_v4.json", company_name: str = None):
+def mode_batch(input_dir: str, output_dir: str, base_rules_path: str = "base_public_v5.json", company_name: str = None):
     """
     모드 3: 여러 문서 일괄 처리 (B 단계: 문서별 규칙 추출)
     
@@ -465,7 +587,7 @@ def mode_batch(input_dir: str, output_dir: str, base_rules_path: str = "base_pub
                 if merged_data:
                     json_data['merged'] = merged_data
             
-            # 규칙 추출
+            # 규칙 추출 (템플릿 요소 포함)
             rules = extract_rules(json_data, base_rules)
             company_rules_dict = rules.to_dict()
             
@@ -480,7 +602,7 @@ def mode_batch(input_dir: str, output_dir: str, base_rules_path: str = "base_pub
                     "file_index": idx,
                     "total_files": len(input_files),
                 },
-                **company_rules_dict
+                **company_rules_dict  # template_elements가 이미 포함됨
             }
             
             with open(candidate_path, 'w', encoding='utf-8') as f:
@@ -504,8 +626,8 @@ def mode_batch(input_dir: str, output_dir: str, base_rules_path: str = "base_pub
     return candidates_dir, company_dir
 
 
-def mode_pipeline(input_dir: str, output_dir: str, base_rules_path: str = "base_public_v4.json", 
-                  company_name: str = None, strict_mode: bool = False):
+def mode_pipeline(input_dir: str, output_dir: str, base_rules_path: str = "base_public_v5.json", 
+                  company_name: str = None, strict_mode: bool = False, report_format: str = None, job_id: str = None):
     """
     모드 4: 전체 파이프라인 실행 (B~F 단계)
     - B 단계: 문서별 규칙 추출 (candidates_*.json)
@@ -520,6 +642,8 @@ def mode_pipeline(input_dir: str, output_dir: str, base_rules_path: str = "base_
         base_rules_path: 기본 규칙 파일 경로
         company_name: 회사 이름 (폴더명으로 사용)
         strict_mode: True면 엄격형(공문), False면 유연형(보고서/보도자료)
+        report_format: 보고서 형식 (출력 경로에 사용)
+        job_id: 작업 ID (출력 경로에 포함, 선택사항)
     """
     print(f"\n{'='*60}")
     print(f"[전체 파이프라인 시작]")
@@ -596,23 +720,23 @@ def mode_pipeline(input_dir: str, output_dir: str, base_rules_path: str = "base_
     print(f"   - 신뢰도: {company_rules['report']['confidence']:.2f}")
     
     # ============================================
-    # F 단계: base + 차이점 병합 (merged_rules.json 생성)
+    # F 단계: base 규칙과 차이점 추출
     # ============================================
-    print(f"\n[3/5] F 단계: base 규칙과 차이점 병합 중...")
+    print(f"\n[3/5] F 단계: base 규칙과 차이점 추출 중...")
     
-    merged_rules_path = None
+    diff_rules_path = None
     
     # base 규칙 로드
     if not Path(base_rules_path).exists():
         print(f"[경고] 기본 규칙 파일을 찾을 수 없습니다: {base_rules_path}")
-        print(f"     병합을 건너뜁니다. company_rules를 사용합니다.")
-        # base가 없으면 company_rules를 그대로 사용
-        merged_rules = company_rules
-        merged_rules.setdefault("metadata", {}).update({
-            "type": "merged_rules",
+        print(f"     차이점 추출을 건너뜁니다. company_rules를 사용합니다.")
+        # base가 없으면 company_rules를 차이점으로 사용
+        differences = company_rules
+        differences.setdefault("metadata", {}).update({
+            "type": "diff_rules",
             "description": "base 규칙 없이 회사 규칙만 사용",
             "company": company_name,
-            "merged_at": datetime.now().isoformat(),
+            "extracted_at": datetime.now().isoformat(),
         })
     else:
         with open(base_rules_path, 'r', encoding='utf-8') as f:
@@ -621,22 +745,16 @@ def mode_pipeline(input_dir: str, output_dir: str, base_rules_path: str = "base_
         # 차이점 추출
         differences = extract_differences(base_rules, company_rules)
         
-        # ★ base + 차이점 병합 (차이점으로 base 덮어쓰기)
-        merged_rules = deep_merge(base_rules.copy(), differences)
-        
-        # 메타데이터 추가
-        merged_rules.setdefault("metadata", {}).update({
-            "type": "merged_rules",
-            "description": "base 규칙에 차이점을 덮어쓴 통합 규칙",
-            "base_version": base_rules.get("metadata", {}).get("version", "v5"),
-            "company": company_name,
-            "base_rules": str(base_rules_path),
-            "merged_at": datetime.now().isoformat(),
-        })
+        # 디버깅: base와 차이점 키 확인
+        base_keys = set(base_rules.keys()) - {'metadata'}
+        diff_keys = set(differences.keys())
+        print(f"\n   [디버깅] base 규칙 키 수: {len(base_keys)}")
+        print(f"   [디버깅] 차이점 키 수: {len(diff_keys)}")
+        print(f"   [디버깅] 차이점 키: {sorted(diff_keys)}")
         
         # 차이점 요약
         if differences:
-            print(f"\n   [병합된 차이점 요약:]")
+            print(f"\n   [차이점 요약:]")
             if 'typography' in differences:
                 typo = differences.get('typography', {})
                 if 'body' in typo:
@@ -645,34 +763,46 @@ def mode_pipeline(input_dir: str, output_dir: str, base_rules_path: str = "base_
                 fmt = differences.get('format', {})
                 if 'date' in fmt:
                     print(f"   - 날짜 형식: {fmt['date'].get('primary', 'N/A')}")
-            if 'numbering' in differences:
-                print(f"   - 번호 체계: {len(differences.get('numbering', {}).get('levels', {}))}개 레벨")
+            # numbering은 공문서 표준이므로 차이점에서 제외됨 (base 규칙 사용)
         else:
-            print(f"   [참고] base 규칙과 차이점이 없습니다. (base 규칙 그대로 사용)")
+            print(f"   [참고] base 규칙과 차이점이 없습니다.")
+        
+        # 메타데이터 추가
+        differences.setdefault("metadata", {}).update({
+            "type": "diff_rules",
+            "description": "base 규칙과의 차이점만 포함한 규칙",
+            "base_version": base_rules.get("metadata", {}).get("version", "v5"),
+            "company": company_name,
+            "base_rules": str(base_rules_path),
+            "extracted_at": datetime.now().isoformat(),
+        })
     
-    # merged_rules.json 저장 (output/{company}/merged_rules.json)
-    merged_rules_path = company_dir / "merged_rules.json"
-    with open(merged_rules_path, 'w', encoding='utf-8') as f:
-        json.dump(merged_rules, f, ensure_ascii=False, indent=2)
+    # diff_rules.json 저장 (output/{company}/diff_rules.json)
+    diff_rules_path = company_dir / "diff_rules.json"
+    with open(diff_rules_path, 'w', encoding='utf-8') as f:
+        json.dump(differences, f, ensure_ascii=False, indent=2)
     
-    print(f"   [완료] merged_rules.json 저장: {merged_rules_path}")
-    print(f"   - base 규칙에 차이점을 덮어쓴 통합 규칙")
+    print(f"   [완료] diff_rules.json 저장: {diff_rules_path}")
+    print(f"   - base 규칙과의 차이점만 포함")
     
     # ============================================
     # G 단계: LLM용 형식으로 변환
     # ============================================
     print(f"\n[4/5] G 단계: LLM용 형식으로 변환 중...")
     
-    # merged_rules.json 사용
-    input_rules_for_llm = merged_rules_path if merged_rules_path and merged_rules_path.exists() else None
+    # diff_rules.json 사용
+    input_rules_for_llm = diff_rules_path if diff_rules_path and diff_rules_path.exists() else None
     llm_rules_path = None
     numbering_dir_path = None
     
     if input_rules_for_llm and input_rules_for_llm.exists():
         llm_rules_path, numbering_dir_path = convert_rules_to_llm_format(
             str(input_rules_for_llm),
-            output_dir="data",
-            company_name=company_name
+            output_dir=output_dir,
+            company_name=company_name,
+            report_format=report_format,
+            base_rules_path=base_rules_path,
+            job_id=job_id
         )
         
         if llm_rules_path:
@@ -681,13 +811,170 @@ def mode_pipeline(input_dir: str, output_dir: str, base_rules_path: str = "base_
         print(f"   [경고] 변환할 규칙 파일을 찾을 수 없습니다.")
     
     # ============================================
+    # H 단계: 템플릿 추출 및 고정 (선택사항)
+    # ============================================
+    print(f"\n[5/6] H 단계: 템플릿 추출 및 고정 중...")
+    
+    try:
+        # 1. 템플릿 요소 수집
+        template_aggregator = TemplateAggregator()
+        source_documents = []
+        
+        for candidate_file in candidate_files:
+            with open(candidate_file, 'r', encoding='utf-8') as f:
+                candidate_data = json.load(f)
+            
+            # template_elements는 DocumentRules에 포함되어 있음
+            layout_elements = candidate_data.get('template_elements', [])
+            doc_id = candidate_file.stem.replace('candidates_', '')
+            
+            if not layout_elements:
+                print(f"   [경고] {doc_id}: template_elements가 비어있습니다.")
+                continue
+            
+            print(f"   [디버깅] {doc_id}: {len(layout_elements)}개 요소 추출됨")
+            
+            doc_date = None  # TODO: 메타데이터에서 날짜 추출
+            publisher = company_name  # 발행자 정보
+            
+            template_aggregator.add_document(layout_elements, doc_id, doc_date, publisher)
+            source_documents.append(doc_id)
+        
+        if source_documents:
+            print(f"   [디버깅] 처리된 문서 수: {len(source_documents)}개")
+            
+            # 2. 집계
+            stats_by_fingerprint = template_aggregator.aggregate()
+            print(f"   [디버깅] 집계된 고유 요소 수: {len(stats_by_fingerprint)}개")
+            
+            # 집계 통계 출력
+            if stats_by_fingerprint:
+                count_distribution = {}
+                ratio_distribution = {}
+                for fp, stats in stats_by_fingerprint.items():
+                    # 실제 문서 수 (document_ids의 개수)
+                    actual_doc_count = len(stats.document_ids) if stats.document_ids else stats.count
+                    actual_ratio = actual_doc_count / total_docs if total_docs > 0 else 0
+                    
+                    count_distribution[actual_doc_count] = count_distribution.get(actual_doc_count, 0) + 1
+                    ratio_key = f"{actual_ratio*100:.0f}%"
+                    ratio_distribution[ratio_key] = ratio_distribution.get(ratio_key, 0) + 1
+                
+                print(f"   [디버깅] 요소별 문서 출현 횟수 분포:")
+                for count, num_elements in sorted(count_distribution.items()):
+                    ratio = count / total_docs * 100 if total_docs > 0 else 0
+                    print(f"      - {count}개 문서 ({ratio:.0f}%): {num_elements}개 요소")
+            
+            # 3. 승격 후보 추출 (문서 수에 따라 동적 조정)
+            total_docs = len(source_documents)
+            
+            # 문서 수에 따른 최소 문서 수 임계치 동적 계산
+            # 비율과 절대값을 모두 고려: 최소 문서 수와 최소 비율을 동시에 만족해야 함
+            if total_docs == 2:
+                min_docs = 2  # 모든 문서에서 나타나야 함 (100%)
+                min_support_ratio = 1.0
+            elif total_docs == 3:
+                min_docs = 2  # 2개 이상 (66%)
+                min_support_ratio = 0.66
+            elif total_docs == 4:
+                min_docs = 2  # 2개 이상 (50%)
+                min_support_ratio = 0.50
+            elif total_docs <= 6:
+                min_docs = max(2, total_docs // 2)  # 절반 이상
+                min_support_ratio = 0.50
+            elif total_docs <= 10:
+                min_docs = max(3, int(total_docs * 0.5))  # 50% 이상, 최소 3개
+                min_support_ratio = 0.50
+            else:
+                # 10개 이상: 최소 50% 이상이면서 최소 5개 이상
+                min_docs = max(5, int(total_docs * 0.5))
+                min_support_ratio = 0.50
+            
+            print(f"   [디버깅] 최소 문서 수 임계치: {min_docs}개 이상 (총 {total_docs}개 문서, {min_support_ratio*100:.0f}% 이상)")
+            
+            candidates = template_aggregator.get_promotion_candidates(
+                stats_by_fingerprint, 
+                min_documents=min_docs,
+                min_support_ratio=min_support_ratio
+            )
+            
+            # 4. 템플릿 고정
+            freezer = TemplateFreezer(output_dir=str(company_dir))
+            
+            # 요소와 통계 매핑
+            required_data = {}
+            optional_data = {}
+            excluded_data = {}
+            
+            for candidate_file in candidate_files:
+                with open(candidate_file, 'r', encoding='utf-8') as f:
+                    candidate_data = json.load(f)
+                
+                layout_elements = candidate_data.get('template_elements', [])
+                for elem in layout_elements:
+                    fingerprint = elem.get('fingerprint')
+                    if not fingerprint:
+                        continue
+                    
+                    if fingerprint in candidates['required']:
+                        required_data[fingerprint] = {
+                            'element': elem,
+                            'stats': candidates['required'][fingerprint],
+                        }
+                    elif fingerprint in candidates['optional']:
+                        optional_data[fingerprint] = {
+                            'element': elem,
+                            'stats': candidates['optional'][fingerprint],
+                        }
+                    elif fingerprint in candidates['excluded']:
+                        excluded_data[fingerprint] = {
+                            'element': elem,
+                            'stats': candidates['excluded'][fingerprint],
+                        }
+            
+            # 템플릿 고정
+            template_path = freezer.freeze_template(
+                publisher=company_name or "unknown",
+                required_elements=required_data,
+                optional_elements=optional_data,
+                excluded_elements=excluded_data,
+                source_documents=source_documents,
+            )
+            
+            print(f"   [완료] 템플릿 고정 완료: {template_path}")
+            print(f"   - 필수 요소: {len(required_data)}개")
+            print(f"   - 선택 요소 (승인 큐): {len(optional_data)}개")
+            print(f"   - 제외 요소: {len(excluded_data)}개")
+            
+            # 제외 요소 통계 출력
+            if excluded_data:
+                excluded_reasons = candidates.get('_excluded_reasons', {})
+                threshold_confidence = 0.85 if total_docs < 5 else 0.80
+                
+                print(f"\n   [제외 이유 통계]")
+                print(f"     - 문서 수 부족 (< {min_docs}개): {excluded_reasons.get('insufficient_docs', 0)}개")
+                print(f"     - 신뢰도 낮음 (< {threshold_confidence}): {excluded_reasons.get('low_confidence', 0)}개")
+                print(f"     - 지원도 낮음 (< 70%): {excluded_reasons.get('low_support', 0)}개")
+            
+            # 템플릿 정보를 review.json에 추가
+            if llm_rules_path and Path(llm_rules_path).exists():
+                _add_template_to_review_json(llm_rules_path, template_path, company_name or "unknown")
+        else:
+            print(f"   [건너뜀] 템플릿 요소가 없습니다.")
+    
+    except Exception as e:
+        print(f"   [경고] 템플릿 추출 실패: {e}")
+        import traceback
+        traceback.print_exc()
+    
+    # ============================================
     # 완료
     # ============================================
-    print(f"\n[5/5] 파이프라인 완료!")
+    print(f"\n[6/6] 파이프라인 완료!")
     print(f"{'='*60}")
     print(f"\n[생성된 파일:]")
-    if merged_rules_path and merged_rules_path.exists():
-        print(f"   - merged_rules.json: {merged_rules_path} (★ 통합 규칙)")
+    if diff_rules_path and diff_rules_path.exists():
+        print(f"   - diff_rules.json: {diff_rules_path} (★ 차이점 규칙)")
     if llm_rules_path and Path(llm_rules_path).exists():
         print(f"   - LLM용 규칙: {llm_rules_path}")
     print(f"\n[회사 폴더:] {company_dir}")
@@ -733,7 +1020,7 @@ def main():
     parser_batch = subparsers.add_parser('batch', help='여러 문서 일괄 처리 (B 단계)')
     parser_batch.add_argument('input_dir', help='입력 디렉토리 (DOCX/HWPX 파일들)')
     parser_batch.add_argument('output', help='출력 디렉토리')
-    parser_batch.add_argument('base_rules', nargs='?', default='base_public_v4.json', help='기본 규칙 파일 경로')
+    parser_batch.add_argument('base_rules', nargs='?', default='base_public_v5.json', help='기본 규칙 파일 경로')
     parser_batch.add_argument('--company', '-c', dest='company_name', help='회사 이름 (폴더명으로 사용, 없으면 자동 결정)')
     
     # apply 모드
@@ -746,7 +1033,7 @@ def main():
     parser_pipeline = subparsers.add_parser('pipeline', help='전체 파이프라인 실행 (B~F 단계)')
     parser_pipeline.add_argument('input_dir', help='입력 디렉토리 (DOCX/HWPX 파일들)')
     parser_pipeline.add_argument('output', help='출력 디렉토리')
-    parser_pipeline.add_argument('base_rules', nargs='?', default='base_public_v4.json', help='기본 규칙 파일 경로')
+    parser_pipeline.add_argument('base_rules', nargs='?', default='base_public_v5.json', help='기본 규칙 파일 경로')
     parser_pipeline.add_argument('--company', '-c', dest='company_name', help='회사 이름 (폴더명으로 사용)')
     parser_pipeline.add_argument('--strict', action='store_true', help='엄격형 모드 (공문, 지원도 ≥ 0.7)')
     

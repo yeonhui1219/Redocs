@@ -6,6 +6,7 @@ from analyzer.rules import (
     LayoutRule, StyleRule, HeadingStyle, NumberFormatRule, ReplacementRule
 )
 from config import DATE_PATTERNS
+from utils.template_extractor import TemplateExtractor
 
 
 def extract_rules(json_data: Dict[str, Any], base_rules: Optional[Dict[str, Any]] = None) -> DocumentRules:
@@ -70,6 +71,19 @@ def extract_rules(json_data: Dict[str, Any], base_rules: Optional[Dict[str, Any]
         doc_rules.fonts_by_region = fonts_by_region
     if images_rules:
         doc_rules.images = images_rules
+    
+    # 템플릿 요소 추출 (고정 레이아웃 요소)
+    try:
+        template_extractor = TemplateExtractor()
+        layout_elements = template_extractor.extract_from_json(json_data)
+        # dict로 변환하여 저장
+        from dataclasses import asdict
+        doc_rules.template_elements = [asdict(elem) for elem in layout_elements]
+    except Exception as e:
+        # 템플릿 추출 실패해도 규칙 추출은 계속 진행
+        doc_rules.template_elements = []
+        import warnings
+        warnings.warn(f"템플릿 요소 추출 실패: {e}")
 
     return doc_rules
 

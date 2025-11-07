@@ -322,9 +322,7 @@ class RulesAggregator:
             primary_date_format = 'YYYY. M. D.'
             alternate_date_formats = []
         
-        # 번호 체계
-        numbering_levels = corpus_stats.get('numbering_levels', {})
-        numbering_examples = corpus_stats.get('numbering_examples', [])
+        # 번호 체계는 공문서 표준(base 규칙)을 사용하므로 회사별 규칙에서 제외
         
         # 숫자 포맷 집계
         thousand_separator = ','
@@ -368,10 +366,7 @@ class RulesAggregator:
                     }
                 }
             },
-            'numbering': {
-                'levels': numbering_levels,
-                'examples': numbering_examples if numbering_examples else ['Ⅰ. 개요', '1. 배경', '가. 목적'],
-            },
+            # numbering은 공문서 표준(base 규칙)을 사용하므로 제외
             'format': {
                 'date': {
                     'primary': primary_date_format,

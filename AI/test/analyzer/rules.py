@@ -138,6 +138,20 @@ class ReplacementRule:
 
 
 @dataclass
+class TemplateElementRule:
+    """템플릿 요소 규칙 (고정 레이아웃 요소)"""
+    id: str
+    type: str  # text, line, box, table, logo, image
+    page: int
+    bbox_pct: Dict[str, float]  # x_pct, y_pct, width_pct, height_pct
+    text: Optional[str] = None
+    text_norm: Optional[str] = None
+    font: Optional[Dict[str, Any]] = None
+    style: Optional[Dict[str, Any]] = None
+    fingerprint: Optional[str] = None
+
+
+@dataclass
 class DocumentRules:
     """문서 전체 규칙"""
     font: FontRule
@@ -154,6 +168,7 @@ class DocumentRules:
     fonts_by_script: Dict[str, Dict[str, Any]] = None  # 예: {"KR": {name}, "LATIN": {name}}
     fonts_by_region: Dict[str, Dict[str, Any]] = None  # 예: {"Header": {...}, "Meta": {...}}
     images: Dict[str, Any] = None  # 헤더 로고/본문 이미지 배치 규칙 등
+    template_elements: List[Dict[str, Any]] = None  # 템플릿 요소 (고정 레이아웃 요소)
     
     def to_dict(self) -> Dict[str, Any]:
         """딕셔너리로 변환"""
@@ -203,4 +218,6 @@ class DocumentRules:
             result.fonts_by_region = data.get('fonts_by_region')
         if 'images' in data:
             result.images = data.get('images')
+        if 'template_elements' in data:
+            result.template_elements = data.get('template_elements')
         return result

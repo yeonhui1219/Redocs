@@ -3,9 +3,9 @@
 """
 Redocs S3→SQS 워커
 - S3 업로드 알림(SQS) 수신
-- 해당 S3 객체 다운로드 → input/{company}/{format}/ 로컬 저장
-- main.py의 mode_pipeline() 호출하여 규칙 추출 및 병합
-- 결과 merged_rules.json을 S3에 업로드
+- 해당 S3 객체 다운로드 → input/{type}/{companySlug}/{jobId}/ 로컬 저장
+- main.py의 mode_pipeline() 호출하여 규칙 추출 및 차이점 추출
+- 결과 review.json을 S3에 업로드
 """
 
 import os
@@ -33,8 +33,10 @@ AWS_SECRET_ACCESS_KEY = os.environ.get("AWS_SECRET_ACCESS_KEY")
 AWS_SESSION_TOKEN = os.environ.get("AWS_SESSION_TOKEN")  # 임시 자격증명용 (선택)
 QUEUE_URL        = os.environ.get("QUEUE_URL", "https://sqs.ap-northeast-2.amazonaws.com/611925743370/e109-redocs-raw-queue")
 RAW_PREFIX       = os.environ.get("RAW_PREFIX", "raw/")
-OUTPUT_PREFIX    = os.environ.get("OUTPUT_PREFIX", "output/")
-BASE_RULES_PATH  = os.environ.get("BASE_RULES_PATH", "base_public_v5.json")
+OUTPUT_PREFIX    = os.environ.get("OUTPUT_PREFIX", "review/")
+# base_public_v5.json 경로를 프로젝트 루트 기준으로 설정
+_DEFAULT_BASE_RULES = Path(__file__).parent / "base_public_v5.json"
+BASE_RULES_PATH  = os.environ.get("BASE_RULES_PATH", str(_DEFAULT_BASE_RULES))
 INPUT_DIR        = os.environ.get("INPUT_DIR", "input")  # 로컬 input 폴더
 OUTPUT_DIR       = os.environ.get("OUTPUT_DIR", "output")  # 로컬 output 폴더
 MAX_MSG          = int(os.environ.get("MAX_MSG", "10"))
@@ -78,37 +80,31 @@ log = logging.getLogger("redocs-worker")
 # ──────────────────────────────────────────────────────────────────────────────
 # 유틸
 # ──────────────────────────────────────────────────────────────────────────────
-def extract_company_and_format(key: str) -> Tuple[Optional[str], Optional[str]]:
+def parse_s3_key(key: str) -> Tuple[str, str, str, str]:
     """
-    S3 키에서 회사명과 보고서 양식명 추출
-    raw/{company_name}/{report_format}/file.docx → (company_name, report_format)
-    company_name/report_format/file.docx → (company_name, report_format) (raw/ 프리픽스 없는 경우)
+    S3 키 파싱: raw/{type}/{companySlug}/{jobId}/{fileId}
+    반환: (file_type, company, job_id, file_id)
     """
-    key_parts = key.split("/")
-    # raw/company_name/report_format/file.docx 형식
-    if len(key_parts) >= 4 and key_parts[0] == "raw":
-        company_name = key_parts[1]
-        report_format = key_parts[2]
-        return company_name, report_format
-    # company_name/report_format/file.docx 형식 (raw/ 프리픽스 없는 경우)
-    elif len(key_parts) >= 3:
-        company_name = key_parts[0]
-        report_format = key_parts[1]
-        return company_name, report_format
-    return None, None
+    key = unquote_plus(key).strip("/")
+    parts = key.split("/")
+    if len(parts) < 5 or parts[0] != "raw":
+        raise ValueError(f"Unexpected key format: {key}")
+    return parts[1], parts[2], parts[3], "/".join(parts[4:])
 
-def out_key_for_merged_rules(company_name: str, report_format: str) -> str:
+def out_key_for_rules_json(file_type: str, company: str, job_id: str) -> str:
     """
-    병합된 규칙 JSON 파일 경로 생성: output/{company_name}/{report_format}/merged_rules.json
+    review.json 파일 경로 생성: review/{type}/{companySlug}/{jobId}/review.json
     """
-    return f"{OUTPUT_PREFIX}{company_name}/{report_format}/merged_rules.json"
+    return f"{OUTPUT_PREFIX}{file_type}/{company}/{job_id}/review.json"
 
-def already_processed(bucket: str, company_name: str, report_format: str) -> bool:
-    """결과 키 존재 여부로 멱등 처리"""
-    if not company_name or not report_format:
+def already_processed(bucket: str, file_type: str, company: str, job_id: str) -> bool:
+    """
+    review/{type}/{company}/{jobId}/review.json 존재 여부로 멱등성 체크
+    """
+    if not file_type or not company or not job_id:
         return False
     
-    dst = out_key_for_merged_rules(company_name, report_format)
+    dst = out_key_for_rules_json(file_type, company, job_id)
     try:
         s3.head_object(Bucket=bucket, Key=dst)
         return True
@@ -130,75 +126,79 @@ def list_all_files_in_s3(bucket: str, prefix: str) -> List[str]:
             file_keys.append(obj['Key'])
     return file_keys
 
-def download_file_to_local(bucket: str, key: str, local_path: Path) -> bool:
-    """S3 파일을 로컬 경로에 다운로드"""
-    try:
-        local_path.parent.mkdir(parents=True, exist_ok=True)
-        obj = s3.get_object(Bucket=bucket, Key=key)
-        local_path.write_bytes(obj["Body"].read())
-        log.info(f"Downloaded: s3://{bucket}/{key} → {local_path}")
-        return True
-    except Exception as e:
-        log.error(f"Failed to download s3://{bucket}/{key}: {e}")
-        return False
+def download_file_to_local(s3, bucket: str, key: str, local_root: str = "input") -> Path:
+    """
+    S3 파일을 로컬에 다운로드
+    경로: input/{type}/{companySlug}/{jobId}/{fileId}
+    """
+    file_type, company, job_id, file_id = parse_s3_key(key)
+    local_path = Path(local_root) / file_type / company / job_id / file_id
+    local_path.parent.mkdir(parents=True, exist_ok=True)
+    
+    obj = s3.get_object(Bucket=bucket, Key=key)
+    data = obj["Body"].read()
+    with open(local_path, "wb") as f:
+        f.write(data)
+    log.info(f"Downloaded: s3://{bucket}/{key} → {local_path}")
+    return local_path
 
-def group_by_company_and_format(records: List[dict]) -> Dict[str, Dict[str, List[dict]]]:
-    """Records를 회사별 + 보고서 양식별로 이중 그룹화"""
+def group_by_type_company_job(records: List[dict]) -> Dict[str, Dict[str, Dict[str, List[dict]]]]:
+    """
+    Records를 type → company → job_id 구조로 그룹화
+    """
     grouped = {}
     for rec in records:
         key_enc = rec.get("s3", {}).get("object", {}).get("key", "")
         if not key_enc:
             continue
         
-        key = unquote_plus(key_enc)
-        company_name, report_format = extract_company_and_format(key)
-        
-        if company_name and report_format:
-            if company_name not in grouped:
-                grouped[company_name] = {}
-            if report_format not in grouped[company_name]:
-                grouped[company_name][report_format] = []
-            grouped[company_name][report_format].append(rec)
-        else:
-            log.warning(f"Skipping record due to missing company or format in key: {key}")
+        try:
+            file_type, company, job_id, file_id = parse_s3_key(key_enc)
+            grouped.setdefault(file_type, {}).setdefault(company, {}).setdefault(job_id, []).append(rec)
+        except ValueError as e:
+            log.warning(f"Skipping record due to key parsing error: {e}, key: {key_enc}")
     return grouped
 
-def handle_company_format_batch(bucket: str, company_name: str, report_format: str, records: List[dict]) -> bool:
+def handle_type_company_job_batch(bucket: str, file_type: str, company: str, job_id: str, records: List[dict]) -> bool:
     """
-    한 회사+양식의 여러 파일을 일괄 처리
-    1. S3에서 모든 파일 다운로드 → input/{company}/{format}/ 저장
+    type + company + job_id 단위로 일괄 처리
+    1. S3에서 해당 type/company/jobId의 모든 파일 다운로드 → input/{type}/{companySlug}/{jobId}/ 저장
     2. main.py의 mode_pipeline() 호출
-    3. 생성된 merged_rules.json을 S3에 업로드
+    3. 생성된 review.json을 S3에 업로드 (jobId 포함 경로)
     """
-    log.info(f"Processing batch for company '{company_name}', format '{report_format}' with {len(records)} new records.")
+    log.info(f"Processing batch: type={file_type}, company={company}, job_id={job_id}, records={len(records)}")
     
-    # 1. S3에서 해당 회사+양식의 모든 원본 파일 키를 가져옴
-    input_prefix = f"{RAW_PREFIX}{company_name}/{report_format}/"
+    # 1. S3에서 해당 type/company/jobId의 모든 파일 키 가져오기
+    input_prefix = f"{RAW_PREFIX}{file_type}/{company}/{job_id}/"
     all_source_keys = list_all_files_in_s3(bucket, input_prefix)
     
     if not all_source_keys:
-        log.warning(f"No files found for company '{company_name}', format '{report_format}'")
+        log.warning(f"No files found for type '{file_type}', company '{company}', job_id '{job_id}'")
         return False
     
-    # 2. 로컬 input 폴더에 모든 파일 다운로드
-    local_input_dir = Path(INPUT_DIR) / company_name / report_format
+    # 2. 로컬 input 폴더에 다운로드 (type/company/jobId 기준)
+    local_input_dir = Path(INPUT_DIR) / file_type / company / job_id
     local_input_dir.mkdir(parents=True, exist_ok=True)
     
     downloaded_count = 0
     for source_key in all_source_keys:
-        filename = Path(source_key).name
-        local_file_path = local_input_dir / filename
-        
-        # 이미 다운로드된 파일은 스킵 (멱등성)
-        if local_file_path.exists():
-            log.info(f"File already exists locally: {local_file_path}")
-            continue
-        
-        if download_file_to_local(bucket, source_key, local_file_path):
+        try:
+            _, _, _, file_id = parse_s3_key(source_key)
+            local_file_path = local_input_dir / file_id
+            
+            # 이미 다운로드된 파일은 스킵 (멱등성)
+            if local_file_path.exists():
+                log.info(f"File already exists locally: {local_file_path}")
+                continue
+            
+            download_file_to_local(s3, bucket, source_key, INPUT_DIR)
             downloaded_count += 1
+        except ValueError as e:
+            log.warning(f"Skipping invalid key: {source_key}, error: {e}")
+            continue
     
     if downloaded_count == 0 and not any(local_input_dir.glob("*")):
-        log.warning(f"No files to process for company '{company_name}', format '{report_format}'")
+        log.warning(f"No files to process for type '{file_type}', company '{company}'")
         return False
     
     log.info(f"Downloaded {downloaded_count} new files to {local_input_dir}")
@@ -208,40 +208,43 @@ def handle_company_format_batch(bucket: str, company_name: str, report_format: s
         log.info(f"Calling mode_pipeline: input={local_input_dir}, output={OUTPUT_DIR}")
         mode_pipeline(
             input_dir=str(local_input_dir),
-            output_dir=OUTPUT_DIR,  # mode_pipeline이 내부에서 company 폴더 생성
+            output_dir=OUTPUT_DIR,
             base_rules_path=BASE_RULES_PATH,
-            company_name=company_name,
-            strict_mode=False
+            company_name=company,
+            strict_mode=False,
+            report_format=file_type,  # type을 report_format으로 전달
+            job_id=job_id  # jobId 전달
         )
         
-        # 4. 생성된 merged_rules.json 확인 및 S3 업로드
-        # mode_pipeline이 output/{company_name}/merged_rules.json 생성
-        merged_rules_local_path = Path(OUTPUT_DIR) / company_name / "merged_rules.json"
+        # 4. 로컬 파일 확인 (jobId 포함)
+        # mode_pipeline이 output/{type}/{company}/{jobId}/review.json 생성
+        rules_json_local_path = Path(OUTPUT_DIR) / file_type / company / job_id / "review.json"
         
-        if not merged_rules_local_path.exists():
-            log.error(f"merged_rules.json not found at {merged_rules_local_path}")
+        if not rules_json_local_path.exists():
+            log.error(f"review.json not found at {rules_json_local_path}")
             return False
         
-        # S3에 업로드
-        s3_key = out_key_for_merged_rules(company_name, report_format)
-        with open(merged_rules_local_path, 'rb') as f:
+        # 5. S3에 업로드 (jobId 포함 경로)
+        s3_key = out_key_for_rules_json(file_type, company, job_id)
+        with open(rules_json_local_path, 'rb') as f:
             s3.put_object(
                 Bucket=bucket,
                 Key=s3_key,
                 Body=f.read(),
                 ContentType="application/json; charset=utf-8",
                 Metadata={
-                    "company": company_name,
-                    "report_format": report_format,
+                    "type": file_type,
+                    "company": company,
+                    "job_id": job_id,
                     "processed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                 },
             )
         
-        log.info(f"Successfully uploaded merged rules: s3://{bucket}/{s3_key}")
+        log.info(f"Successfully uploaded review.json: s3://{bucket}/{s3_key}")
         return True
         
     except Exception as e:
-        log.error(f"Failed to process batch for company '{company_name}', format '{report_format}': {e}")
+        log.error(f"Failed to process batch for type '{file_type}', company '{company}', job_id '{job_id}': {e}")
         log.error(traceback.format_exc())
         return False
 
@@ -285,26 +288,28 @@ def main():
                     all_ok_for_batch = False
                     continue
 
-            # 2. 회사별 + 보고서 양식별로 그룹화
-            grouped_records = group_by_company_and_format(all_records)
+            # 2. type + company + job_id별로 그룹화
+            grouped_records = group_by_type_company_job(all_records)
             
-            # 3. 각 그룹(회사+양식)별로 일괄 처리
-            for company_name, formats in grouped_records.items():
-                for report_format, records_for_group in formats.items():
-                    # 멱등성 체크: 이미 처리된 경우 스킵
-                    bucket = s3_bucket_name_from_record(records_for_group[0])
-                    if already_processed(bucket, company_name, report_format):
-                        log.info(f"SKIP (already processed): company={company_name}, format={report_format}")
-                        continue
-                    
-                    ok = handle_company_format_batch(
-                        bucket=bucket,
-                        company_name=company_name,
-                        report_format=report_format,
-                        records=records_for_group
-                    )
-                    if not ok:
-                        all_ok_for_batch = False
+            # 3. 각 그룹(type + company + job_id)별로 일괄 처리
+            for file_type, companies in grouped_records.items():
+                for company, jobs in companies.items():
+                    for job_id, records_for_group in jobs.items():
+                        # 멱등성 체크: 이미 처리된 경우 스킵
+                        bucket = s3_bucket_name_from_record(records_for_group[0])
+                        if already_processed(bucket, file_type, company, job_id):
+                            log.info(f"SKIP (already processed): type={file_type}, company={company}, job_id={job_id}")
+                            continue
+                        
+                        ok = handle_type_company_job_batch(
+                            bucket=bucket,
+                            file_type=file_type,
+                            company=company,
+                            job_id=job_id,
+                            records=records_for_group
+                        )
+                        if not ok:
+                            all_ok_for_batch = False
 
             # 모든 레코드 처리가 성공했으면 메시지 삭제
             if all_ok_for_batch:

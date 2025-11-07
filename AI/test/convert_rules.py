@@ -1,42 +1,21 @@
 import json
-
+import argparse
 from pathlib import Path
 
-# 1) 원본 후보 경로 둘 다 체크
+# 명령줄 인자로 입력 파일 지정 가능
+parser = argparse.ArgumentParser(description="규칙 JSON을 LLM/RAG용 형식으로 변환")
+parser.add_argument("--input", "-i", type=str, default="base_public_v5.json",
+                    help="입력 규칙 JSON 파일 경로 (기본값: base_public_v5.json)")
+parser.add_argument("--output", "-o", type=str, default="data/rules/rules.json",
+                    help="출력 규칙 JSON 파일 경로 (기본값: data/rules/rules.json)")
+args = parser.parse_args()
 
-CANDIDATES = [
+# 입력 파일 경로
+SRC = Path(args.input)
+if not SRC.exists():
+    raise FileNotFoundError(f"원본 규칙 파일을 찾을 수 없습니다: {SRC}")
 
-    Path("output/test_extraction/custom_rules.json"),
-
-    Path("output/test_analysis/custom_rules.json"),
-
-]
-
-SRC = None
-
-for c in CANDIDATES:
-
-    if c.exists():
-
-        SRC = c
-
-        break
-
-if SRC is None:
-
-    raise FileNotFoundError(
-
-        "원본 규칙 파일을 찾지 못했습니다.\n"
-
-        "아래 둘 중 하나에 파일을 놓아주세요.\n"
-
-        "1) output/test_extraction/custom_rules.json\n"
-
-        "2) output/test_analysis/custom_rules.json\n"
-
-    )
-
-DST_RULES = Path("data/rules/rules.json")
+DST_RULES = Path(args.output)
 
 NUMBERING_DIR = Path("data/numbering")
 

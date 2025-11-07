@@ -47,8 +47,9 @@ DATE_PATTERNS = [
 ]
 
 # AI 규칙 추출 설정
+# 기본적으로 활성화 (API 키가 없으면 자동으로 비활성화됨)
 AI_RULE_EXTRACTION = {
-    "enabled": os.getenv("USE_AI_EXTRACTION", "false").lower() == "true",
+    "enabled": os.getenv("USE_AI_EXTRACTION", "true").lower() == "true",  # 기본값: true
     "api_key": os.getenv("GMS_KEY", ""),
     "base_url": "https://gms.ssafy.io/gmsapi/api.openai.com/v1",
     "model": "gpt-4o",
@@ -56,8 +57,8 @@ AI_RULE_EXTRACTION = {
     "max_retries": 2,
     # 규칙별 AI 검증 전략
     "validate_rules": {
-        "styles": True,        # 스타일 규칙은 AI 검증
-        "replacements": True,   # 치환 규칙은 AI 검증
+        "styles": True,        # 스타일 규칙은 AI 검증 (제목 크기, 정렬 등)
+        "replacements": True,   # 치환 규칙은 AI 검증 (금칙어/권장어 발견)
         "font": False,         # 폰트는 코드만 (명확함)
         "layout": False,       # 레이아웃은 코드만 (명확함)
         "date_format": False,  # 날짜 형식은 코드만 (패턴 매칭)

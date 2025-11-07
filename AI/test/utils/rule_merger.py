@@ -8,15 +8,18 @@ from config import AI_RULE_EXTRACTION
 def deep_merge(base: Dict[str, Any], overlay: Dict[str, Any]) -> Dict[str, Any]:
     """
     두 딕셔너리를 재귀적으로 병합 (overlay가 base를 덮어씀)
+    base의 모든 키를 유지하고, overlay의 키로 덮어쓰기
     
     Args:
-        base: 기본 규칙 딕셔너리
-        overlay: 덮어쓸 규칙 딕셔너리
+        base: 기본 규칙 딕셔너리 (모든 키 포함)
+        overlay: 덮어쓸 규칙 딕셔너리 (차이점만)
         
     Returns:
-        병합된 규칙 딕셔너리
+        병합된 규칙 딕셔너리 (base 전체 + overlay로 덮어쓴 값)
     """
-    result = base.copy()
+    import copy
+    # base를 깊은 복사하여 시작 (모든 중첩 구조 보존)
+    result = copy.deepcopy(base)
     
     for key, value in overlay.items():
         if key in result and isinstance(result[key], dict) and isinstance(value, dict):
@@ -24,7 +27,8 @@ def deep_merge(base: Dict[str, Any], overlay: Dict[str, Any]) -> Dict[str, Any]:
             result[key] = deep_merge(result[key], value)
         else:
             # 그 외의 경우 overlay로 덮어쓰기
-            result[key] = value
+            # overlay에 있는 키는 base를 덮어씀
+            result[key] = copy.deepcopy(value) if isinstance(value, dict) else value
     
     return result
 
@@ -82,6 +86,11 @@ def extract_differences(base: Dict[str, Any], company: Dict[str, Any]) -> Dict[s
     for key, company_value in company.items():
         # 메타데이터는 제외
         if key == 'metadata':
+            continue
+        
+        # numbering은 공문서 표준이므로 차이점 추출에서 제외
+        # (base 규칙의 numbering을 그대로 사용)
+        if key == 'numbering':
             continue
         
         # report.confidence 낮은 항목은 review_needed 표시
