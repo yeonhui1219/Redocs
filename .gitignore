@@ -1,0 +1,93 @@
+# ==== OS / 에디터 공통 ====
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
+*.iml
+
+# ==== 보안/비밀키 ====
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+*.keystore
+
+# ==== 환경변수 파일(예시는 따로 커밋) ====
+.env
+.env.*.local
+*.env
+AI/.env
+BE/**/.env
+FE/**/.env
+!env.example
+!AI/.env.example
+!BE/**/.env.example
+!FE/**/.env.example
+
+# ==== 로그 / 임시 ====
+logs/
+*.log
+*.tmp
+temp/
+tmp/
+
+# ==================== Python (AI) ====================
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+dist/
+build/
+.eggs/
+*.egg-info/
+.pip-wheel-metadata/
+.pytest_cache/
+.mypy_cache/
+.coverage*
+htmlcov/
+.venv/
+venv/
+env/
+AI/.ipynb_checkpoints/
+AI/output/
+AI/create-temp/**/output/
+AI/.cache/
+workspace/
+workspace/*
+/workspace
+/workspace/*
+
+# DOCX/테스트 입력(필요하면 패턴 조절)
+draft.txt
+sample.txt
+
+# ==================== Node/React (FE) ====================
+FE/node_modules/
+FE/.next/
+FE/.nuxt/
+FE/.turbo/
+FE/build/
+FE/dist/
+FE/.parcel-cache/
+FE/.storybook-out/
+npm-debug.log*
+yarn-error.log*
+.pnpm-store/
+
+# ==================== Java / Spring (BE) ====================
+**/.gradle/
+**/build/
+**/out/
+**/target/
+*.class
+# gradle wrapper는 유지
+!gradlew
+!gradlew.bat
+!gradle/wrapper/gradle-wrapper.jar
+!gradle/wrapper/gradle-wrapper.properties
+
+# ==================== Docker / Compose ====================
+docker-compose.override.yml
