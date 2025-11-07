@@ -2,25 +2,36 @@
 import os, sys, json, tempfile, subprocess, datetime
 from pathlib import Path
 from typing import Optional, List, Tuple
+from dataclasses import dataclass
+from base64 import b64decode
 
-# --- .env 로더 (레포 루트 → AI/.env 순서) ---
+# 3rd-party imports 먼저
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException
+from pydantic import BaseModel
 from dotenv import load_dotenv
-load_dotenv(Path(__file__).resolve().parents[2] / ".env")
-load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=True)
-# ------------------------------------------------
-
 import boto3
 from botocore.config import Config
 from botocore.exceptions import ClientError
-from fastapi import FastAPI, UploadFile, File, Form, HTTPException
-from pydantic import BaseModel
-from dataclasses import dataclass
-from base64 import b64decode
 
 # python-docx (한글 글꼴 세팅 포함)
 from docx import Document
 from docx.oxml.ns import qn
 from docx.shared import Pt
+
+# --- API prefix & FastAPI 인스턴스 ---
+API_PREFIX = "/fastapi"
+app = FastAPI(
+    title="redocs-fastapi-worker",
+    version="0.5.2",
+    docs_url=f"{API_PREFIX}/docs",            # Swagger UI 경로 고정
+    redoc_url=f"{API_PREFIX}/redoc",          # (선택) ReDoc
+    openapi_url=f"{API_PREFIX}/openapi.json"  # Swagger가 참조할 스펙 경로 고정
+)
+
+# --- .env 로더 (레포 루트 → AI/.env 순서) ---
+load_dotenv(Path(__file__).resolve().parents[2] / ".env")
+load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=True)
+# ------------------------------------------------
 
 # ---------- 설정 ----------
 AWS_REGION = os.getenv("AWS_REGION", "ap-northeast-2")
@@ -53,15 +64,11 @@ CFG = Config(retries={"max_attempts": 5, "mode": "standard"})
 s3  = boto3.client("s3", region_name=AWS_REGION, config=CFG)
 PY  = sys.executable
 
-app = FastAPI(title="redocs-fastapi-worker", version="0.5.2")
-
 # ---------- 유틸 ----------
 def _looks_mojibake(s: str) -> bool:
-    # UTF-8을 latin-1로 잘못 디코딩했을 때 흔한 패턴
     return ("Ã" in s) or ("Â" in s) or ("¼" in s) or ("±" in s) or ("´" in s) or ("µ" in s)
 
 def coerce_utf8_from_latin1(s: Optional[str]) -> Optional[str]:
-    """폼 텍스트가 latin-1/cp949 느낌으로 들어오면 UTF-8로 복원"""
     if s is None:
         return None
     try:
@@ -72,7 +79,6 @@ def coerce_utf8_from_latin1(s: Optional[str]) -> Optional[str]:
     return s
 
 def smart_decode_bytes(b: bytes) -> str:
-    """업로드 텍스트 파일 바이트를 가능한 UTF-8로 복원"""
     for enc in ("utf-8", "cp949", "euc-kr"):
         try:
             return b.decode(enc)
@@ -85,13 +91,8 @@ def run(cmd: list[str], cwd: Optional[Path] = None):
     env.setdefault("PYTHONIOENCODING", "utf-8")
     env.setdefault("PYTHONUTF8", "1")
     r = subprocess.run(
-        cmd,
-        cwd=str(cwd) if cwd else None,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        env=env,
+        cmd, cwd=str(cwd) if cwd else None,
+        capture_output=True, text=True, encoding="utf-8", errors="replace", env=env,
     )
     if r.returncode != 0:
         raise RuntimeError(
@@ -129,7 +130,6 @@ def set_korean_normal_style(doc: Document, font_name: str = "맑은 고딕", siz
 def txt_to_docx_bytes(text: str) -> bytes:
     doc = Document()
     set_korean_normal_style(doc, "맑은 고딕", 11)
-    # 빈 문단 제외, 두 줄바꿈 기준으로 문단 분리
     for para in [p for p in text.split("\n\n") if p.strip()]:
         doc.add_paragraph(para)
     with tempfile.TemporaryDirectory() as td:
@@ -138,7 +138,6 @@ def txt_to_docx_bytes(text: str) -> bytes:
         return out.read_bytes()
 
 def deep_merge(base: dict, override: dict) -> dict:
-    """dict 재귀 병합 (override가 base를 덮어씀)"""
     out = dict(base or {})
     for k, v in (override or {}).items():
         if isinstance(v, dict) and isinstance(out.get(k), dict):
@@ -198,7 +197,11 @@ class ProcessCompanyResponse(BaseModel):
     processed: int
     results: List[ProcessItemResult]
 
-# ---------- 엔드포인트 ----------
+# ---------- 헬스 ----------
+@app.get(f"{API_PREFIX}/health")
+def health_root():
+    return {"ok": True, "time": datetime.datetime.now().isoformat()}
+
 @app.get("/api/health")
 def health():
     return {
@@ -209,33 +212,28 @@ def health():
         "time": datetime.datetime.now().isoformat()
     }
 
-# === 단건 처리: 프론트에서 초안이 오면 base + override 규칙 적용 후 DOCX 생성 ===
+# === 단건 처리 ===
 @app.post("/api/process-s3", response_model=ProcessS3Response)
 async def process_s3(
-    doc_type: str = Form(...),            # 예: public|report|news
-    companySlug: str = Form(...),         # 예: samsung-electronics
+    doc_type: str = Form(...),            # public|report|news...
+    companySlug: str = Form(...),         # e.g., samsung-electronics
     jobId: str = Form(...),
     fileId: str = Form(...),
     final_base_key: Optional[str] = Form("final/base_public_v5.json"),
-
-    # 초안(하나만 보내면 됨)
     draft_text: Optional[str] = Form(None),
     draft_text_b64: Optional[str] = Form(None),
     draft_file: Optional[UploadFile] = File(None),
-
     want_presigned: Optional[bool] = Form(False),
 ):
     if not (draft_text or draft_text_b64 or draft_file):
         raise HTTPException(400, "초안이 없습니다. draft_file 또는 draft_text_b64 또는 draft_text 중 하나 필요.")
 
-    # 규칙 로딩
     try:
         base_rules_str = s3_read_text(S3_BUCKET, final_base_key) if final_base_key else "{}"
         base_rules = json.loads(base_rules_str or "{}")
     except Exception as e:
         raise HTTPException(400, f"기본 규칙 읽기 실패: s3://{S3_BUCKET}/{final_base_key} / {e}")
 
-    # override 규칙 (두 형태 지원)
     override_key = f"{FINAL_PREFIX}/{doc_type}/{companySlug}/{jobId}/{fileId}.json"
     over_txt = s3_read_text_optional(S3_BUCKET, override_key)
     if over_txt is None:
@@ -252,7 +250,6 @@ async def process_s3(
     org = "default"
     write_rules_for_org(org, rules)
 
-    # 초안 파일 준비
     for p in (RULE_DIR, OUTPUT_DIR, WS_RULE_DIR, WS_INDEX):
         p.mkdir(parents=True, exist_ok=True)
 
@@ -279,14 +276,12 @@ async def process_s3(
             clean = coerce_utf8_from_latin1(draft_text) or ""
             draft_path.write_text(clean, encoding="utf-8")
 
-        # 실행
         build_index()
         out_dir = OUTPUT_DIR / f"{jobId}_{fileId}"
         run_auto_fix(draft_path, org, out_dir)
 
         docx_bytes = collect_fixed_docx_bytes(out_dir, draft_path)
 
-    # 업로드
     rendered_key = f"{RENDERED_PREFIX}/{doc_type}/{companySlug}/{jobId}/{fileId}.docx"
     s3_put_bytes(
         S3_BUCKET, rendered_key, docx_bytes,
@@ -334,7 +329,6 @@ def parse_job_file_from_key(key: str, doc_type: str, company_slug: str) -> Tuple
     return None, Path(parts[-1]).stem
 
 def list_company_json_items(doc_type: str, company_slug: str) -> List[FinalItem]:
-    """final/{type}/{companySlug}/**/*.json 재귀 스캔"""
     prefix = f"{FINAL_PREFIX}/{doc_type}/{company_slug}/"
     items: List[FinalItem] = []
     paginator = s3.get_paginator("list_objects_v2")
@@ -351,7 +345,7 @@ def list_company_json_items(doc_type: str, company_slug: str) -> List[FinalItem]
 async def process_company(
     doc_type: str = Form(...),
     companySlug: str = Form(...),
-    render_job_id: str = Form(...),                 # jobId 없는 json에 사용할 기본 jobId
+    render_job_id: str = Form(...),
     final_base_key: Optional[str] = Form("final/base_public_v5.json"),
     draft_text: Optional[str] = Form(None),
     draft_text_b64: Optional[str] = Form(None),
@@ -361,18 +355,15 @@ async def process_company(
     if not (draft_text or draft_text_b64 or draft_file):
         raise HTTPException(400, "초안이 없습니다. draft_file 또는 draft_text_b64 또는 draft_text 중 하나 필요.")
 
-    # base 규칙
     try:
         base_rules = json.loads(s3_read_text(S3_BUCKET, final_base_key) or "{}")
     except Exception as e:
         raise HTTPException(400, f"기본 규칙 읽기 실패: s3://{S3_BUCKET}/{final_base_key} / {e}")
 
-    # 스캔
     items = list_company_json_items(doc_type, companySlug)
     if not items:
         return ProcessCompanyResponse(total=0, processed=0, results=[])
 
-    # 공용 임시 초안 파일
     with tempfile.TemporaryDirectory() as td:
         td = Path(td)
         draft_path = td / "draft.txt"
@@ -393,7 +384,6 @@ async def process_company(
         else:
             draft_path.write_text(coerce_utf8_from_latin1(draft_text) or "", encoding="utf-8")
 
-        # 공통 인덱스 빌드
         for p in (RULE_DIR, OUTPUT_DIR, WS_RULE_DIR, WS_INDEX):
             p.mkdir(parents=True, exist_ok=True)
         build_index()
@@ -403,16 +393,13 @@ async def process_company(
             job_id = it.job_id or render_job_id
             file_id = it.file_id
             try:
-                # override 병합
                 over_txt = s3_read_text_optional(S3_BUCKET, it.json_key) or "{}"
                 rules = deep_merge(base_rules, json.loads(over_txt))
                 write_rules_for_org("default", rules)
 
-                # 교정 실행
                 out_dir = OUTPUT_DIR / f"{job_id}_{file_id}"
                 run_auto_fix(draft_path, "default", out_dir)
 
-                # 업로드
                 docx_bytes = collect_fixed_docx_bytes(out_dir, draft_path)
                 rendered_key = f"{RENDERED_PREFIX}/{doc_type}/{companySlug}/{job_id}/{file_id}.docx"
                 s3_put_bytes(
