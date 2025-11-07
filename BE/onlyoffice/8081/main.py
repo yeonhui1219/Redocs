@@ -1,4 +1,4 @@
-# BE/onlyoffice/8081/main.py - 테스트용 FastAPI 서버
+# BE/onlyoffice/8081/main.py - 로컬 업로드 및 OnlyOffice 연동 서버
 
 import os
 import uuid
@@ -6,66 +6,81 @@ import shutil
 from datetime import datetime, timedelta, timezone
 
 import uvicorn
-from fastapi import FastAPI, File, UploadFile, HTTPException, Body
+from fastapi import FastAPI, HTTPException, Body, File, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from jose import jwt
 from dotenv import load_dotenv
+from pydantic import BaseModel
 
-import re
-from urllib.parse import quote
-
-# --- 1. 기본 설정 및 환경 변수 로드 ---
+# --- 1. 설정 및 환경 변수 로드 ---
 load_dotenv()
 
-# .env 파일 또는 환경 변수에서 설정값을 가져옵니다.
 JWT_SECRET = os.getenv("JWT_SECRET", "my-secret-key")
 SERVER_PORT = 8081
-# 다른 개발자도 사용 가능하도록 .env에서 URL을 읽어옵니다.
-BACKEND_PUBLIC_URL = os.getenv("BACKEND_PUBLIC_URL", f"http://host.docker.internal:{SERVER_PORT}")
+UPLOAD_DIR = "uploads"
 
-UPLOAD_DIRECTORY = "uploads"
+# 업로드 디렉토리 생성
+os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 app = FastAPI()
 
 # --- 2. CORS 및 정적 파일 설정 ---
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # 테스트 목적이므로 모든 출처 허용
+    allow_origins=["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+# 'uploads' 디렉토리를 '/uploads' 경로로 정적 파일 제공
+app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
 
-os.makedirs(UPLOAD_DIRECTORY, exist_ok=True)
-app.mount(f"/{UPLOAD_DIRECTORY}", StaticFiles(directory=UPLOAD_DIRECTORY), name="uploads")
+# --- 3. 요청/응답 모델 정의 ---
+class UploadResponse(BaseModel):
+    fileUrl: str
+    key: str
+    title: str
 
-# --- 3. API 구현 ---
+# --- 4. API 구현 ---
 
-@app.post("/api/upload")
+@app.post("/api/upload", response_model=UploadResponse)
 async def upload_file(file: UploadFile = File(...)):
-    """파일을 업로드하고 접근 가능한 URL을 반환합니다."""
-    if not file.filename:
-        raise HTTPException(status_code=400, detail="Filename is missing.")
+    """파일을 업로드받아 UUID로 저장하고, OnlyOffice 접근용 URL을 반환합니다."""
+    # 파일 형식 검증 (docx만 허용)
+    original_filename = file.filename
+    if not original_filename.lower().endswith('.docx'):
+        raise HTTPException(
+            status_code=400, 
+            detail="Unsupported file type. Only .docx files are allowed."
+        )
 
-    # 파일명에서 공백과 특수문자를 안전한 문자로 변경합니다.
-    # 예: "sample (4).docx" -> "sample_4_.docx"
-    sanitized_original_filename = re.sub(r'[\\/:*?\"<>|()\s]', '_', file.filename)
-
-    # 고유한 파일 이름 생성
-    safe_filename = f"{uuid.uuid4()}_{sanitized_original_filename}"
-    file_path = os.path.join(UPLOAD_DIRECTORY, safe_filename)
-
+    # UUID 기반의 안전한 파일명 생성
+    file_extension = ".docx"
+    safe_filename = f"{uuid.uuid4()}{file_extension}"
+    file_path = os.path.join(UPLOAD_DIR, safe_filename)
+    
+    # 파일 저장
     try:
         with open(file_path, "wb") as buffer:
             shutil.copyfileobj(file.file, buffer)
-    finally:
-        file.file.close()
-
-    # 파일명을 URL 인코딩하여 최종 URL 생성
-    file_url = f"{BACKEND_PUBLIC_URL}/{UPLOAD_DIRECTORY}/{quote(safe_filename)}"
-    print(f"✅ File uploaded: {file.filename} -> {file_url}")
-    return {"fileUrl": file_url, "originalFilename": file.filename}
+        print(f"✅ File ''{original_filename}'' uploaded and saved as ''{safe_filename}''")
+    except Exception as e:
+        print(f"❌ Error saving file: {e}")
+        raise HTTPException(status_code=500, detail="Could not save file.")
+    
+    # OnlyOffice 컨테이너가 호스트 머신에 접근할 URL 생성
+    # Docker 실행 환경을 고려하여 host.docker.internal 사용
+    file_url = f"http://host.docker.internal:{SERVER_PORT}/uploads/{safe_filename}"
+    
+    # OnlyOffice가 문서를 고유하게 식별하는 키 (변경 시 강제 저장 유도 가능)
+    file_key = f"{safe_filename}_{datetime.now().timestamp()}"
+    
+    return {
+        "fileUrl": file_url,
+        "key": file_key,
+        "title": original_filename, # 제목은 원본 파일명 사용
+    }
 
 
 @app.post("/api/generate-token")
@@ -73,10 +88,9 @@ async def generate_token(config: dict = Body(...)):
     """OnlyOffice용 JWT 토큰을 생성합니다."""
     payload = {
         **config,
-        "exp": datetime.now(timezone.utc) + timedelta(minutes=30) # 토큰 유효시간 30분
+        "exp": datetime.now(timezone.utc) + timedelta(minutes=30)
     }
     encoded_token = jwt.encode(payload, JWT_SECRET, algorithm="HS256")
-    print(f"✅ JWT Token generated for: {config.get('document', {}).get('title')}")
     return {"token": encoded_token}
 
 
@@ -84,21 +98,15 @@ async def generate_token(config: dict = Body(...)):
 async def onlyoffice_callback(data: dict = Body(...)):
     """OnlyOffice 저장 콜백을 처리합니다."""
     print("✅ Received callback from OnlyOffice:", data)
-    
-    # status가 2 또는 3일 때 (저장 완료), 백엔드는 data.url에서 최신 파일을 다운로드하여
-    # 원본 파일을 덮어쓰는 로직을 실제로는 구현해야 합니다.
-    if data.get("status") in [2, 3]:
-        print("✅ Document saved successfully. Download from:", data.get("url"))
-
-    return {"error": 0} # OnlyOffice에 성공 응답
-
-
-@app.get("/")
-def read_root():
-    return {"message": "OnlyOffice Test Backend is running on port 8081."}
+    if data.get("status") == 2:
+        # status 2: 문서가 편집되고 저장 준비가 되었음을 의미
+        # 로컬 저장 환경에서는 OnlyOffice가 직접 파일을 덮어쓰므로,
+        # 이 콜백에서는 파일 변경 이력을 남기거나 백업하는 등의 추가 로직을 구현할 수 있습니다.
+        print("✅ Document saved successfully by OnlyOffice.")
+    return {"error": 0} # OnlyOffice에 성공적으로 처리되었음을 알림
 
 
-# --- 4. 서버 실행 ---
+# --- 5. 서버 실행 ---
 if __name__ == "__main__":
-    print(f"🚀 Starting OnlyOffice Test Server on http://localhost:{SERVER_PORT}")
+    print(f"🚀 Starting Local Upload Server for OnlyOffice on http://localhost:{SERVER_PORT}")
     uvicorn.run(app, host="0.0.0.0", port=SERVER_PORT)

@@ -20,40 +20,42 @@ export default function DraftingPanel() {
     setUploadedFileInfo, // `handleFile` 대신 `setUploadedFileInfo`를 가져옵니다.
   } = useDraftStore();
 
-  // 파일을 백엔드에 업로드하는 새 함수
   const uploadFileToServer = async (file: File) => {
     if (!file) return;
 
-    const allowedTypes = ['docx', 'hwpx', 'hwp'];
-    const fileExtension = file.name.split('.').pop()?.toLowerCase();
-
-    if (!fileExtension || !allowedTypes.includes(fileExtension)) {
-      alert('지원되는 파일 형식(.docx, .hwpx, .hwp)이 아닙니다.');
+    // 파일 형식 검증 (docx만 허용)
+    if (!file.name.toLowerCase().endsWith('.docx')) {
+      alert('지원되는 파일 형식(.docx)이 아닙니다.');
       return;
     }
 
     const formData = new FormData();
-    formData.append('file', file);
+    formData.append("file", file);
 
     try {
-      console.log("Uploading file to backend...");
-      const response = await fetch('http://localhost:8001/upload', {
+      // 1단계: 백엔드에 파일 업로드 요청
+      console.log("Uploading file to local server...");
+      const response = await fetch('http://localhost:8081/api/upload', {
         method: 'POST',
         body: formData,
       });
 
       if (!response.ok) {
-        throw new Error('File upload failed.');
+        throw new Error(`Server responded with ${response.status}`);
       }
 
-      const result = await response.json();
-      console.log("✅ File uploaded successfully. Response:", result);
-      
-      // 성공 시, 새로운 스토어 액션을 호출하여 상태를 업데이트하고 화면을 전환합니다.
-      setUploadedFileInfo(result);
+      const { fileUrl, key, title } = await response.json();
+      console.log("✅ File uploaded successfully:", { fileUrl, key, title });
+
+      // 2단계: 스토어 상태 업데이트
+      setUploadedFileInfo({
+        fileUrl: fileUrl, // 로컬 서버로부터 받은 URL
+        key: key,         // 로컬 서버로부터 받은 키
+        title: title,     // 로컬 서버로부터 받은 원본 파일명
+      });
 
     } catch (error) {
-      console.error("❌ Error uploading file:", error);
+      console.error("❌ Error in local upload process:", error);
       alert('파일 업로드 중 오류가 발생했습니다.');
     }
   };

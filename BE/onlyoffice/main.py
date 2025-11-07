@@ -18,7 +18,7 @@ JWT_SECRET = os.environ.get("JWT_SECRET", "my-secret-key")
 MVP_PIN = os.environ.get("MVP_PIN", "123456")
 BACKEND_PORT = int(os.environ.get("BACKEND_PORT", 8001))
 BACKEND_PUBLIC_URL = os.environ.get("BACKEND_PUBLIC_URL", f"http://localhost:{BACKEND_PORT}")
-ONLYOFFICE_SERVER_URL = os.environ.get("ONLYOFFICE_SERVER_URL", "http://localhost:8080")
+ONLYOFFICE_SERVER_URL = os.environ.get("ONLYOFFICE_SERVER_URL", "http://localhost:8082")
 ALLOWED_ORIGINS_CSV = os.environ.get("ALLOWED_ORIGINS", "http://localhost:3000")
 UPLOAD_DIRECTORY = "uploads"
 

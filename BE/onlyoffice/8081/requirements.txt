@@ -3,3 +3,5 @@ uvicorn[standard]
 python-dotenv
 python-jose[cryptography]
 python-multipart
+boto3
+boto3

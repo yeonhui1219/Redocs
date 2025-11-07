@@ -19,16 +19,18 @@ export interface FileUploadCardProps {
 }
 
 // 목록 전용
-export type UploadStatus = "READY" | "UPLOADING" | "ERROR";
+export type UploadStatus = "READY" | "UPLOADING" | "ERROR" | "DONE";
 
 export interface UploadList {
   id: string;
   name: string;
   size: number;
   type: DocType;
+  file: File; // 파일 객체
   uploadedAt: string;
   status: UploadStatus;
   autoAnalyze: boolean;
+  fileUrl?: string; // 업로드 후 URL
 }
 
 export type FileStyleProps = {

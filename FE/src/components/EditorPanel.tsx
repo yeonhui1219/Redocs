@@ -46,7 +46,7 @@ export default function EditorPanel() {
 
         try {
           // 백엔드 서버에 토큰 요청
-          const tokenResponse = await fetch('http://localhost:8001/generate-token', {
+          const tokenResponse = await fetch('http://localhost:8081/api/generate-token', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(baseConfig),
@@ -84,7 +84,7 @@ export default function EditorPanel() {
         {fileUrl && isScriptLoaded && config ? (
           <DocumentEditor
             id="onlyoffice-editor"
-            documentServerUrl="http://localhost:8080"
+            documentServerUrl="http://localhost:8082"
             config={config}
             onReady={handleReady}
             className="w-full h-full"

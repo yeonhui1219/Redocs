@@ -1,0 +1,31 @@
+version: '3.8'
+
+# [로컬 개발용] 프로젝트 루트 디렉토리에서 실행합니다.
+
+services:
+  onlyoffice:
+    image: onlyoffice/documentserver
+    container_name: redocs-onlyoffice-engine-dev # 로컬용 컨테이너 이름
+    restart: always
+    ports:
+      - "8082:80"
+    environment:
+      - JWT_ENABLED=true
+      - JWT_SECRET=${JWT_SECRET}
+      - DOC_SERVER_ALLOW_PRIVATE_IP_ADDRESS=true
+    env_file:
+      - ./BE/onlyoffice/.env
+    volumes:
+      - ./BE/onlyoffice/my-fonts:/usr/share/fonts/my-fonts:ro
+      - onlyoffice_data_dev:/var/www/onlyoffice/Data
+      - onlyoffice_logs_dev:/var/log/onlyoffice
+    networks:
+      - redocs_network
+
+networks:
+  redocs_network:
+    driver: bridge
+
+volumes:
+  onlyoffice_data_dev:
+  onlyoffice_logs_dev:
