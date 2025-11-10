@@ -18,7 +18,6 @@ from docx import Document
 from docx.oxml.ns import qn
 from docx.shared import Pt
 
-
 # ===== FastAPI & prefix =====
 API_PREFIX = "/fastapi"
 app = FastAPI(
@@ -29,11 +28,9 @@ app = FastAPI(
     openapi_url=f"{API_PREFIX}/openapi.json",
 )
 
-
 # ===== env loader =====
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=True)
-
 
 # ===== settings =====
 AWS_REGION = os.getenv("AWS_REGION", "ap-northeast-2")
@@ -41,15 +38,14 @@ S3_BUCKET  = os.getenv("S3_BUCKET", "e109-redocs")
 FINAL_PREFIX    = os.getenv("S3_PREFIX_FINAL", "final")
 RENDERED_PREFIX = os.getenv("S3_PREFIX_RENDERED", "rendered")
 
-# 로컬에서 S3 없이 테스트할 때: export LOCAL_MODE=true
 LOCAL_MODE = os.getenv("LOCAL_MODE", "false").lower() == "true"
 
-
+# ===== ai-doc-checker 경로 탐색 =====
 def detect_aidc_home() -> Path:
     env = os.getenv("AIDC_HOME")
     if env and Path(env).exists():
         return Path(env).resolve()
-    here = Path(__file__).resolve().parents[1]  # .../AI
+    here = Path(__file__).resolve().parents[1]
     for c in [
         here / "create-temp" / "ai-doc-checker",
         here / "ai-doc-checker",
@@ -60,22 +56,23 @@ def detect_aidc_home() -> Path:
             return c.resolve()
     raise RuntimeError("ai-doc-checker 위치를 찾지 못했습니다. AIDC_HOME을 지정하세요.")
 
-
 AIDC_HOME  = detect_aidc_home()
 RULE_DIR   = AIDC_HOME / "data" / "rules"
 OUTPUT_DIR = AIDC_HOME / "output"
-WS_RULE_DIR = Path("/workspace/ai-doc-checker/data/rules")
-WS_INDEX    = Path("/workspace/index")
 
+# ✅ workspace를 AIDC_HOME 기반으로 변경 (쓰기 가능 경로)
+WS_ROOT    = Path(os.getenv("WS_ROOT", str(AIDC_HOME)))
+WS_RULE_DIR = WS_ROOT / "data" / "rules"
+WS_INDEX    = WS_ROOT / "index"
+
+# ===== AWS client =====
 CFG = Config(retries={"max_attempts": 5, "mode": "standard"})
 s3  = boto3.client("s3", region_name=AWS_REGION, config=CFG)
 PY  = sys.executable
 
-
 # ===== utils =====
 def _looks_mojibake(s: str) -> bool:
-    return ("Ã" in s) or ("Â" in s) or ("¼" in s) or ("±" in s) or ("´" in s) or ("µ" in s)
-
+    return any(x in s for x in ["Ã", "Â", "¼", "±", "´", "µ"])
 
 def coerce_utf8_from_latin1(s: Optional[str]) -> Optional[str]:
     if s is None:
@@ -87,7 +84,6 @@ def coerce_utf8_from_latin1(s: Optional[str]) -> Optional[str]:
         pass
     return s
 
-
 def smart_decode_bytes(b: bytes) -> str:
     for enc in ("utf-8", "cp949", "euc-kr"):
         try:
@@ -95,7 +91,6 @@ def smart_decode_bytes(b: bytes) -> str:
         except UnicodeDecodeError:
             continue
     return b.decode("latin-1", errors="ignore")
-
 
 def run(cmd: list[str], cwd: Optional[Path] = None):
     env = os.environ.copy()
@@ -111,11 +106,9 @@ def run(cmd: list[str], cwd: Optional[Path] = None):
         )
     return r.stdout
 
-
 def s3_read_text(bucket: str, key: str) -> str:
     obj = s3.get_object(Bucket=bucket, Key=key)
     return obj["Body"].read().decode("utf-8")
-
 
 def s3_read_text_optional(bucket: str, key: str) -> Optional[str]:
     try:
@@ -125,10 +118,8 @@ def s3_read_text_optional(bucket: str, key: str) -> Optional[str]:
             return None
         raise
 
-
 def s3_put_bytes(bucket: str, key: str, data: bytes, content_type: str):
     s3.put_object(Bucket=bucket, Key=key, Body=data, ContentType=content_type)
-
 
 def set_korean_normal_style(doc: Document, font_name: str = "맑은 고딕", size_pt: int = 11):
     style = doc.styles["Normal"]
@@ -142,7 +133,6 @@ def set_korean_normal_style(doc: Document, font_name: str = "맑은 고딕", siz
         rFonts = r._add_rPr().rFonts  # type: ignore
     rFonts.set(qn("w:eastAsia"), font_name)
 
-
 def txt_to_docx_bytes(text: str) -> bytes:
     doc = Document()
     set_korean_normal_style(doc, "맑은 고딕", 11)
@@ -153,16 +143,14 @@ def txt_to_docx_bytes(text: str) -> bytes:
         doc.save(str(out))
         return out.read_bytes()
 
-
 def deep_merge(base: dict, override: dict) -> dict:
     out = dict(base or {})
     for k, v in (override or {}).items():
         if isinstance(v, dict) and isinstance(out.get(k), dict):
-            out[k] = deep_merge(out[k], v)  # type: ignore
+            out[k] = deep_merge(out[k], v)
         else:
             out[k] = v
     return out
-
 
 def write_rules_for_org(org: str, rules: dict):
     rules_json = json.dumps(rules, ensure_ascii=False, indent=2)
@@ -171,11 +159,9 @@ def write_rules_for_org(org: str, rules: dict):
     (RULE_DIR / f"{org}.json").write_text(rules_json, encoding="utf-8")
     (WS_RULE_DIR / f"{org}.json").write_text(rules_json, encoding="utf-8")
 
-
 def build_index():
     build_py = AIDC_HOME / "retriever" / "build_index.py"
     run([PY, str(build_py)], cwd=AIDC_HOME)
-
 
 def run_auto_fix(input_path: Path, org: str, out_dir: Path):
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -189,7 +175,6 @@ def run_auto_fix(input_path: Path, org: str, out_dir: Path):
         "--output-prefix", "문서",
     ], cwd=AIDC_HOME)
 
-
 def collect_fixed_docx_bytes(out_dir: Path, fallback_input: Path) -> bytes:
     fixed_txt = next(out_dir.glob("문서_수정본_*.txt"), None)
     if fixed_txt and fixed_txt.exists():
@@ -199,32 +184,26 @@ def collect_fixed_docx_bytes(out_dir: Path, fallback_input: Path) -> bytes:
         return fallback_input.read_bytes()
     return txt_to_docx_bytes(fallback_input.read_text(encoding="utf-8"))
 
-
-# ===== S3 json listing (회사별 룰 모두 가져오기용) =====
+# ===== S3 json listing =====
 @dataclass
 class FinalItem:
     job_id: Optional[str]
     file_id: str
     json_key: str
 
-
 def parse_job_file_from_key(key: str, doc_type: str, company_slug: str) -> Tuple[Optional[str], str]:
     parts = key.split("/")
     if len(parts) < 4:
         return None, Path(parts[-1]).stem
-
-    if len(parts) >= 6 and parts[-1] == "rules.json":  # C
+    if len(parts) >= 6 and parts[-1] == "rules.json":
         job_id = parts[-3]
         file_id = parts[-2]
         return job_id, file_id
-
     if len(parts) >= 5:
-        if parts[-3] == company_slug:  # B
+        if parts[-3] == company_slug:
             return None, Path(parts[-1]).stem
-        return parts[-2], Path(parts[-1]).stem  # A
-
+        return parts[-2], Path(parts[-1]).stem
     return None, Path(parts[-1]).stem
-
 
 def list_company_json_items(doc_type: str, company_slug: str) -> List[FinalItem]:
     prefix = f"{FINAL_PREFIX}/{doc_type}/{company_slug}/"
@@ -239,19 +218,20 @@ def list_company_json_items(doc_type: str, company_slug: str) -> List[FinalItem]
             items.append(FinalItem(job_id=job_id, file_id=file_id, json_key=key))
     return items
 
-
 # ===== models =====
 class ProcessS3Response(BaseModel):
     jobId: str
     renderedDocxKey: str
     presignedUrl: Optional[str] = None
 
-
 # ===== health =====
+@app.get("/health")
+def health_plain():
+    return {"ok": True, "time": datetime.datetime.now().isoformat()}
+
 @app.get(f"{API_PREFIX}/health")
 def health_root():
     return {"ok": True, "time": datetime.datetime.now().isoformat()}
-
 
 @app.get("/api/health")
 def health():
@@ -263,58 +243,31 @@ def health():
         "time": datetime.datetime.now().isoformat(),
     }
 
-
-# ===== 메인 엔드포인트: 프론트용 Quick Process =====
+# ===== main endpoint =====
 from uuid import uuid4
-
 
 @app.post(f"{API_PREFIX}/quick-process", response_model=ProcessS3Response)
 async def quick_process(
-    # S3 경로용 메타 정보
     doc_type: Optional[str] = Form(None),
     companySlug: Optional[str] = Form(None),
-
-    # 화면에서 보이는 입력값들
     subject: Optional[str] = Form(None),
     receiver: Optional[str] = Form(None),
     sender: Optional[str] = Form(None),
     body: Optional[str] = Form(None),
-
-    # 파일 업로드(있으면 body 대신 사용)
     draft_file: Optional[UploadFile] = File(None),
-
-    # base 룰 (없으면 {}로 처리)
     final_base_key: Optional[str] = Form("final/base_public_v5.json"),
-
-    # presigned URL 필요 여부
     want_presigned: Optional[bool] = Form(False),
 ):
-    """
-    프론트 화면용 단건 처리 API.
-
-    - 문서 유형(doc_type), 회사(companySlug), 제목/수신/발신/초안(body)를 받아서
-      하나의 텍스트로 합친 뒤 ai-doc-checker로 교정.
-    - S3 의 final/{doc_type}/{companySlug}/**/*.json 을 모두 base 룰과 merge.
-    - 회사 폴더에 JSON이 하나도 없어도 base만(or 완전 빈 룰)로 처리 (무조건 200 or 500, 422 없음).
-    """
-
-    # ------------ 1) 필수값 직접 체크 (422 방지) ------------
     if not doc_type:
         raise HTTPException(status_code=400, detail="doc_type 이 비어 있습니다.")
     if not companySlug:
         raise HTTPException(status_code=400, detail="companySlug 가 비어 있습니다.")
-
     if not (body or draft_file):
-        raise HTTPException(
-            status_code=400,
-            detail="초안이 없습니다. 화면의 초안 입력란(body) 또는 파일 업로드(draft_file) 중 하나는 필요합니다."
-        )
+        raise HTTPException(status_code=400, detail="초안이 없습니다.")
 
-    # job/file ID 자동 생성
     jobId = datetime.datetime.now().strftime("%Y%m%d%H%M%S")
     fileId = uuid4().hex[:8]
 
-    # ------------ 2) base 룰 로딩 ------------
     merged_rules: dict = {}
     if final_base_key:
         try:
@@ -323,9 +276,7 @@ async def quick_process(
                 merged_rules = json.loads(base_txt or "{}")
         except Exception as e:
             print(f"[quick-process] base rule load fail ({final_base_key}): {e}", file=sys.stderr)
-            merged_rules = {}
 
-    # ------------ 3) 회사 아래 모든 JSON merge ------------
     try:
         items = list_company_json_items(doc_type, companySlug)
         for it in items:
@@ -343,11 +294,9 @@ async def quick_process(
     org = "default"
     write_rules_for_org(org, merged_rules)
 
-    # ------------ 4) 워크 디렉터리 준비 ------------
     for p in (RULE_DIR, OUTPUT_DIR, WS_RULE_DIR, WS_INDEX):
         p.mkdir(parents=True, exist_ok=True)
 
-    # ------------ 5) 초안 파일 만들기 ------------
     with tempfile.TemporaryDirectory() as td:
         td = Path(td)
         draft_path = td / "draft.txt"
@@ -362,31 +311,19 @@ async def quick_process(
                 draft_path.write_text(text, encoding="utf-8")
         else:
             header_parts: list[str] = []
-            if subject:
-                header_parts.append(f"[제목] {subject}")
-            if receiver:
-                header_parts.append(f"[수신] {receiver}")
-            if sender:
-                header_parts.append(f"[발신] {sender}")
-
+            if subject: header_parts.append(f"[제목] {subject}")
+            if receiver: header_parts.append(f"[수신] {receiver}")
+            if sender: header_parts.append(f"[발신] {sender}")
             body_clean = coerce_utf8_from_latin1(body) or ""
             header_text = "\n".join(header_parts)
-            if header_text and body_clean:
-                full_text = header_text + "\n\n" + body_clean
-            else:
-                full_text = header_text or body_clean
-
+            full_text = f"{header_text}\n\n{body_clean}" if header_text and body_clean else header_text or body_clean
             draft_path.write_text(full_text, encoding="utf-8")
 
-        # ------------ 6) 인덱스 빌드 + 자동 교정 ------------
         build_index()
         out_dir = OUTPUT_DIR / f"{jobId}_{fileId}"
         run_auto_fix(draft_path, org, out_dir)
-
-        # ------------ 7) 결과 DOCX ------------
         docx_bytes = collect_fixed_docx_bytes(out_dir, draft_path)
 
-    # ------------ 8) 결과 저장 (로컬 or S3) ------------
     rendered_key = f"{RENDERED_PREFIX}/{doc_type}/{companySlug}/{jobId}/{fileId}.docx"
     url: Optional[str] = None
 
