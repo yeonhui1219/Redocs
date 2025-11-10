@@ -13,10 +13,12 @@ server:
       charset: UTF-8
       enabled: true
       force: true
+  forward-headers-strategy: framework
 
 springdoc:
   swagger-ui:
     path: /docs            # UI를 /docs 로 변경
+    config-url: /api/api-docs/swagger-config
     display-operation-id: true
   api-docs:
     path: /api-docs        # JSON 문서 경로 변경
@@ -40,4 +42,4 @@ app:
     title: redocs API
     description: REST endpoints for batch presign & uploads
     version: 1.0.0
-    server-url: /   # 프록시/서브패스가 있으면 환경에 맞게 조정
+    server-url: /api   # 프록시/서브패스가 있으면 환경에 맞게 조정
