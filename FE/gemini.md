@@ -103,6 +103,52 @@
 
 ## 7. 변경 내역 (Changelog)
 
+- **2025-11-10**: AI 교정 플러그인 아키텍처 도입
+  - **아키텍처 요약**: `CorrectionPanel.tsx` (React)는 더 이상 "리모컨"이 아니며, OnlyOffice 에디터 내부에 로드되는 "AI 교정 플러그인" (HTML/JS)이 실제 문서 수정의 주체가 됩니다.
+  - **실행 플로우**:
+    1.  **FE (DraftingPanel)**: 사용자가 파일을 업로드합니다.
+    2.  **FE → BE (:8001)**: FE가 BE(FastAPI)의 `/api/upload`로 파일을 전송합니다.
+    3.  **BE (FastAPI)**: BE는 파일을 저장(`uploads/`)하고, `config`에 필요한 정보(Key, URL)와 `token`을 생성하여 FE로 응답합니다.
+    4.  **FE (EditorPanel)**: FE가 BE로부터 받은 `config` 객체에 `plugins` 속성을 추가합니다. 이 속성은 AI 교정 플러그인(`http://localhost:3000/ai-plugin/config.json`)을 가리킵니다.
+        ```javascript
+        // EditorPanel.tsx (config 조립)
+        const config = {
+          ...baseConfig, // (documentKey, fileUrl, token 등)
+          editorConfig: {
+            ...baseEditorConfig,
+            // ★★★ 플러그인 로드 ★★★
+            plugins: {
+              pluginsData: ["http://localhost:3000/ai-plugin/config.json"]
+            }
+          }
+        };
+        ```
+    5.  **OnlyOffice 엔진 (:8080)**: FE로부터 이 `config`를 받아, (A) 문서를 로드하고, (B) **"AI 교정 플러그인"**을 로드하여 편집기 **"내부"**의 오른쪽 사이드바에 띄웁니다.
+    6.  **AI 교정 데이터 요청**:
+        - **옵션 A (권장)**: "AI 교정 플러그인"(내부 JS)이 BE(:8001)의 `/api/ai-correct`를 직접 호출하여 "수정 지시서 JSON"을 받아옵니다.
+        - **옵션 B**: FE(React)가 BE에서 JSON을 받아, `editor.executeMethod()`로 "플러그인"에 전달합니다.
+    7.  **실시간 수정**:
+        - 사용자가 **"플러그인 내부"**의 [수정] 버튼을 클릭합니다.
+        - **"플러그인 내부"**의 `plugin.js`가 `Api.GetDocument().SearchAndReplace(...)` (내부 API)를 호출합니다.
+        - 문서 텍스트가 실시간으로 수정됩니다.
+
+- **2025-11-10**: OnlyOffice 플러그인 구현 및 문제 해결 과정
+  - **개요**: OnlyOffice 에디터에 AI 교정 플러그인을 성공적으로 구현하고, 이 과정에서 발생한 다양한 문제점들을 해결했습니다.
+  - **주요 해결 과정**:
+    1.  **플러그인 파일 생성**: `public/ai-plugin` 디렉토리 내에 `config.json`, `index.html`, `plugin.js`, `icon.png` 파일들을 생성했습니다.
+    2.  **`EditorPanel.tsx` 설정**: `pluginsData` 경로를 `http://localhost:8080/sdkjs-plugins/ai-plugin/config.json`으로 설정하여 OnlyOffice 서버의 플러그인을 참조하도록 했습니다.
+    3.  **CORS 문제 해결**: `next.config.ts`에 `Access-Control-Allow-Origin: *` 헤더를 추가하여 React 앱(:3000)과 OnlyOffice 에디터(:8080) 간의 교차 출처 요청을 허용했습니다.
+    4.  **플러그인 파일 배포 아키텍처 변경**: `ai-plugin` 폴더를 React 앱의 `public` 디렉토리에서 OnlyOffice Docker 컨테이너의 `sdkjs-plugins` 디렉토리(`docker cp public/ai-plugin awesome_dirac:/var/www/onlyoffice/documentserver/sdkjs-plugins/`)로 이동하여 플러그인과 에디터가 **동일 출처(Same-Origin)**에서 실행되도록 했습니다. 이는 `SecurityError`를 해결하는 핵심 조치였습니다.
+    5.  **`config.json` 수정**: `baseUrl`을 제거하고 `url`과 `icons` 경로를 상대 경로(`"index.html"`, `["icon.png"]`)로 되돌렸습니다. `name`과 `description`은 영어("AI Plugin")로 변경했습니다.
+    6.  **`index.html` 수정**: `plugin.js` 스크ript 태그를 `<body>`의 맨 아래로 이동시켰습니다. 또한, `window.Asc` 객체 로드 문제를 해결하기 위해 `api.js` 스크립트 태그를 `<head>`에 추가했습니다.
+    7.  **`plugin.js` 수정**: 플러그인 초기화 시점의 경주 상태(Race Condition)를 해결하기 위해 `window.onload` 이벤트와 `if (window.Asc && window.Asc.plugin)` 조건을 사용하여 `window.Asc` API가 완전히 로드된 후에 플러그인 로직이 실행되도록 "표준 양식"으로 코드를 수정했습니다.
+  - **결과**: 이 과정을 통해 OnlyOffice 에디터의 `[Plugins]` 탭에 "AI Plugin" 버튼이 성공적으로 나타나고, `SearchAndReplace` 기능이 정상적으로 작동하게 되었습니다.
+
+- **2025-11-10**: React 래퍼 환경에서 OnlyOffice 문서 수정 방법 확립
+  - **문제**: `@onlyoffice/document-editor-react` 래퍼를 통해 얻은 에디터 인스턴스에서 문서 내용을 직접 수정하는 `Api.GetDocument()`와 같은 저수준 API에 접근할 수 없음.
+  - **원인**: React 래퍼는 보안상의 이유로 저수준 문서 API를 직접 노출하지 않음. `window.DocEditor.instances[key]`로 얻은 객체는 문서 API가 아닌, `downloadAs`와 같은 상위 레벨의 "컨트롤러" 객체임.
+  - **해결책**: 래퍼가 제공하는 `executeMethod()` 함수를 "명령 실행기"로 사용. React 앱에서 `SearchAndReplace`와 같은 내부 명령을 JSON 데이터로 구성하여 `executeMethod('asc_pluginRun', ...)` 형태로 전달하면, OnlyOffice가 내부적으로 해당 명령을 실행함. 이는 외부에서 문서 내용을 수정하는 공식적인 방법임.
+
 - **2025-11-04**: `layout.tsx` 구조 리팩토링 및 `metadata` 내보내기 오류 해결
   - **문제**: `'use client'`가 적용된 `layout.tsx`에서 `metadata`를 내보내려 할 때 Next.js 빌드 오류 발생.
   - **해결**: 서버/클라이언트 컴포넌트 관심사를 분리.
