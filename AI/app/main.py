@@ -268,7 +268,7 @@ def health():
 from uuid import uuid4
 
 
-@app.post("/api/quick-process", response_model=ProcessS3Response)
+@app.post(f"{API_PREFIX}/quick-process", response_model=ProcessS3Response)
 async def quick_process(
     # S3 경로용 메타 정보
     doc_type: Optional[str] = Form(None),
