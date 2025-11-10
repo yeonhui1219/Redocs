@@ -19,6 +19,8 @@ public class Job {
     private String ownerId;            // 인증 연동 시 사용
     private String jobName;
 
+    private String companySlug;
+
     private int expectedCount;
     private int uploadedCount;
 
