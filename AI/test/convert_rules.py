@@ -139,7 +139,7 @@ def extract_numbering_schemas(data: dict):
 
     if not isinstance(numbering, dict):
 
-        print("ℹ️ numbering 블록이 없어 번호체계를 추출하지 않았습니다.")
+        print("[정보] numbering 블록이 없어 번호체계를 추출하지 않았습니다.")
 
         return
 
@@ -147,7 +147,7 @@ def extract_numbering_schemas(data: dict):
 
     if schema_set is None:
 
-        print("ℹ️ numbering.schema_set 이 없어 번호체계를 추출하지 않았습니다.")
+        print("[정보] numbering.schema_set 이 없어 번호체계를 추출하지 않았습니다.")
 
         return
 
@@ -191,11 +191,11 @@ def extract_numbering_schemas(data: dict):
 
     else:
 
-        print(f"⚠️ numbering.schema_set 타입 미지원: {type(schema_set)}")
+        print(f"[경고] numbering.schema_set 타입 미지원: {type(schema_set)}")
 
         return
 
-    print(f"✅ numbering.schema_set {created}개 → {NUMBERING_DIR} 생성 완료")
+    print(f"[완료] numbering.schema_set {created}개 → {NUMBERING_DIR} 생성 완료")
 
 def main():
 
@@ -217,7 +217,7 @@ def main():
 
     DST_RULES.write_text(json.dumps(docs, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    print(f"✅ 변환 완료! {len(docs)}개 규칙을 {DST_RULES} 에 저장했습니다.")
+    print(f"[완료] 변환 완료! {len(docs)}개 규칙을 {DST_RULES} 에 저장했습니다.")
 
     print("   예시 3개:")
 

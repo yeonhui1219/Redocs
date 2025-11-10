@@ -21,8 +21,8 @@ import boto3
 from botocore.exceptions import ClientError
 from urllib.parse import unquote_plus
 
-# main.py의 mode_pipeline 함수 import
-from main import mode_pipeline
+# pipeline 모듈에서 mode_pipeline 함수 import
+from pipeline.pipeline_runner import mode_pipeline
 
 # ──────────────────────────────────────────────────────────────────────────────
 # 설정 (환경변수로 덮어쓰기 가능)
@@ -41,9 +41,15 @@ INPUT_DIR        = os.environ.get("INPUT_DIR", "input")  # 로컬 input 폴더
 OUTPUT_DIR       = os.environ.get("OUTPUT_DIR", "output")  # 로컬 output 폴더
 MAX_MSG          = int(os.environ.get("MAX_MSG", "10"))
 WAIT_SECONDS     = int(os.environ.get("WAIT_SECONDS", "20"))   # 롱폴링
-VISIBILITY_SECS  = int(os.environ.get("VISIBILITY_SECS", "900"))
+VISIBILITY_SECS  = int(os.environ.get("VISIBILITY_SECS", "300"))
 MAX_SIZE_MB      = float(os.environ.get("MAX_SIZE_MB", "100")) # 너무 큰 파일 스킵 (옵션)
 ALLOWED_EXTS     = set((os.environ.get("ALLOWED_EXTS", "docx,hwpx")).split(","))
+
+# ──────────────────────────────────────────────────────────────────────────────
+# 로깅 (AWS 클라이언트 생성 전에 설정 필요)
+# ──────────────────────────────────────────────────────────────────────────────
+logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
+log = logging.getLogger("redocs-worker")
 
 # ──────────────────────────────────────────────────────────────────────────────
 # AWS 클라이언트 (환경변수에서 자격증명 로드)
@@ -65,17 +71,21 @@ def create_aws_client(service_name: str):
     else:
         # 환경변수가 없으면 boto3의 기본 자격증명 체인 사용 (IAM 역할, ~/.aws/credentials 등)
         log.info("AWS 자격증명: 기본 자격증명 체인 사용")
+        log.warning("환경변수 AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY가 설정되지 않았습니다.")
+        log.warning("~/.aws/credentials 파일 또는 IAM 역할을 확인하세요.")
     
-    return boto3.client(service_name, **client_kwargs)
+    try:
+        return boto3.client(service_name, **client_kwargs)
+    except Exception as e:
+        log.error(f"AWS {service_name} 클라이언트 생성 실패: {e}")
+        log.error("자격증명을 확인하세요:")
+        log.error("  1. 환경변수 설정: AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY")
+        log.error("  2. 또는 ~/.aws/credentials 파일 설정")
+        log.error("  3. 또는 AWS_PROFILE 환경변수로 프로필 지정")
+        raise
 
 sqs = create_aws_client("sqs")
 s3  = create_aws_client("s3")
-
-# ──────────────────────────────────────────────────────────────────────────────
-# 로깅
-# ──────────────────────────────────────────────────────────────────────────────
-logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
-log = logging.getLogger("redocs-worker")
 
 # ──────────────────────────────────────────────────────────────────────────────
 # 유틸
@@ -126,25 +136,30 @@ def list_all_files_in_s3(bucket: str, prefix: str) -> List[str]:
             file_keys.append(obj['Key'])
     return file_keys
 
-def download_file_to_local(s3, bucket: str, key: str, local_root: str = "input") -> Path:
+def download_file_to_local(s3, bucket: str, key_dec: str, local_root: str = "input") -> Path:
     """
     S3 파일을 로컬에 다운로드
     경로: input/{type}/{companySlug}/{jobId}/{fileId}
+    
+    Args:
+        key_dec: 디코딩된 S3 키 (unquote_plus로 디코딩된 UTF-8 키)
     """
-    file_type, company, job_id, file_id = parse_s3_key(key)
+    file_type, company, job_id, file_id = parse_s3_key(key_dec)
     local_path = Path(local_root) / file_type / company / job_id / file_id
     local_path.parent.mkdir(parents=True, exist_ok=True)
     
-    obj = s3.get_object(Bucket=bucket, Key=key)
+    # 디코딩된 키로 다운로드 (한글 폴더명이 정상적으로 표시됨)
+    obj = s3.get_object(Bucket=bucket, Key=key_dec)
     data = obj["Body"].read()
     with open(local_path, "wb") as f:
         f.write(data)
-    log.info(f"Downloaded: s3://{bucket}/{key} → {local_path}")
+    log.info(f"Downloaded: s3://{bucket}/{key_dec} → {local_path}")
     return local_path
 
 def group_by_type_company_job(records: List[dict]) -> Dict[str, Dict[str, Dict[str, List[dict]]]]:
     """
     Records를 type → company → job_id 구조로 그룹화
+    원본 인코딩 키와 디코딩된 키를 모두 보관
     """
     grouped = {}
     for rec in records:
@@ -153,7 +168,14 @@ def group_by_type_company_job(records: List[dict]) -> Dict[str, Dict[str, Dict[s
             continue
         
         try:
-            file_type, company, job_id, file_id = parse_s3_key(key_enc)
+            # URL 인코딩된 키를 디코딩
+            key_dec = unquote_plus(key_enc)
+            file_type, company, job_id, file_id = parse_s3_key(key_dec)
+            
+            # 레코드에 디코딩된 키 정보 추가 (나중에 사용)
+            rec["_key_decoded"] = key_dec
+            rec["_key_encoded"] = key_enc
+            
             grouped.setdefault(file_type, {}).setdefault(company, {}).setdefault(job_id, []).append(rec)
         except ValueError as e:
             log.warning(f"Skipping record due to key parsing error: {e}, key: {key_enc}")
@@ -183,7 +205,10 @@ def handle_type_company_job_batch(bucket: str, file_type: str, company: str, job
     downloaded_count = 0
     for source_key in all_source_keys:
         try:
-            _, _, _, file_id = parse_s3_key(source_key)
+            # source_key는 이미 디코딩된 키 (list_all_files_in_s3에서 반환)
+            # 하지만 안전을 위해 다시 디코딩 확인
+            key_dec = unquote_plus(source_key) if "%" in source_key else source_key
+            _, _, _, file_id = parse_s3_key(key_dec)
             local_file_path = local_input_dir / file_id
             
             # 이미 다운로드된 파일은 스킵 (멱등성)
@@ -191,7 +216,7 @@ def handle_type_company_job_batch(bucket: str, file_type: str, company: str, job
                 log.info(f"File already exists locally: {local_file_path}")
                 continue
             
-            download_file_to_local(s3, bucket, source_key, INPUT_DIR)
+            download_file_to_local(s3, bucket, key_dec, INPUT_DIR)
             downloaded_count += 1
         except ValueError as e:
             log.warning(f"Skipping invalid key: {source_key}, error: {e}")
@@ -225,20 +250,49 @@ def handle_type_company_job_batch(bucket: str, file_type: str, company: str, job
             return False
         
         # 5. S3에 업로드 (jobId 포함 경로)
+        # 디코딩된 키로 경로 생성 (한글 폴더명이 정상적으로 표시됨)
         s3_key = out_key_for_rules_json(file_type, company, job_id)
+        
+        # 원본 인코딩 키 추출 (첫 번째 레코드에서)
+        orig_key_enc = records[0].get("_key_encoded", "")
+        if not orig_key_enc:
+            # 레코드에 없으면 S3에서 직접 가져오기
+            orig_key_enc = records[0].get("s3", {}).get("object", {}).get("key", "")
+        
         with open(rules_json_local_path, 'rb') as f:
+            result_data = f.read()
+            
+            # 메타데이터는 ASCII만 사용 (한글 포함 시 실패)
+            metadata = {
+                "orig-key-enc": orig_key_enc,  # 원본 인코딩 키 (ASCII)
+                "type": file_type,  # ASCII (report/news)
+                "job-id": job_id,  # ASCII (UUID)
+                "processed-at": datetime.now(timezone.utc).isoformat(timespec="seconds"),  # ASCII
+            }
+            
             s3.put_object(
                 Bucket=bucket,
-                Key=s3_key,
-                Body=f.read(),
+                Key=s3_key,  # 디코딩된 키 사용 (한글 폴더명 정상 표시)
+                Body=result_data,
                 ContentType="application/json; charset=utf-8",
-                Metadata={
-                    "type": file_type,
-                    "company": company,
-                    "job_id": job_id,
-                    "processed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                },
+                Metadata=metadata,
             )
+            
+            # 한글 정보는 태그로 저장 (UTF-8 지원)
+            try:
+                s3.put_object_tagging(
+                    Bucket=bucket,
+                    Key=s3_key,
+                    Tagging={
+                        "TagSet": [
+                            {"Key": "company-kr", "Value": company},  # 한글 회사명
+                            {"Key": "template-kr", "Value": file_type},  # 템플릿 타입
+                        ]
+                    }
+                )
+            except Exception as tag_error:
+                # 태그 설정 실패는 경고만 (치명적이지 않음)
+                log.warning(f"Failed to set object tags: {tag_error}")
         
         log.info(f"Successfully uploaded review.json: s3://{bucket}/{s3_key}")
         return True

@@ -438,3 +438,5 @@ save_file = 'company_rules.json'  # 큰 파일 (base 포함)
 
 
 
+
+
