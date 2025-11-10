@@ -14,7 +14,7 @@ import org.springframework.context.annotation.Configuration;
 @OpenAPIDefinition(
         info = @Info(title = "redocs API", version = "v1", description = "AI 문서 표준 플랫폼 API"),
         servers = {
-                @Server(url = "https://redocs.co.kr", description = "Prod"),
+                @Server(url = "https://redocs.co.kr/api", description = "Prod"),
                 @Server(url = "http://localhost:8081", description = "Local")
         }
 )
