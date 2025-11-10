@@ -9,6 +9,8 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.926.0",
+    "@aws-sdk/s3-request-presigner": "^3.926.0",
     "@onlyoffice/document-editor-react": "^2.1.1",
     "@radix-ui/react-select": "^2.2.6",
     "class-variance-authority": "^0.7.1",

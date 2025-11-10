@@ -7,6 +7,7 @@ export interface UploadFileInfo {
   company: string;
   docType: DocType;
   autoAnalyze: boolean;
+  jobName?: string;
 }
 
 // 컴포넌트 Prop 타입
@@ -19,7 +20,7 @@ export interface FileUploadCardProps {
 }
 
 // 목록 전용
-export type UploadStatus = "READY" | "UPLOADING" | "ERROR";
+export type UploadStatus = "READY" | "UPLOADING" | "DONE" | "ERROR";
 
 export interface UploadList {
   id: string;
@@ -36,4 +37,17 @@ export type FileStyleProps = {
   data: StyleCheckFormProps;
   onRegisterClick?: (data: StyleCheckFormProps) => void;
   disabled?: boolean;
+};
+
+export type PresignItem = {
+  fileId: string;
+  key: string;
+  putUrl: string;
+  requiredHeaders: Record<string, string>;
+};
+
+export type PresignResponse = {
+  jobId: string;
+  expiresInSec: number;
+  items: PresignItem[];
 };
