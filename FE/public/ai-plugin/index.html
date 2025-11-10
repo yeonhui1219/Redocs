@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>AI 교정 플러그인</title>
+
+    <script type="text/javascript" src="/web-apps/apps/api/documents/api.js"></script>
+
+    <style>
+      /* ... (스타일은 그대로) ... */
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; 
+            padding: 15px; 
+            background-color: #f8f9fa; 
+            color: #212529; 
+            font-size: 14px;
+        }
+        h3 { 
+            margin-top: 0; 
+            font-size: 18px;
+            font-weight: 600;
+        }
+        div { 
+            margin-bottom: 15px; 
+        }
+        label { 
+            display: block; 
+            margin-bottom: 5px; 
+            font-weight: 500; 
+        }
+        input[type="text"] { 
+            width: calc(100% - 14px); 
+            padding: 6px; 
+            border: 1px solid #ced4da;
+            border-radius: 4px;
+        }
+        button { 
+            width: 100%; 
+            padding: 10px; 
+            border: none;
+            border-radius: 4px;
+            background-color: #0d6efd;
+            color: white;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            margin-top: 5px;
+        }
+        button:hover {
+            background-color: #0b5ed7;
+        }
+        #replace_all_button {
+            background-color: #6c757d;
+        }
+        #replace_all_button:hover {
+            background-color: #5c636a;
+        }
+    </style>
+</head>
+<body>
+    <h3>문서 내용 수정 (플러그인)</h3>
+    <div>
+        <label for="search_text">찾을 내용:</label>
+        <input type="text" id="search_text" value="Hello">
+    </div>
+    <div>
+        <label for="replace_text">바꿀 내용:</label>
+        <input type="text" id="replace_text" value="World">
+    </div>
+    <button id="replace_button">선택 범위에서 바꾸기</button>
+    <button id="replace_all_button">문서 전체에서 바꾸기</button>
+
+    <script type="text/javascript" src="plugin.js"></script>
+</body>
+</html>
