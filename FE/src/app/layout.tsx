@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { Toaster } from "sonner";
 import "./globals.css";
 import Header from "@/components/Header";
 import ScriptLoader from "@/components/ScriptLoader";
@@ -29,6 +30,8 @@ export default function RootLayout({
       <body className="antialiased bg-gray-50">
         <Header />
         <main>{children}</main>
+        <Toaster richColors closeButton position="top-center" />
+
         <ScriptLoader />
       </body>
     </html>

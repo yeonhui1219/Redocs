@@ -12,8 +12,10 @@ export type StyleCheckPanelProps = {
 
 export type StyleCheckFormProps = {
   company: string;
-  fontFamily: string;
-  fontSize: number | "";
+  titleFont: string;
+  bodyFont: string;
+  titleSizePt: number[] | "";
+  bodySizePt: number | "";
   indent: number | "";
   lineHeight: number | "";
   listStyle: string;
