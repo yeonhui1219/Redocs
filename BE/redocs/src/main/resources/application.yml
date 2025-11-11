@@ -17,11 +17,11 @@ server:
 
 springdoc:
   swagger-ui:
-    path: /docs            # UI를 /docs 로 변경
-    config-url: /api/api-docs/swagger-config
+    path: /swagger-ui
     display-operation-id: true
   api-docs:
-    path: /api-docs        # JSON 문서 경로 변경
+    path: /v3/api-docs
+    enabled: true
 
 app:
   s3:
