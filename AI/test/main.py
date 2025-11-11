@@ -31,7 +31,7 @@ def main():
     parser_pipeline = subparsers.add_parser('pipeline', help='전체 파이프라인 실행 (B~H 단계)')
     parser_pipeline.add_argument('input_dir', help='입력 디렉토리 (DOCX/HWPX 파일들, 단일 파일도 가능)')
     parser_pipeline.add_argument('output', help='출력 디렉토리')
-    parser_pipeline.add_argument('base_rules', nargs='?', default='base_public_v5.json', help='기본 규칙 파일 경로')
+    parser_pipeline.add_argument('base_rules', nargs='?', default='base_public_v6.json', help='기본 규칙 파일 경로')
     parser_pipeline.add_argument('--company', '-c', dest='company_name', help='회사 이름 (폴더명으로 사용)')
     parser_pipeline.add_argument('--strict', action='store_true', help='엄격형 모드 (공문, 지원도 ≥ 0.7)')
     
@@ -39,7 +39,7 @@ def main():
     
     if args.mode == 'pipeline':
         # pipeline 모드 인자 처리
-        base_rules = getattr(args, 'base_rules', 'base_public_v5.json')
+        base_rules = getattr(args, 'base_rules', 'base_public_v6.json')
         company_name = getattr(args, 'company_name', None)
         strict_mode = getattr(args, 'strict', False)
         mode_pipeline(

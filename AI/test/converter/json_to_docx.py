@@ -88,7 +88,7 @@ def apply_paragraph_style(p, style: Dict[str, Any]):
 
 
 def load_style_rules(rules_path: str) -> Dict[str, Dict[str, Any]]:
-    """rules.json에서 Word 스타일 규칙 생성 (base_public_v5.json의 typography 섹션 지원)"""
+    """rules.json에서 Word 스타일 규칙 생성 (base_public_v6.json의 typography 섹션 지원)"""
     with open(rules_path, 'r', encoding='utf-8') as f:
         rules = json.load(f)
     
@@ -102,7 +102,7 @@ def load_style_rules(rules_path: str) -> Dict[str, Dict[str, Any]]:
     title_bold = True
     title_align = "CENTER"
     
-    # typography 섹션에서 정보 추출 (base_public_v5.json)
+    # typography 섹션에서 정보 추출 (base_public_v6.json)
     if 'typography' in rules:
         typo = rules['typography']
         
@@ -225,7 +225,7 @@ def json_to_docx(
     base_rules_path: str,
     out_docx_path: str
 ) -> str:
-    """normalized.json을 읽어 base_public_v5.json 스타일 적용하여 DOCX 생성"""
+    """normalized.json을 읽어 base_public_v6.json 스타일 적용하여 DOCX 생성"""
     if not DOCX_AVAILABLE:
         raise ImportError("python-docx가 설치되어 있지 않습니다. 설치: pip install python-docx")
     

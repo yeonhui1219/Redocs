@@ -13,6 +13,7 @@ import json
 import time
 import logging
 import traceback
+import hashlib
 from pathlib import Path
 from datetime import datetime, timezone
 from typing import Optional, Tuple, Dict, List
@@ -34,8 +35,8 @@ AWS_SESSION_TOKEN = os.environ.get("AWS_SESSION_TOKEN")  # 임시 자격증명�
 QUEUE_URL        = os.environ.get("QUEUE_URL", "https://sqs.ap-northeast-2.amazonaws.com/611925743370/e109-redocs-raw-queue")
 RAW_PREFIX       = os.environ.get("RAW_PREFIX", "raw/")
 OUTPUT_PREFIX    = os.environ.get("OUTPUT_PREFIX", "review/")
-# base_public_v5.json 경로를 프로젝트 루트 기준으로 설정
-_DEFAULT_BASE_RULES = Path(__file__).parent / "base_public_v5.json"
+# base_public_v6.json 경로를 프로젝트 루트 기준으로 설정
+_DEFAULT_BASE_RULES = Path(__file__).parent / "base_public_v6.json"
 BASE_RULES_PATH  = os.environ.get("BASE_RULES_PATH", str(_DEFAULT_BASE_RULES))
 INPUT_DIR        = os.environ.get("INPUT_DIR", "input")  # 로컬 input 폴더
 OUTPUT_DIR       = os.environ.get("OUTPUT_DIR", "output")  # 로컬 output 폴더
@@ -181,16 +182,34 @@ def group_by_type_company_job(records: List[dict]) -> Dict[str, Dict[str, Dict[s
             log.warning(f"Skipping record due to key parsing error: {e}, key: {key_enc}")
     return grouped
 
-def handle_type_company_job_batch(bucket: str, file_type: str, company: str, job_id: str, records: List[dict]) -> bool:
+def handle_type_company_job_batch(bucket: str, file_type: str, company: str, job_id: str, records: List[dict], receipt_handles: List[str]) -> bool:
     """
     type + company + job_id 단위로 일괄 처리
     1. S3에서 해당 type/company/jobId의 모든 파일 다운로드 → input/{type}/{companySlug}/{jobId}/ 저장
     2. main.py의 mode_pipeline() 호출
     3. 생성된 review.json을 S3에 업로드 (jobId 포함 경로)
+    4. 업로드 성공 시 SQS 메시지 삭제
+    
+    Args:
+        bucket: S3 버킷 이름
+        file_type: 파일 타입 (report/news 등)
+        company: 회사명
+        job_id: 작업 ID
+        records: 그룹에 속한 S3 레코드들
+        receipt_handles: 삭제할 SQS 메시지의 ReceiptHandle 리스트
     """
     log.info(f"Processing batch: type={file_type}, company={company}, job_id={job_id}, records={len(records)}")
     
-    # 1. S3에서 해당 type/company/jobId의 모든 파일 키 가져오기
+    # review.json S3 키
+    s3_key = out_key_for_rules_json(file_type, company, job_id)
+    
+    # 1) 멱등 체크: 이미 review.json이 존재하면 메시지 삭제하고 종료
+    if already_processed(bucket, file_type, company, job_id):
+        log.info(f"Already processed: review.json exists in S3. Deleting messages.")
+        delete_batch(QUEUE_URL, receipt_handles)
+        return True
+    
+    # 2. S3에서 해당 type/company/jobId의 모든 파일 키 가져오기
     input_prefix = f"{RAW_PREFIX}{file_type}/{company}/{job_id}/"
     all_source_keys = list_all_files_in_s3(bucket, input_prefix)
     
@@ -222,9 +241,15 @@ def handle_type_company_job_batch(bucket: str, file_type: str, company: str, job
             log.warning(f"Skipping invalid key: {source_key}, error: {e}")
             continue
     
-    if downloaded_count == 0 and not any(local_input_dir.glob("*")):
-        log.warning(f"No files to process for type '{file_type}', company '{company}'")
-        return False
+    # downloaded_count == 0일 때 이미 처리된 작업인지 확인
+    if downloaded_count == 0:
+        # 로컬 파일이 없으면 실패
+        if not any(local_input_dir.glob("*")):
+            log.warning(f"No files to process for type '{file_type}', company '{company}'")
+            return False
+        
+        # 로컬 파일은 있지만 S3에 review.json이 없는 경우 → 재시도
+        log.info(f"Local files exist but no review.json. Retrying pipeline...")
     
     log.info(f"Downloaded {downloaded_count} new files to {local_input_dir}")
     
@@ -250,14 +275,17 @@ def handle_type_company_job_batch(bucket: str, file_type: str, company: str, job
             return False
         
         # 5. S3에 업로드 (jobId 포함 경로)
-        # 디코딩된 키로 경로 생성 (한글 폴더명이 정상적으로 표시됨)
-        s3_key = out_key_for_rules_json(file_type, company, job_id)
-        
         # 원본 인코딩 키 추출 (첫 번째 레코드에서)
         orig_key_enc = records[0].get("_key_encoded", "")
         if not orig_key_enc:
             # 레코드에 없으면 S3에서 직접 가져오기
             orig_key_enc = records[0].get("s3", {}).get("object", {}).get("key", "")
+        
+        # 모든 원본 파일 키의 해시 생성 (검증용)
+        all_source_keys_sorted = sorted(all_source_keys)
+        source_keys_hash = hashlib.sha256(
+            ",".join(all_source_keys_sorted).encode('utf-8')
+        ).hexdigest()
         
         with open(rules_json_local_path, 'rb') as f:
             result_data = f.read()
@@ -265,11 +293,14 @@ def handle_type_company_job_batch(bucket: str, file_type: str, company: str, job
             # 메타데이터는 ASCII만 사용 (한글 포함 시 실패)
             metadata = {
                 "orig-key-enc": orig_key_enc,  # 원본 인코딩 키 (ASCII)
+                "source-keys-hash": source_keys_hash,  # 모든 파일 키의 해시
+                "source-count": str(len(all_source_keys_sorted)),  # 파일 개수
                 "type": file_type,  # ASCII (report/news)
                 "job-id": job_id,  # ASCII (UUID)
                 "processed-at": datetime.now(timezone.utc).isoformat(timespec="seconds"),  # ASCII
             }
             
+            # 3) review.json 업로드
             s3.put_object(
                 Bucket=bucket,
                 Key=s3_key,  # 디코딩된 키 사용 (한글 폴더명 정상 표시)
@@ -295,9 +326,18 @@ def handle_type_company_job_batch(bucket: str, file_type: str, company: str, job
                 log.warning(f"Failed to set object tags: {tag_error}")
         
         log.info(f"Successfully uploaded review.json: s3://{bucket}/{s3_key}")
+        
+        # 4) 업로드 성공 시 메시지 삭제
+        delete_batch(QUEUE_URL, receipt_handles)
         return True
         
     except Exception as e:
+        # 에러 발생 시, 이미 S3에 review.json이 있으면 성공으로 간주
+        if already_processed(bucket, file_type, company, job_id):
+            log.warning(f"Pipeline error but review.json exists in S3. Marking as success: {e}")
+            delete_batch(QUEUE_URL, receipt_handles)
+            return True
+        
         log.error(f"Failed to process batch for type '{file_type}', company '{company}', job_id '{job_id}': {e}")
         log.error(traceback.format_exc())
         return False
@@ -305,6 +345,65 @@ def handle_type_company_job_batch(bucket: str, file_type: str, company: str, job
 def s3_bucket_name_from_record(rec: dict) -> str:
     """S3 레코드에서 버킷 이름 추출 헬퍼"""
     return rec.get("s3", {}).get("bucket", {}).get("name", "")
+
+def find_receipt_handles_for_group(records_for_group: List[dict], msgs: List[dict]) -> List[str]:
+    """
+    그룹에 포함된 원본 SQS 메시지들의 ReceiptHandle을 찾아 반환
+    
+    Args:
+        records_for_group: 그룹에 속한 S3 레코드들
+        msgs: SQS 메시지 리스트
+    
+    Returns:
+        ReceiptHandle 리스트
+    """
+    # 그룹의 모든 (bucket, key) 쌍 수집
+    keys = set()
+    for rec in records_for_group:
+        bucket = rec.get("s3", {}).get("bucket", {}).get("name", "")
+        key_enc = rec.get("s3", {}).get("object", {}).get("key", "")
+        if bucket and key_enc:
+            keys.add((bucket, key_enc))
+    
+    receipt_handles = []
+    for m in msgs:
+        try:
+            body = json.loads(m["Body"])
+            for rec in body.get("Records", []):
+                if rec.get("eventSource") != "aws:s3":
+                    continue
+                b = rec.get("s3", {}).get("bucket", {}).get("name", "")
+                k = rec.get("s3", {}).get("object", {}).get("key", "")
+                if (b, k) in keys:
+                    receipt_handles.append(m["ReceiptHandle"])
+        except (json.JSONDecodeError, KeyError) as e:
+            log.warning(f"Failed to parse message for receipt handle: {e}")
+            continue
+    
+    # 중복 제거
+    return list(set(receipt_handles))
+
+def delete_batch(queue_url: str, receipt_handles: List[str]):
+    """
+    SQS 메시지를 배치로 삭제 (최대 10개)
+    
+    Args:
+        queue_url: SQS 큐 URL
+        receipt_handles: 삭제할 ReceiptHandle 리스트
+    """
+    if not receipt_handles:
+        return
+    
+    # 최대 10개씩 배치 처리
+    for i in range(0, len(receipt_handles), 10):
+        batch = receipt_handles[i:i+10]
+        entries = [{"Id": str(j), "ReceiptHandle": rh} for j, rh in enumerate(batch)]
+        
+        try:
+            sqs.delete_message_batch(QueueUrl=queue_url, Entries=entries)
+            log.info(f"Deleted {len(batch)} messages from queue")
+        except Exception as e:
+            log.error(f"Failed to delete message batch: {e}")
 
 # ──────────────────────────────────────────────────────────────────────────────
 # 메인 루프
@@ -349,28 +448,43 @@ def main():
             for file_type, companies in grouped_records.items():
                 for company, jobs in companies.items():
                     for job_id, records_for_group in jobs.items():
-                        # 멱등성 체크: 이미 처리된 경우 스킵
                         bucket = s3_bucket_name_from_record(records_for_group[0])
+                        
+                        # 멱등성 체크: 이미 처리된 경우 메시지 삭제하고 스킵
                         if already_processed(bucket, file_type, company, job_id):
                             log.info(f"SKIP (already processed): type={file_type}, company={company}, job_id={job_id}")
+                            # 이미 처리된 작업의 메시지 삭제
+                            related_receipt_handles = find_receipt_handles_for_group(records_for_group, msgs)
+                            delete_batch(QUEUE_URL, related_receipt_handles)
                             continue
+                        
+                        # 이 그룹과 관련된 메시지의 receipt handle 찾기
+                        related_receipt_handles = find_receipt_handles_for_group(records_for_group, msgs)
+                        
+                        # (선택) VisibilityTimeout 연장 (파이프라인이 길 경우)
+                        # 처리 예상 시간에 따라 연장 (예: 15~30분)
+                        extended_timeout = 1800  # 30분
+                        for rh in related_receipt_handles:
+                            try:
+                                sqs.change_message_visibility(
+                                    QueueUrl=QUEUE_URL,
+                                    ReceiptHandle=rh,
+                                    VisibilityTimeout=extended_timeout
+                                )
+                            except Exception as e:
+                                log.warning(f"Failed to extend visibility timeout: {e}")
                         
                         ok = handle_type_company_job_batch(
                             bucket=bucket,
                             file_type=file_type,
                             company=company,
                             job_id=job_id,
-                            records=records_for_group
+                            records=records_for_group,
+                            receipt_handles=related_receipt_handles
                         )
                         if not ok:
                             all_ok_for_batch = False
-
-            # 모든 레코드 처리가 성공했으면 메시지 삭제
-            if all_ok_for_batch:
-                for rh in receipt_handles:
-                    sqs.delete_message(QueueUrl=QUEUE_URL, ReceiptHandle=rh)
-            else:
-                log.warning("Some records failed. Messages will be visible again after VisibilityTimeout.")
+                            # 실패한 경우 메시지는 삭제하지 않음 (재시도)
 
         except Exception:
             log.error(f"[Receive Loop Error]\n{traceback.format_exc()}")
@@ -379,3 +493,4 @@ def main():
 # ──────────────────────────────────────────────────────────────────────────────
 if __name__ == "__main__":
     main()
+   

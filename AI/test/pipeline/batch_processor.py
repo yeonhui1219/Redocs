@@ -6,11 +6,12 @@ import json
 from pathlib import Path
 
 from converter.docx_to_json import convert_docx_to_json
+from converter.hwpx_to_json import convert_hwpx_to_json
 from analyzer.rule_extractor import extract_rules
 from utils.file_handler import ensure_dir
 
 
-def mode_batch(input_dir: str, output_dir: str, base_rules_path: str = "base_public_v5.json", company_name: str = None):
+def mode_batch(input_dir: str, output_dir: str, base_rules_path: str = "base_public_v6.json", company_name: str = None):
     """
     여러 문서 일괄 처리 (B 단계: 문서별 규칙 추출)
     
@@ -27,12 +28,14 @@ def mode_batch(input_dir: str, output_dir: str, base_rules_path: str = "base_pub
     if not input_path.exists():
         raise ValueError(f"입력 디렉토리가 존재하지 않습니다: {input_dir}")
     
-    # 파일 목록 수집 (확장자 없이 모든 파일 포함)
-    # S3에서 업로드되는 파일은 무조건 DOCX이므로 확장자 확인 없이 모든 파일 처리
+    # 파일 목록 수집 (DOCX/HWPX 파일 포함)
     input_files = []
     
     # .docx 확장자 파일 찾기
     input_files.extend(input_path.glob("*.docx"))
+    
+    # .hwpx 확장자 파일 찾기
+    input_files.extend(input_path.glob("*.hwpx"))
     
     # 확장자 없는 파일도 찾기 (S3에서 확장자 없이 업로드될 수 있음)
     all_files = list(input_path.glob("*"))
@@ -87,8 +90,16 @@ def mode_batch(input_dir: str, output_dir: str, base_rules_path: str = "base_pub
             file_output_dir = company_dir / f"doc_{idx}"
             ensure_dir(str(file_output_dir))
             
-            # 변환 (S3에서 업로드되는 파일은 무조건 DOCX이므로 docx_to_json만 사용)
-            converted_data = convert_docx_to_json(str(input_file), str(file_output_dir))
+            # 파일 확장자에 따라 적절한 변환 함수 선택
+            file_ext = input_file.suffix.lower()
+            if file_ext == '.hwpx':
+                converted_data = convert_hwpx_to_json(str(input_file), str(file_output_dir))
+            elif file_ext == '.docx' or not file_ext:
+                # .docx 또는 확장자 없는 파일은 DOCX로 처리
+                converted_data = convert_docx_to_json(str(input_file), str(file_output_dir))
+            else:
+                print(f"   [경고] 지원하지 않는 파일 형식: {file_ext}, 건너뜀")
+                continue
             
             # JSON 데이터 준비
             flattened = converted_data.get('flattened')

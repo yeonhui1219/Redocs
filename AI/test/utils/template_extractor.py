@@ -37,23 +37,36 @@ class LayoutElement:
 class TemplateExtractor:
     """템플릿 원시 요소 추출기"""
     
-    # 텍스트 정규화 패턴
+    # 텍스트 정규화 패턴 (확장)
     NORMALIZATION_PATTERNS = [
+        # 날짜 형식
+        (r'\d{4}\.\s*\d{1,2}\.\s*\d{1,2}\s*\([월화수목금토일]\)', '{DATE}'),  # 2025. 11. 11 (화)
         (r'\d{4}-\d{2}-\d{2}', '{DATE}'),  # 날짜
         (r'\d{4}\.\s*\d{1,2}\.\s*\d{1,2}\.', '{DATE}'),  # 날짜 (YYYY. M. D.)
+        (r'\d{1,2}\s*월\s*\d{1,2}\s*일', '{DATE}'),  # M월 D일
         (r'공보\s*\d{4}-\d{2}-\d{2}\s*호', '공보 {DATE}호'),  # 공보번호
         (r'제\s*\d+\s*호', '제 {NUM}호'),  # 문서번호
-        (r'\d+', '{NUM}'),  # 숫자
+        # 시간 형식
+        (r'\d{1,2}[:시]\s*\d{1,2}\s*[분]?', '{TIME}'),  # 14:00, 14시 30분
+        # 전화/팩스
+        (r'0\d{1,2}-\d{3,4}-\d{4}', '{TEL}'),  # 전화
+        (r'팩스\s*[:：]?\s*0\d{1,2}-\d{3,4}-\d{4}', '팩스 : {TEL}'),
+        # URL/이메일
         (r'https?://[^\s]+', '{URL}'),  # URL
         (r'[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}', '{EMAIL}'),  # 이메일
+        # 숫자 (마지막에 배치하여 다른 패턴과 충돌 방지)
+        (r'\d+', '{NUM}'),  # 숫자
     ]
     
-    # 라벨 정규화 사전
+    # 라벨 정규화 사전 (확장)
     LABEL_NORMALIZATION = {
+        r'(자료문의|문의처|홍보담당|언론담당|공보관)\s*[:：]': '문의처 :',
+        r'(배포일시|배포일자|일시)\s*[:：]': '배포일시 :',
+        r'(담당부서|부서)\s*[:：]': '부서 :',
+        r'(담당자)\s*[:：]': '담당자 :',
+        r'(연락처|전화)\s*[:：]': '연락처 :',
         r'문의\s*처\s*[:：]': '문의처 :',
         r'공보\s*관\s*[:：]': '공보관 :',
-        r'담당\s*자\s*[:：]': '담당자 :',
-        r'연락\s*처\s*[:：]': '연락처 :',
     }
     
     def __init__(self, page_width_pt: float = 595.0, page_height_pt: float = 842.0):
@@ -91,8 +104,13 @@ class TemplateExtractor:
             'height_pct': (bbox.get('height', 0) / self.page_height_pt) * 100,
         }
     
-    def bin_bbox(self, bbox_pct: Dict[str, float], bin_size: float = 1.0) -> Dict[str, float]:
-        """bbox를 버킷으로 반올림 (오차 허용)"""
+    def bin_bbox(self, bbox_pct: Dict[str, float], bin_size: float = 1.5) -> Dict[str, float]:
+        """bbox를 버킷으로 반올림 (오차 허용)
+        
+        Args:
+            bbox_pct: 페이지 대비 퍼센트 bbox
+            bin_size: 버킷 크기 (기본값 1.5%, 레이아웃 미세 차이 허용)
+        """
         return {
             'x_pct': round(bbox_pct['x_pct'] / bin_size) * bin_size,
             'y_pct': round(bbox_pct['y_pct'] / bin_size) * bin_size,
@@ -101,29 +119,38 @@ class TemplateExtractor:
         }
     
     def generate_fingerprint(self, element: LayoutElement) -> str:
-        """지문(fingerprint) 생성"""
-        # 이미지/로고의 경우: SHA1 해시 + 위치 정보
+        """지문(fingerprint) 생성 (강화: style/para/char/bookmark 포함, bin 좌표 사용)"""
+        # 이미지/로고의 경우: SHA1 해시 + 위치 정보 (bin 좌표 사용)
         if element.type in ['image', 'logo'] and element.text_norm:
             # text_norm에 SHA1 해시가 저장되어 있음
             # 같은 이미지라도 위치가 다르면 다른 템플릿 요소로 간주
+            bbox_bin = self.bin_bbox(element.bbox_pct, bin_size=1.5)
             components = [
                 element.type,
                 element.text_norm,  # SHA1 해시
-                str(round(element.bbox_pct.get('x_pct', 0) * 2) / 2),  # 위치도 포함 (0.5% 단위 반올림)
-                str(round(element.bbox_pct.get('y_pct', 0) * 2) / 2),
+                str(round(bbox_bin.get('x_pct', 0) / 1.5) * 1.5),
+                str(round(bbox_bin.get('y_pct', 0) / 1.5) * 1.5),
+                str(round(bbox_bin.get('width_pct', 0) / 1.5) * 1.5),
+                str(round(bbox_bin.get('height_pct', 0) / 1.5) * 1.5),
             ]
             fingerprint_str = '|'.join(components)
             return hashlib.md5(fingerprint_str.encode('utf-8')).hexdigest()
         
-        # 지문 구성 요소
+        # 텍스트 요소: bin 좌표 사용 + style/para/char/bookmark 포함
+        bbox_bin = self.bin_bbox(element.bbox_pct, bin_size=1.5)
         components = [
             element.type,
             element.text_norm or "",
-            element.font.get('name', '') if element.font else '',
-            str(round(element.font.get('size_pt', 0) * 2) / 2) if element.font else '',  # 0.5pt 단위 반올림
-            element.font.get('color_hex', '') if element.font else '',
-            str(element.bbox_pct.get('x_pct', 0)),
-            str(element.bbox_pct.get('y_pct', 0)),
+            (element.font or {}).get('name', ''),
+            str(round((element.font or {}).get('size_pt', 0) * 2) / 2),  # 0.5pt 단위 반올림
+            (element.font or {}).get('color_hex', ''),
+            element.style_name or '',
+            element.para_pr_id or '',
+            element.char_pr_id or '',
+            element.bookmark or '',
+            # 좌표는 bin 값 사용
+            str(round(bbox_bin.get('x_pct', 0) / 1.5) * 1.5),
+            str(round(bbox_bin.get('y_pct', 0) / 1.5) * 1.5),
         ]
         
         fingerprint_str = '|'.join(components)
@@ -279,9 +306,10 @@ class TemplateExtractor:
                                         bbox['height'] = self._hwpunits_to_pt(int(height_hwp))
                                     
                                     bbox_pct = self.calculate_bbox_percentage(bbox)
-                                    bbox_bin = self.bin_bbox(bbox_pct)
+                                    bbox_bin = self.bin_bbox(bbox_pct, bin_size=1.5)
                                     
-                                    elem_type = 'logo' if section_idx == 1 else 'image'
+                                    # 상단 20%에 있으면 logo로 강제 캐스팅
+                                    elem_type = 'logo' if (section_idx == 1 and bbox_bin.get('y_pct', 0) < 20) else 'image'
                                     
                                     element = LayoutElement(
                                         id=f"{doc_id}_img_{sha1_hash[:8]}" if doc_id else f"img_{sha1_hash[:8]}",
@@ -328,9 +356,10 @@ class TemplateExtractor:
                                                 bbox['height'] = self._hwpunits_to_pt(int(height_hwp))
                                             
                                             bbox_pct = self.calculate_bbox_percentage(bbox)
-                                            bbox_bin = self.bin_bbox(bbox_pct)
+                                            bbox_bin = self.bin_bbox(bbox_pct, bin_size=1.5)
                                             
-                                            elem_type = 'logo' if section_idx == 1 else 'image'
+                                            # 상단 20%에 있으면 logo로 강제 캐스팅
+                                            elem_type = 'logo' if (section_idx == 1 and bbox_bin.get('y_pct', 0) < 20) else 'image'
                                             
                                             element = LayoutElement(
                                                 id=f"{doc_id}_img_{sha1_hash[:8]}" if doc_id else f"img_{sha1_hash[:8]}",
@@ -365,6 +394,131 @@ class TemplateExtractor:
         
         return elements
     
+    def _extract_tables_from_hwpx(self, json_data: Dict[str, Any], doc_id: str = None) -> List[LayoutElement]:
+        """HWPX JSON에서 표 요소 추출 (문의처/메타 영역)
+        
+        Args:
+            json_data: HWPX JSON 데이터
+            doc_id: 문서 ID
+            
+        Returns:
+            LayoutElement 리스트 (type='table')
+        """
+        elements = []
+        sections = json_data.get('sections', [])
+        
+        for section_idx, section in enumerate(sections, start=1):
+            content = section.get('content', {})
+            if not content:
+                continue
+            
+            hs_sec = content.get('hs:sec', {})
+            if not hs_sec:
+                continue
+            
+            # hp:tbl 찾기
+            tbls = hs_sec.get('hp:tbl', [])
+            if not isinstance(tbls, list):
+                if isinstance(tbls, dict):
+                    tbls = [tbls]
+                else:
+                    continue
+            
+            for tbl_idx, tbl in enumerate(tbls):
+                if not isinstance(tbl, dict):
+                    continue
+                
+                # 셀 텍스트 합치기
+                rows = tbl.get('hp:tr', [])
+                if not isinstance(rows, list):
+                    if isinstance(rows, dict):
+                        rows = [rows]
+                    else:
+                        continue
+                
+                cells_text = []
+                for r in rows:
+                    if not isinstance(r, dict):
+                        continue
+                    
+                    tcs = r.get('hp:tc', [])
+                    if not isinstance(tcs, list):
+                        if isinstance(tcs, dict):
+                            tcs = [tcs]
+                        else:
+                            continue
+                    
+                    line = []
+                    for c in tcs:
+                        if not isinstance(c, dict):
+                            continue
+                        
+                        cell_ps = c.get('hp:p', [])
+                        if not isinstance(cell_ps, list):
+                            if isinstance(cell_ps, dict):
+                                cell_ps = [cell_ps]
+                            else:
+                                continue
+                        
+                        txt = []
+                        for p in cell_ps:
+                            if not isinstance(p, dict):
+                                continue
+                            
+                            runs = p.get('hp:run', [])
+                            if not isinstance(runs, list):
+                                if isinstance(runs, dict):
+                                    runs = [runs]
+                                else:
+                                    continue
+                            
+                            for run in runs:
+                                if isinstance(run, dict):
+                                    run_text = self._extract_text_from_hwpx_run(run)
+                                    if run_text:
+                                        txt.append(run_text)
+                        
+                        line.append(' '.join([t for t in txt if t]).strip())
+                    
+                    cells_text.append(' | '.join(line))
+                
+                text = '\n'.join(cells_text)
+                if not text:
+                    continue
+                
+                # 텍스트 정규화
+                text_norm = self.normalize_text(text)
+                
+                # 표는 보통 상단 또는 하단에 위치 (근사치)
+                # 문의처/메타 영역은 보통 상단 20-30% 또는 하단 80-90%
+                y_slot = 25 if section_idx == 1 else 85  # 첫 페이지는 상단, 나머지는 하단
+                
+                bbox = {'x': 0, 'y': 0, 'width': 0, 'height': 0}
+                bbox_pct = {
+                    'x_pct': 0,
+                    'y_pct': y_slot,
+                    'width_pct': 0,
+                    'height_pct': 0,
+                }
+                bbox_bin = self.bin_bbox(bbox_pct, bin_size=1.5)
+                
+                element = LayoutElement(
+                    id=f"{doc_id}_s{section_idx}_tbl{tbl_idx}" if doc_id else f"s{section_idx}_tbl{tbl_idx}",
+                    type='table',
+                    page=section_idx,
+                    bbox=bbox,
+                    bbox_pct=bbox_bin,
+                    text=text,
+                    text_norm=text_norm,
+                    font=None,
+                    z_order=0,
+                )
+                
+                element.fingerprint = self.generate_fingerprint(element)
+                elements.append(element)
+        
+        return elements
+    
     def _extract_bookmark_from_run(self, run: Dict[str, Any]) -> Optional[str]:
         """run에서 bookmark(책갈피) 추출"""
         # hp:fieldStart 또는 hp:fieldEnd에서 bookmark 찾기
@@ -391,8 +545,58 @@ class TemplateExtractor:
         style_id = para.get('@styleIDRef') or para.get('@paraPrIDRef')
         return str(style_id) if style_id else None
     
-    def _extract_hwpx_sections(self, sections: List[Dict[str, Any]], doc_id: str = None) -> List[LayoutElement]:
-        """HWPX sections에서 레이아웃 요소 추출 (locator 정보 포함)"""
+    def _build_hwpx_style_maps(self, json_data: Dict[str, Any]) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+        """HWPX JSON에서 paraPr/charPr 맵 빌드
+        
+        Returns:
+            (para_pr_map, char_pr_map) 튜플
+        """
+        para_pr_map = {}
+        char_pr_map = {}
+        
+        # index.json에서 paraPr/charPr 찾기
+        index = json_data.get('index', {})
+        
+        # paraPr 맵 구축
+        para_pr_list = index.get('paraPr', [])
+        if not isinstance(para_pr_list, list):
+            if isinstance(para_pr_list, dict):
+                para_pr_list = [para_pr_list]
+            else:
+                para_pr_list = []
+        
+        for item in para_pr_list:
+            if isinstance(item, dict):
+                pid = item.get('@id') or item.get('id')
+                if pid:
+                    para_pr_map[str(pid)] = item
+        
+        # charPr 맵 구축
+        char_pr_list = index.get('charPr', [])
+        if not isinstance(char_pr_list, list):
+            if isinstance(char_pr_list, dict):
+                char_pr_list = [char_pr_list]
+            else:
+                char_pr_list = []
+        
+        for item in char_pr_list:
+            if isinstance(item, dict):
+                cid = item.get('@id') or item.get('id')
+                if cid:
+                    char_pr_map[str(cid)] = item
+        
+        return para_pr_map, char_pr_map
+    
+    def _extract_hwpx_sections(self, sections: List[Dict[str, Any]], doc_id: str = None, 
+                               para_pr_map: Dict[str, Any] = None, char_pr_map: Dict[str, Any] = None) -> List[LayoutElement]:
+        """HWPX sections에서 레이아웃 요소 추출 (locator 정보 포함, 폰트/스타일 맵 주입, bbox 근사치 적용)
+        
+        Args:
+            sections: HWPX sections 리스트
+            doc_id: 문서 ID
+            para_pr_map: paraPr 맵 (스타일 정보)
+            char_pr_map: charPr 맵 (폰트 정보)
+        """
         elements = []
         
         for section_idx, section in enumerate(sections, start=1):
@@ -457,8 +661,8 @@ class TemplateExtractor:
                 if not text:
                     continue
                 
-                # 폰트 정보 추출 (간단한 버전 - 실제로는 charPr 맵이 필요)
-                font = {
+                # 폰트 정보 추출 (charPr 맵 사용)
+                font = self._extract_font_from_hwpx({'@charPrIDRef': char_pr_id}, char_pr_map) if char_pr_map else {
                     'name': '',
                     'size_pt': 11.0,  # 기본값
                     'bold': False,
@@ -468,22 +672,41 @@ class TemplateExtractor:
                 # 텍스트 정규화
                 text_norm = self.normalize_text(text)
                 
-                # bbox는 HWPX에서 직접 추출하기 어려우므로 기본값 사용
-                # 실제 위치는 텍스트 패턴과 폰트로만 매칭
+                # bbox 근사치: 페이지 상대 슬롯 사용
+                # 문단 순서 + 스타일로 대략의 y 슬롯 추정
+                # TOP 15%, HEADER BAND, BODY, FOOTER 10%
+                if para_idx < 5:
+                    y_slot = 10  # 상단 (TOP 15%)
+                elif para_idx < 50:
+                    y_slot = 50  # 본문 (BODY)
+                else:
+                    y_slot = 90  # 하단 (FOOTER 10%)
+                
+                # 폰트 크기와 볼드로 제목/본문 구분 보정
+                if font.get('size_pt', 11.0) >= 14.0 or font.get('bold', False):
+                    y_slot = max(5, y_slot - 5)  # 제목은 더 위쪽
+                
                 bbox = {
                     'x': 0,
                     'y': 0,
                     'width': 0,
                     'height': 0,
                 }
-                bbox_pct = {'x_pct': 0, 'y_pct': 0, 'width_pct': 0, 'height_pct': 0}
+                bbox_pct = {
+                    'x_pct': 0,
+                    'y_pct': y_slot,  # 근사치 적용
+                    'width_pct': 0,
+                    'height_pct': 0,
+                }
+                # bin 적용
+                bbox_bin = self.bin_bbox(bbox_pct, bin_size=1.5)
                 
                 element = LayoutElement(
                     id=f"{doc_id}_s{section_idx}_p{para_idx}" if doc_id else f"s{section_idx}_p{para_idx}",
                     type='text',
                     page=section_idx,
                     bbox=bbox,
-                    bbox_pct=bbox_pct,
+                    bbox_pct=bbox_bin,  # bin 적용된 값 사용
                     text=text,
                     text_norm=text_norm,
                     font=font,
@@ -527,9 +750,15 @@ class TemplateExtractor:
         
         if is_hwpx:
             # HWPX 구조 처리
-            text_elements = self._extract_hwpx_sections(sections, doc_id)
+            # 1. 스타일 맵 빌드
+            para_pr_map, char_pr_map = self._build_hwpx_style_maps(json_data)
+            
+            # 2. 요소 추출
+            text_elements = self._extract_hwpx_sections(sections, doc_id, para_pr_map, char_pr_map)
             image_elements = self._extract_images_from_hwpx(json_data, doc_id)
-            return text_elements + image_elements
+            table_elements = self._extract_tables_from_hwpx(json_data, doc_id)
+            
+            return text_elements + image_elements + table_elements
         
         # DOCX 또는 표준 구조 처리
         if not pages and sections:

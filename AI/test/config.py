@@ -55,7 +55,15 @@ AI_RULE_EXTRACTION = {
     "model": "gpt-4o",
     "timeout": 30,
     "max_retries": 2,
-    # 규칙별 AI 검증 전략
+    # 규칙별 AI 추출 전략 (초기 추출 단계에서 AI 사용 여부)
+    "extract_rules": {
+        "styles": False,       # 스타일 규칙 추출 시 AI 사용 (False면 코드만 사용)
+        "replacements": False,  # 치환 규칙 추출 시 AI 사용 (False면 코드만 사용)
+        "font": False,        # 폰트는 코드만 (명확함)
+        "layout": False,      # 레이아웃은 코드만 (명확함)
+        "date_format": False, # 날짜 형식은 코드만 (패턴 매칭)
+    },
+    # 규칙별 AI 검증 전략 (차이점 추출 후 검증 단계)
     "validate_rules": {
         "styles": True,        # 스타일 규칙은 AI 검증 (제목 크기, 정렬 등)
         "replacements": True,   # 치환 규칙은 AI 검증 (금칙어/권장어 발견)

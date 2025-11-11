@@ -4,8 +4,8 @@ from pathlib import Path
 
 # 명령줄 인자로 입력 파일 지정 가능
 parser = argparse.ArgumentParser(description="규칙 JSON을 LLM/RAG용 형식으로 변환")
-parser.add_argument("--input", "-i", type=str, default="base_public_v5.json",
-                    help="입력 규칙 JSON 파일 경로 (기본값: base_public_v5.json)")
+parser.add_argument("--input", "-i", type=str, default="base_public_v6.json",
+                    help="입력 규칙 JSON 파일 경로 (기본값: base_public_v6.json)")
 parser.add_argument("--output", "-o", type=str, default="data/rules/rules.json",
                     help="출력 규칙 JSON 파일 경로 (기본값: data/rules/rules.json)")
 args = parser.parse_args()

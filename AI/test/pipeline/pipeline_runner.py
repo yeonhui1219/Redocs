@@ -22,7 +22,7 @@ from utils.rule_formatter import convert_rules_to_llm_format, add_template_to_re
 from config import AI_RULE_EXTRACTION
 
 
-def mode_pipeline(input_dir: str, output_dir: str, base_rules_path: str = "base_public_v5.json", 
+def mode_pipeline(input_dir: str, output_dir: str, base_rules_path: str = "base_public_v6.json", 
                   company_name: str = None, strict_mode: bool = False, report_format: str = None, job_id: str = None):
     """
     전체 파이프라인 실행 (B~H 단계)

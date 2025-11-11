@@ -5,7 +5,7 @@ from analyzer.rules import (
     DocumentRules, FontRule, SpacingRule, IndentationRule, DateFormatRule, PunctuationRule,
     LayoutRule, StyleRule, HeadingStyle, NumberFormatRule, ReplacementRule
 )
-from config import DATE_PATTERNS
+from config import DATE_PATTERNS, AI_RULE_EXTRACTION
 from utils.template_extractor import TemplateExtractor
 
 
@@ -38,14 +38,48 @@ def extract_rules(json_data: Dict[str, Any], base_rules: Optional[Dict[str, Any]
     # 레이아웃 규칙 추출
     layout_rule = extract_layout_rule(json_data)
     
-    # 스타일 규칙 추출
-    style_rule = extract_style_rule(json_data)
+    # 스타일 규칙 추출 (AI 사용 가능)
+    if (AI_RULE_EXTRACTION.get("enabled", False) and 
+        AI_RULE_EXTRACTION.get("api_key") and 
+        AI_RULE_EXTRACTION.get("extract_rules", {}).get("styles", False)):
+        try:
+            from analyzer.ai_rule_extractor import AIRuleExtractor
+            ai_extractor = AIRuleExtractor(
+                api_key=AI_RULE_EXTRACTION["api_key"],
+                base_url=AI_RULE_EXTRACTION["base_url"],
+                model=AI_RULE_EXTRACTION["model"]
+            )
+            print("   [AI로 스타일 규칙 추출 중...]")
+            style_rule = ai_extractor.extract_style_rule(json_data, base_rules)
+            print("   [완료] AI로 스타일 규칙 추출 완료")
+        except Exception as e:
+            print(f"   [AI 추출 실패, 코드 방식 사용] {e}")
+            style_rule = extract_style_rule(json_data)
+    else:
+        style_rule = extract_style_rule(json_data)
     
     # 숫자 포맷 규칙 추출
     number_format_rule = extract_number_format_rule(json_data)
     
-    # 치환 규칙 추출
-    replacement_rule = extract_replacement_rule(json_data)
+    # 치환 규칙 추출 (AI 사용 가능)
+    if (AI_RULE_EXTRACTION.get("enabled", False) and 
+        AI_RULE_EXTRACTION.get("api_key") and 
+        AI_RULE_EXTRACTION.get("extract_rules", {}).get("replacements", False)):
+        try:
+            from analyzer.ai_rule_extractor import AIRuleExtractor
+            ai_extractor = AIRuleExtractor(
+                api_key=AI_RULE_EXTRACTION["api_key"],
+                base_url=AI_RULE_EXTRACTION["base_url"],
+                model=AI_RULE_EXTRACTION["model"]
+            )
+            print("   [AI로 치환 규칙 추출 중...]")
+            replacement_rule = ai_extractor.extract_replacement_rule(json_data, base_rules)
+            print("   [완료] AI로 치환 규칙 추출 완료")
+        except Exception as e:
+            print(f"   [AI 추출 실패, 코드 방식 사용] {e}")
+            replacement_rule = extract_replacement_rule(json_data)
+    else:
+        replacement_rule = extract_replacement_rule(json_data)
     
     doc_rules = DocumentRules(
         font=font_rule,
