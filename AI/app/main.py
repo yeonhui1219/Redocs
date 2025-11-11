@@ -283,6 +283,104 @@ def coerce_to_indexable_rules(doc: dict) -> dict:
 
     return out
 
+# === JSON → Markdown 덤프(인덱서가 먹는 md 생성) ===
+def _md_from_rules_json(rules_json: dict) -> str:
+    lines = []
+
+    # Header
+    meta = rules_json.get("metadata", {})
+    title = meta.get("title", "Compiled Rules")
+    version = meta.get("version", "")
+    compiled_at = meta.get("compiled_at", "")
+    lines.append(f"# {title}")
+    if version or compiled_at:
+        lines.append(f"- 버전: {version}  ")
+        lines.append(f"- 컴파일 시각: {compiled_at}  ")
+    if meta.get("description"):
+        lines.append(f"> {meta['description']}")
+    lines.append("")
+
+    # rules[]
+    rules = rules_json.get("rules", [])
+    if isinstance(rules, list) and rules:
+        lines.append(f"## 규칙 목록 ({len(rules)}개)")
+        for i, r in enumerate(rules, 1):
+            name = r.get("name") or r.get("title") or f"Rule {i}"
+            desc = r.get("description") or r.get("desc") or r.get("rule","")
+            ex = r.get("examples") or r.get("example") or []
+            lines.append(f"### {i}. {name}")
+            if desc:
+                lines.append(str(desc))
+            if ex:
+                lines.append("**예시**")
+                if isinstance(ex, list):
+                    for e in ex:
+                        lines.append(f"- {e}")
+                else:
+                    lines.append(f"- {ex}")
+            lines.append("")
+    else:
+        lines.append("## 규칙 목록 (rules[] 없음)")
+        lines.append("본 문서는 섹션 기반 규칙(JSON 섹션)을 인덱싱합니다.")
+        lines.append("")
+
+    # helper
+    def add_section(title, obj):
+        if not obj:
+            return
+        lines.append(f"## {title}")
+        if isinstance(obj, dict):
+            for k, v in obj.items():
+                lines.append(f"### {k}")
+                if isinstance(v, (str, int, float, bool)):
+                    lines.append(f"- {v}")
+                elif isinstance(v, list):
+                    for it in v:
+                        lines.append(f"- {it}")
+                elif isinstance(v, dict):
+                    for kk, vv in v.items():
+                        lines.append(f"- **{kk}**: {vv}")
+                lines.append("")
+        elif isinstance(obj, list):
+            for it in obj:
+                lines.append(f"- {it}")
+            lines.append("")
+        else:
+            lines.append(f"- {obj}")
+            lines.append("")
+
+    # unfold major sections
+    doc = rules_json
+    add_section("문서 구조(layout)", doc.get("layout"))
+    add_section("번호/기호(numbering)", doc.get("numbering"))
+    add_section("문체(writing)", doc.get("writing"))
+    add_section("패턴(patterns)", doc.get("patterns"))
+    add_section("타이포그래피(typography)", doc.get("typography"))
+    add_section("머리말(header)", doc.get("header"))
+    add_section("제목(title)", doc.get("title"))
+    add_section("항목(items)", doc.get("items"))
+    add_section("붙임(attachments)", doc.get("attachments"))
+    add_section("끝표식(ending_marker)", doc.get("ending_marker"))
+    add_section("관련/근거(references)", doc.get("references"))
+    add_section("강조(emphasis)", doc.get("emphasis"))
+    add_section("대상/수신자(audience)", doc.get("audience"))
+    add_section("쪽번호(pagination)", doc.get("pagination"))
+    add_section("구두점(punctuation)", doc.get("punctuation"))
+    add_section("용어(terminology)", doc.get("terminology"))
+    add_section("평가지표(metrics)", doc.get("metrics"))
+    add_section("레이아웃 설정(layout_settings)", doc.get("layout_settings"))
+    add_section("결재선(signature_block)", doc.get("signature_block"))
+
+    return "\n".join(lines)
+
+def dump_compiled_markdown(rules_json: dict, org: str = "default"):
+    """인덱서가 읽을 *_compiled_rules.md 파일 생성"""
+    RULE_DIR.mkdir(parents=True, exist_ok=True)
+    WS_RULE_DIR.mkdir(parents=True, exist_ok=True)
+    md = _md_from_rules_json(rules_json)
+    for base in (RULE_DIR, WS_RULE_DIR):
+        (base / f"{org}_compiled_rules.md").write_text(md, encoding="utf-8")
+
 def write_rules_for_org(org: str, rules: dict):
     rules_json = json.dumps(rules, ensure_ascii=False, indent=2)
     RULE_DIR.mkdir(parents=True, exist_ok=True)
@@ -347,7 +445,7 @@ def list_company_json_items(doc_type: str, company_slug: str) -> List[FinalItem]
     prefix = f"{FINAL_PREFIX}/{doc_type}/{company_slug}/"
     items: List[FinalItem] = []
     paginator = s3.get_paginator("list_objects_v2")
-    for page in paginator.paginate(Bucket=S3_BUCKET, Prefix=prefix):
+    for page in paginator.paginate(Bucket=S3_JOB_BUCKET if (S3_JOB_BUCKET := os.getenv("S3_JOB_BUCKET")) else S3_BUCKET, Prefix=prefix):
         for obj in page.get("Contents", []):
             key = obj["Key"]
             if not key.endswith(".json"):
@@ -435,10 +533,11 @@ async def quick_process(
     except Exception as e:
         print(f"[quick-process] list_company_json_items fail: {e}", file=sys.stderr)
 
-    # === 3) 인덱싱 가능 형태로 강제 변환 → 파일로 기록
+    # === 3) 인덱싱 가능 형태로 강제 변환 → 파일(JSON+MD)로 기록
     org = "default"
     indexed_rules = coerce_to_indexable_rules(merged_rules or {})
     write_rules_for_org(org, indexed_rules)
+    dump_compiled_markdown(indexed_rules, org)  # ← md 생성 (RAG 인덱서가 먹게)
 
     # 워크 디렉토리 보장
     for p in (RULE_DIR, OUTPUT_DIR, WS_RULE_DIR, WS_INDEX):
@@ -517,7 +616,7 @@ async def quick_process(
             S3_BUCKET, rendered_key, docx_bytes,
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         )
-        # 필요 시 결과 JSON도 저장하려면 주석 해제
+        # 결과 JSON 저장이 필요하면 주석 해제
         # s3_put_bytes(S3_BUCKET, result_json_key, json_bytes, "application/json")
 
         if want_presigned:
@@ -527,7 +626,7 @@ async def quick_process(
                 ExpiresIn=3600,
             )
 
-    preview = paragraphs[:5] if paragraphs else None
+    preview = paragraphs[:5] if (paragraphs := result_json.get("paragraphs")) else None
 
     return ProcessS3Response(
         jobId=jobId,
