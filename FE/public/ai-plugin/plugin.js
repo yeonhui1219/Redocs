@@ -15,11 +15,11 @@
                     const searchText = document.getElementById("search_text").value;
                     const replaceText = document.getElementById("replace_text").value;
                     
+
                     if (!searchText) {
                         alert("찾을 내용을 입력하세요.");
                         return;
                     }
-
                     window.Asc.plugin.executeMethod("SearchAndReplace", [[{
                         "searchString": searchText,
                         "replaceString": replaceText,
@@ -27,17 +27,13 @@
                         "searchInSelection": true 
                     }]]);
                 };
-                
-                // '문서 전체에서 바꾸기' 버튼 클릭 시
                 document.getElementById("replace_all_button").onclick = function() {
                     const searchText = document.getElementById("search_text").value;
                     const replaceText = document.getElementById("replace_text").value;
-
                     if (!searchText) {
                         alert("찾을 내용을 입력하세요.");
                         return;
                     }
-                    
                     window.Asc.plugin.executeMethod("SearchAndReplace", [[{
                         "searchString": searchText,
                         "replaceString": replaceText,
@@ -46,7 +42,6 @@
                     }]]);
                 };
             }; // init 함수 정의 끝
-            
             window.Asc.plugin.onExternalMouseUp = function() {
             };
             
