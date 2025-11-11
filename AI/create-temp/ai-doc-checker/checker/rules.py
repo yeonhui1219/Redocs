@@ -1,14 +1,35 @@
 from pathlib import Path
-import json, re
+import os, json, re
 
-BASE_DIR = Path("/workspace/ai-doc-checker")
-RULES_DIR = BASE_DIR / "data" / "rules"
+# ---- 규칙 디렉터리 탐색: RULE_DIR(최우선) → AIDC_HOME/data/rules → /workspace/ai-doc-checker/data/rules ----
+def _rules_root() -> Path:
+    env_rule_dir = os.getenv("RULE_DIR")
+    if env_rule_dir:
+        p = Path(env_rule_dir)
+        if p.exists():
+            return p
 
+    aidc_home = os.getenv("AIDC_HOME")
+    if aidc_home:
+        p = Path(aidc_home) / "data" / "rules"
+        if p.exists():
+            return p
+
+    # 최후 폴백(기존 하드코드)
+    return Path("/workspace/ai-doc-checker") / "data" / "rules"
+
+# ---- 규칙 로더: org.json → default.json → rules.json 순서로 시도 ----
 def load_rules(org: str) -> dict:
-    p = RULES_DIR / f"{org}.json"
-    if not p.exists():
-        p = RULES_DIR / "rules.json"  # convert_rules.py가 생성하는 통합 규칙
-    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+    root = _rules_root()
+    cands = [root / f"{org}.json", root / "default.json", root / "rules.json"]
+    for p in cands:
+        if p.exists():
+            try:
+                return json.loads(p.read_text(encoding="utf-8"))
+            except Exception:
+                pass
+    # 비어 있어도 안전 반환
+    return {"system_prompt": "", "rules": [], "user_prompt_suffix": "", "protected_patterns": []}
 
 # === 간단 보호 마스킹 ===
 def mask_protect(s: str, patterns: list[str] | None):
@@ -40,7 +61,7 @@ def looks_safe(original: str, fixed: str) -> bool:
             return False
     return True
 
-# === 종결어미 위반 ‘탐지기’ (룰 적용 여부 결정) ===
+# === 종결어미 위반 탐지 ===
 END_FORMS_FORMAL = ("습니다", "입니다")
 FORBIDDEN_IMPER = ("하시오", "하여야 한다", "하라")
 FORBIDDEN_ASSERT = ("함이 옳다", "일 것이다")
@@ -53,10 +74,8 @@ def is_title_or_bullet(line: str) -> bool:
 def endings_violation(line: str) -> bool:
     if is_title_or_bullet(line):
         return False
-    # 금지형/추측형이 들어있으면 위반
     if any(x in line for x in FORBIDDEN_IMPER + FORBIDDEN_ASSERT):
         return True
-    # 혼용 탐지: 문단 내부에 '다.' 체와 '습니다/입니다' 체가 섞였을 때만
     has_da = bool(re.search(r"[가-힣\w]\s*다[.\)]?$", line))
     has_sum = any(line.strip().endswith(f) for f in END_FORMS_FORMAL)
     return has_da and has_sum
