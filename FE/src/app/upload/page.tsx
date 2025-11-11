@@ -2,7 +2,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-
+import { toast } from "sonner";
 import FileUploadCard from "@/components/file-upload/FileUploadCard";
 import UploadList from "@/components/file-upload/UploadList";
 import FileStylePreview from "@/components/file-upload/FileStylePreview";
@@ -160,6 +160,7 @@ export default function UploadPage() {
 
   // 업로드 실행 버튼: 유형별로 그룹핑해서 배치 업로드
   const handleUploadAll = async () => {
+    toast.dismiss();
     setShowStylePreview(false);
     // 보고서/공문서 유형별로만 업로드(기타는 스킵 또는 정책 정의)
     const groups: { label: DocType; apiType: "report" | "news" }[] = [
@@ -227,9 +228,32 @@ export default function UploadPage() {
 
         appendLog(`배치 업로드 종료 (${g.label})`);
         if (doneCount === files.length) {
+          // 1) 짧은 완료 토스트 (자동 사라짐)
+          const SUCCESS_MS = 1200;
+
+          toast.success("파일 등록 완료", {
+            description: `${g.label} ${doneCount}개 업로드가 완료되었습니다.`,
+            duration: SUCCESS_MS,
+          });
+
           setTimeout(() => {
-            setShowStylePreview(true); // 2.5초 뒤 미리보기 표시
-          }, 3000);
+            const loadingId = `${g.apiType}-rules-loading`;
+            toast.loading("AI 형식 추출 중…", {
+              id: loadingId,
+              description: "문서 형식을 분석하고 있어요.",
+              duration: Infinity,
+            });
+
+            setTimeout(() => {
+              setShowStylePreview(true);
+              toast.success("규칙 추출 성공", {
+                id: loadingId, // 로딩 → 성공으로 업데이트
+                description:
+                  "규칙 추출이 완료되었습니다. 확인 후 등록해주세요.",
+                duration: 2000,
+              });
+            }, 4000);
+          }, SUCCESS_MS + 100);
         }
       } catch (e: any) {
         appendLog(`❌ Presign 실패 (${g.label}): ${e?.message || e}`);
@@ -279,11 +303,6 @@ export default function UploadPage() {
           </div>
 
           <UploadList items={docs} onRemove={removeOne} />
-
-          {/* 로그 */}
-          <pre className="whitespace-pre-wrap text-xs bg-white border rounded p-3">
-            {log || "로그 없음"}
-          </pre>
         </div>
 
         {/* RIGHT */}
