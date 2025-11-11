@@ -269,7 +269,7 @@ def generate_fix(original: str, rule: str, suggestion: str, symbol_prefix: str |
                 {"role": "system", "content": sysmsg},
                 {"role": "user", "content": usermsg},
             ], "max_tokens": 1600},
-            timeout=60,
+            timeout=(10, 180),
         )
         if r.status_code != 200:
             print(f"[LLM] HTTP {r.status_code}: {r.text[:200]}")
