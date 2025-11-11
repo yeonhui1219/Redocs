@@ -37,6 +37,9 @@ AWS_REGION = os.getenv("AWS_REGION", "ap-northeast-2")
 S3_BUCKET  = os.getenv("S3_BUCKET", "e109-redocs")
 FINAL_PREFIX    = os.getenv("S3_PREFIX_FINAL", "final")
 RENDERED_PREFIX = os.getenv("S3_PREFIX_RENDERED", "rendered")
+# ✅ 베이스 규칙 S3 경로를 환경변수로 지정 (없으면 기존 v5)
+FINAL_BASE_KEY_DEFAULT = os.getenv("FINAL_BASE_RULE_KEY", "final/base_public_v5.json")
+
 
 LOCAL_MODE = os.getenv("LOCAL_MODE", "false").lower() == "true"
 
@@ -274,7 +277,7 @@ async def quick_process(
     sender: Optional[str] = Form(None),
     body: Optional[str] = Form(None),
     draft_file: Optional[UploadFile] = File(None),
-    final_base_key: Optional[str] = Form("final/base_public_v5.json"),
+    final_base_key: Optional[str] = Form(FINAL_BASE_KEY_DEFAULT),
     want_presigned: Optional[bool] = Form(False),
 ):
     if not doc_type:
