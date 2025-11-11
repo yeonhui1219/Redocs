@@ -20,16 +20,19 @@ export default function UploadPage() {
   const [fileBlobs, setFileBlobs] = useState<Record<string, File>>({}); // id -> File
   const [company, setCompany] = useState<string>("우리회사");
   const [log, setLog] = useState("");
+  const [showStylePreview, setShowStylePreview] = useState(false);
   const appendLog = (m: string) => setLog((prev) => prev + m + "\n");
 
   const [styleData, setStyleData] = useState<StyleCheckFormProps>({
     company,
-    fontFamily: "맑은 고딕",
-    fontSize: 11.5,
+    titleFont: "맑은 고딕 Bold",
+    bodyFont: "맑은 고딕",
+    titleSizePt: [13, 14],
+    bodySizePt: 11,
     indent: 2,
     lineHeight: 160,
-    listStyle: "1. 2. 3.",
-    dateFormat: "YYYY.MM.DD",
+    listStyle: "1. 가. 1)",
+    dateFormat: "YYYY. M. D.",
   });
 
   const handleCompanyChange = (name: string) => {
@@ -157,6 +160,7 @@ export default function UploadPage() {
 
   // 업로드 실행 버튼: 유형별로 그룹핑해서 배치 업로드
   const handleUploadAll = async () => {
+    setShowStylePreview(false);
     // 보고서/공문서 유형별로만 업로드(기타는 스킵 또는 정책 정의)
     const groups: { label: DocType; apiType: "report" | "news" }[] = [
       { label: "보고서", apiType: "report" },
@@ -199,6 +203,7 @@ export default function UploadPage() {
 
       try {
         const presign = await requestPresignBatch(files, g.apiType);
+        let doneCount = 0;
 
         await Promise.all(
           presign.items.map(async (it: PresignItem, idx: number) => {
@@ -211,6 +216,7 @@ export default function UploadPage() {
             try {
               await uploadToS3(it.putUrl, it.requiredHeaders, file);
               setItemStatus(uiId, "DONE");
+              doneCount += 1;
               appendLog(`✅ 완료: ${file.name}`);
             } catch (e: any) {
               setItemStatus(uiId, "ERROR");
@@ -220,6 +226,11 @@ export default function UploadPage() {
         );
 
         appendLog(`배치 업로드 종료 (${g.label})`);
+        if (doneCount === files.length) {
+          setTimeout(() => {
+            setShowStylePreview(true); // 2.5초 뒤 미리보기 표시
+          }, 3000);
+        }
       } catch (e: any) {
         appendLog(`❌ Presign 실패 (${g.label}): ${e?.message || e}`);
         // 이 그룹에 포함된 READY 항목들을 ERROR로
@@ -277,10 +288,12 @@ export default function UploadPage() {
 
         {/* RIGHT */}
         <aside className="lg:sticky lg:top-6">
-          <FileStylePreview
-            data={styleData}
-            onRegisterClick={handleRegisterRule}
-          />
+          {showStylePreview && (
+            <FileStylePreview
+              data={styleData}
+              onRegisterClick={handleRegisterRule}
+            />
+          )}
         </aside>
       </div>
     </div>
