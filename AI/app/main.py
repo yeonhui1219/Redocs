@@ -176,8 +176,15 @@ def write_rules_for_org(org: str, rules: dict):
     rules_json = json.dumps(rules, ensure_ascii=False, indent=2)
     RULE_DIR.mkdir(parents=True, exist_ok=True)
     WS_RULE_DIR.mkdir(parents=True, exist_ok=True)
+
+    # 기존 org.json 저장
     (RULE_DIR / f"{org}.json").write_text(rules_json, encoding="utf-8")
     (WS_RULE_DIR / f"{org}.json").write_text(rules_json, encoding="utf-8")
+
+    # 🔑 RAG 인덱서 호환: rules.json / default.json에도 동일하게 써줌
+    for fname in ("rules.json", "default.json"):
+        (RULE_DIR / fname).write_text(rules_json, encoding="utf-8")
+        (WS_RULE_DIR / fname).write_text(rules_json, encoding="utf-8")
 
 def build_index():
     build_py = AIDC_HOME / "retriever" / "build_index.py"
