@@ -9,9 +9,13 @@ import requests
 from retriever.rag_llm import check_chunk, GMS_URL, GMS_KEY
 from checker.rules import load_rules, mask_protect, unmask, looks_safe, endings_violation
 
-BASE_DIR = Path("/workspace/ai-doc-checker")
-NUMBERING_DIR = BASE_DIR / "data" / "numbering"
+import os
+print("[DEBUG] GMS_KEY prefix in run_auto_fix:", os.getenv("GMS_KEY")[:6] if os.getenv("GMS_KEY") else None)
 
+# BASE_DIR = Path("/workspace/ai-doc-checker")
+# NUMBERING_DIR = BASE_DIR / "data" / "numbering"
+BASE_DIR = Path(os.getenv("AIDC_HOME", Path(__file__).resolve().parents[1]))
+NUMBERING_DIR = BASE_DIR / "data" / "numbering"
 # ---------------- IO ----------------
 def read_input_file(p: str) -> str:
     path = Path(p)

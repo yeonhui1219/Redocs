@@ -92,19 +92,46 @@ def smart_decode_bytes(b: bytes) -> str:
             continue
     return b.decode("latin-1", errors="ignore")
 
+# def run(cmd: list[str], cwd: Optional[Path] = None):
+#     env = os.environ.copy()
+#     env.setdefault("PYTHONIOENCODING", "utf-8")
+#     env.setdefault("PYTHONUTF8", "1")
+#     r = subprocess.run(
+#         cmd, cwd=str(cwd) if cwd else None,
+#         capture_output=True, text=True, encoding="utf-8", errors="replace", env=env,
+#     )
+#     if r.returncode != 0:
+#         raise RuntimeError(
+#             f"CMD fail: {' '.join(cmd)}\n---STDOUT---\n{r.stdout}\n---STDERR---\n{r.stderr}"
+#         )
+#     return r.stdout
 def run(cmd: list[str], cwd: Optional[Path] = None):
     env = os.environ.copy()
     env.setdefault("PYTHONIOENCODING", "utf-8")
     env.setdefault("PYTHONUTF8", "1")
-    r = subprocess.run(
-        cmd, cwd=str(cwd) if cwd else None,
-        capture_output=True, text=True, encoding="utf-8", errors="replace", env=env,
+
+    # 기존 경로 전달
+    env["AIDC_HOME"] = str(AIDC_HOME)
+    env["WS_ROOT"] = str(WS_ROOT)
+    env["RULE_DIR"] = str(WS_RULE_DIR)
+
+    # GMS 키도 전달
+    for key in ["GMS_URL", "GMS_KEY", "GMS_KEY_FILE"]:
+        if os.getenv(key):
+            env[key] = os.getenv(key)
+            print(f"[DEBUG] passing {key} ->", (env[key][:6] + "...") if key == "GMS_KEY" else env[key])
+
+    print(f"[RUN] {' '.join(cmd)}")   # 실행 커맨드 표시
+
+    # 🔹 실시간 로그 보기
+    subprocess.run(
+        cmd,
+        cwd=str(cwd) if cwd else None,
+        env=env,
+        check=True
     )
-    if r.returncode != 0:
-        raise RuntimeError(
-            f"CMD fail: {' '.join(cmd)}\n---STDOUT---\n{r.stdout}\n---STDERR---\n{r.stderr}"
-        )
-    return r.stdout
+
+
 
 def s3_read_text(bucket: str, key: str) -> str:
     obj = s3.get_object(Bucket=bucket, Key=key)
