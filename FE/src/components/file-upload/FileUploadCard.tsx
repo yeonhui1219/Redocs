@@ -108,7 +108,10 @@ export default function FileUploadCard({
           파일을 드래그하거나 클릭하여 업로드하세요.
         </p>
         <p className="mb-6 text-sm text-gray-400">
-          지원: <strong>.docx</strong> · 최대 50MB/파일
+          지원: <strong>.docx</strong> · 최대 50MB/파일 <br />
+          <strong className="text-blue-400">
+            최소 10개의 파일 업로드 필요
+          </strong>
         </p>
         <input
           type="file"
