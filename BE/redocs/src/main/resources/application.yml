@@ -43,3 +43,10 @@ app:
     description: REST endpoints for batch presign & uploads
     version: 1.0.0
     server-url: /api   # 프록시/서브패스가 있으면 환경에 맞게 조정
+
+  worker:
+    token: ${WORKER_TOKEN}
+
+  jwt:
+    secret: ${JWT_SECRET}
+    expires-sec: 900

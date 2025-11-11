@@ -33,4 +33,11 @@ public class KeyBuilder {
         String c = toCompanySlug(companySlug);
         return String.format("%s/%s/%s/%s/%s", rawPrefix, t, c, jobId, fileId);
     }
+
+    /** rendered/{type}/{companySlug}/{jobId}/rendered.docx */
+    public String renderedKey(String type, String companySlug, String jobId) {
+        String t = (type == null ? "report" : type.trim().toLowerCase());
+        String c = toCompanySlug(companySlug);
+        return String.format("rendered/%s/%s/%s/rendered.docx", t, c, jobId);
+    }
 }

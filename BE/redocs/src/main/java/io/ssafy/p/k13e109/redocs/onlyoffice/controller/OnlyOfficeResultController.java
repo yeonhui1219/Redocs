@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.Optional;
 
 @RestController
-@RequestMapping("/api/onlyoffice")
+@RequestMapping("/onlyoffice")
 @RequiredArgsConstructor
 public class OnlyOfficeResultController {
 
@@ -19,17 +19,18 @@ public class OnlyOfficeResultController {
     /**
      * 결과 조회(롱폴링)
      * 예) GET /api/onlyoffice/result?jobId=...&waitSec=25
-     * - 파일 완성되면 200과 함께 (docKey, s3Url, token) 반환
-     * - 제한 시간 동안 완료 안되면 202(PENDING) 반환
+     * - DB의 Job.renderedS3Key가 있으면 바로 200 응답 (필요 시 S3 HEAD 검증도 가능)
+     * - 없으면 최대 waitSec까지 폴링 후 202(PENDING) 반환
      */
     @GetMapping("/result")
     public ResponseEntity<?> result(@RequestParam String jobId,
-                                    @RequestParam(required=false, defaultValue="0") int waitSec) {
+                                    @RequestParam(required=false, defaultValue="0") int waitSec,
+                                    @RequestParam(required=false, defaultValue="false") boolean verifyS3) {
 
-        int clampWait = Math.max(0, Math.min(60, waitSec)); // 최대 60s
+        int clampWait = Math.max(0, Math.min(60, waitSec)); // 최대 60초
         Optional<OpenDocResponse> res = (clampWait > 0)
-                ? service.waitUntilReady(jobId, clampWait, 500)
-                : service.tryGet(jobId);
+                ? service.waitUntilReadyByJobId(jobId, clampWait, 500, verifyS3)
+                : service.tryGetByJobId(jobId, verifyS3);
 
         return res.<ResponseEntity<?>>map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.accepted()
