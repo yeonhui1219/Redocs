@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Optional, List, Tuple
 from dataclasses import dataclass
 from base64 import b64decode
+from collections import defaultdict  # ⬅️ 섹션 어댑터용
 
 # ===== 3rd-party =====
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException
@@ -171,7 +172,60 @@ def deep_merge(base: dict, override: dict) -> dict:
             out[k] = v
     return out
 
-# === 섹션형 → 인덱싱 가능한 {"rules":[...]} 자동 변환 ===
+# === 섹션리스트 → 트리(dict) 어댑터 =========================
+def sections_to_tree(rows: List[dict]) -> dict:
+    """
+    [ {section:"a-b-c", content:"..."}, ... ] 형태를
+    {"a": {"b": {"c": "..."}}} 트리로 변환.
+    'key-1', 'key-2'처럼 인덱스가 붙은 항목은 배열로 수집.
+    줄바꿈이 포함된 content는 list로 변환.
+    """
+    root: dict = {}
+
+    def set_path(d: dict, path: List[str], value: str):
+        key = path[0]
+        m = re.match(r"^(.*)-(\d+)$", key)  # e.g. size_pt-1
+        idx = int(m.group(2)) if m else None
+        key = m.group(1) if m else key
+
+        # leaf
+        if len(path) == 1:
+            val = value.split("\n") if "\n" in value else value
+            if idx is None:
+                d[key] = val
+            else:
+                lst = d.setdefault(key, [])
+                lst.append(val)
+                d[key] = lst
+            return
+
+        # descend
+        nxt = d.setdefault(key, {})
+        set_path(nxt, path[1:], value)
+
+    for r in rows or []:
+        sec = (r.get("section") or "").strip()
+        if not sec:
+            continue
+        set_path(root, sec.split("-"), (r.get("content") or "").rstrip())
+    return root
+
+def compile_sections_markdown(rows: List[dict], out_dir: Path):
+    """섹션리스트를 간단 MD로 컴파일(인덱서 참고용)"""
+    by_title = defaultdict(list)
+    for r in rows or []:
+        by_title[r.get("title","공문서 규칙")].append(r)
+
+    parts = []
+    for title, items in by_title.items():
+        parts.append(f"# {title}\n")
+        for i in items:
+            parts.append(f"## {i.get('section','').strip()}\n\n{(i.get('content') or '').strip()}\n")
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "default_compiled_sections.md").write_text("\n\n".join(parts), encoding="utf-8")
+
+# === 섹션형 → 인덱싱 가능한 {"rules":[...]} 자동 변환 =======
 def coerce_to_indexable_rules(doc: dict) -> dict:
     """
     base_public_v5 같은 섹션형 JSON을 RAG 인덱서가 읽는 {"rules":[...]} 스키마로 변환.
@@ -283,7 +337,7 @@ def coerce_to_indexable_rules(doc: dict) -> dict:
 
     return out
 
-# === JSON → Markdown 덤프(인덱서가 먹는 md 생성) ===
+# === JSON → Markdown 덤프(인덱서용 md 생성) ===============
 def _md_from_rules_json(rules_json: dict) -> str:
     lines = []
 
@@ -507,7 +561,7 @@ async def quick_process(
     fileId = uuid4().hex[:8]
 
     # === 1) Base 규칙 로드
-    merged_rules: dict = {}
+    merged_rules: dict | list = {}
     if final_base_key:
         try:
             base_txt = s3_read_text_optional(S3_BUCKET, final_base_key)
@@ -527,7 +581,12 @@ async def quick_process(
                 if not over_txt:
                     continue
                 over_rules = json.loads(over_txt or "{}")
-                merged_rules = deep_merge(merged_rules, over_rules)
+                # base/override가 리스트(섹션)면 먼저 트리로 변환
+                if isinstance(merged_rules, list):
+                    merged_rules = sections_to_tree(merged_rules)
+                if isinstance(over_rules, list):
+                    over_rules = sections_to_tree(over_rules)
+                merged_rules = deep_merge(merged_rules if isinstance(merged_rules, dict) else {}, over_rules if isinstance(over_rules, dict) else {})
             except Exception as e:
                 print(f"[quick-process] rule merge fail ({it.json_key}): {e}", file=sys.stderr)
     except Exception as e:
@@ -535,7 +594,15 @@ async def quick_process(
 
     # === 3) 인덱싱 가능 형태로 강제 변환 → 파일(JSON+MD)로 기록
     org = "default"
-    indexed_rules = coerce_to_indexable_rules(merged_rules or {})
+    if isinstance(merged_rules, list):  # 섹션 리스트 포맷
+        rules_tree = sections_to_tree(merged_rules)
+        indexed_rules = coerce_to_indexable_rules(rules_tree or {})
+        # 섹션 텍스트도 참고용 MD로 저장(선택)
+        compile_sections_markdown(merged_rules, RULE_DIR)
+        compile_sections_markdown(merged_rules, WS_RULE_DIR)
+    else:  # dict 포맷
+        indexed_rules = coerce_to_indexable_rules(merged_rules or {})
+
     write_rules_for_org(org, indexed_rules)
     dump_compiled_markdown(indexed_rules, org)  # ← md 생성 (RAG 인덱서가 먹게)
 
