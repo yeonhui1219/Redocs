@@ -8,7 +8,14 @@ from retriever import Retriever, chunk_text
 SKIP_PREFIXES = ("numbering", "layout", "typography")
 
 # ▷ 규칙 폴더
-RULE_DIR = Path("/workspace/ai-doc-checker/data/rules")
+# RULE_DIR = Path("/workspace/ai-doc-checker/data/rules")
+# RULE_DIR.mkdir(parents=True, exist_ok=True)
+
+BASE_DIR = Path(os.getenv("AIDC_HOME", Path(__file__).resolve().parents[1]))
+
+# 규칙 폴더: 우선순위 (환경변수 RULE_DIR) > BASE_DIR/data/rules
+# main.py가 WS_RULE_DIR에 규칙을 써두기 때문에, RULE_DIR을 env로 넘기면 거기를 바로 씁니다.
+RULE_DIR = Path(os.getenv("RULE_DIR", BASE_DIR / "data" / "rules"))
 RULE_DIR.mkdir(parents=True, exist_ok=True)
 
 def should_index_section(section: str | None) -> bool:
