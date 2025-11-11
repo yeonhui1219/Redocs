@@ -6,6 +6,7 @@ import { DocumentEditor } from "@onlyoffice/document-editor-react";
 import { useDraftStore } from "@/store/draftStore";
 
 export default function EditorPanel() {
+  const AnyDocumentEditor = DocumentEditor as any;
   const {
     uploadedFileName,
     previewDate,
@@ -71,11 +72,6 @@ export default function EditorPanel() {
     initializeEditorConfig();
   }, [fileUrl, uploadedFileName, documentKey, isScriptLoaded]);
 
-  const handleReady = (editor: any) => {
-    console.log("🟢 Editor is ready! Storing instance in Zustand.");
-    setDocEditor(editor);
-  };
-
   return (
     <div
       className={`lg:col-span-8 flex flex-col h-full bg-white rounded-lg shadow-lg`}
@@ -88,11 +84,10 @@ export default function EditorPanel() {
       </div>
       <div className="flex-1 relative bg-gray-200">
         {fileUrl && isScriptLoaded && config ? (
-          <DocumentEditor
+          <AnyDocumentEditor
             id="onlyoffice-editor"
             documentServerUrl="http://localhost:8080"
             config={config}
-            onReady={handleReady}
             className="w-full h-full"
           />
         ) : (
