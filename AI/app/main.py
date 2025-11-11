@@ -1,5 +1,5 @@
 # AI/app/main.py
-import os, sys, json, tempfile, subprocess, datetime
+import os, sys, json, tempfile, subprocess, datetime, re
 from pathlib import Path
 from typing import Optional, List, Tuple
 from dataclasses import dataclass
@@ -92,46 +92,36 @@ def smart_decode_bytes(b: bytes) -> str:
             continue
     return b.decode("latin-1", errors="ignore")
 
-# def run(cmd: list[str], cwd: Optional[Path] = None):
-#     env = os.environ.copy()
-#     env.setdefault("PYTHONIOENCODING", "utf-8")
-#     env.setdefault("PYTHONUTF8", "1")
-#     r = subprocess.run(
-#         cmd, cwd=str(cwd) if cwd else None,
-#         capture_output=True, text=True, encoding="utf-8", errors="replace", env=env,
-#     )
-#     if r.returncode != 0:
-#         raise RuntimeError(
-#             f"CMD fail: {' '.join(cmd)}\n---STDOUT---\n{r.stdout}\n---STDERR---\n{r.stderr}"
-#         )
-#     return r.stdout
+def _read_as_text_from_upload(raw: bytes, filename: str) -> str:
+    """업로드 파일(raw, filename)에서 텍스트 뽑아서 반환(.docx/.txt/기타 추정)"""
+    name = (filename or "").lower()
+    if name.endswith(".docx"):
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "upload.docx"
+            p.write_bytes(raw)
+            doc = Document(str(p))
+            return "\n\n".join([para.text for para in doc.paragraphs])
+    # .txt 또는 기타 바이너리 → 텍스트 추정
+    return smart_decode_bytes(raw)
+
 def run(cmd: list[str], cwd: Optional[Path] = None):
     env = os.environ.copy()
     env.setdefault("PYTHONIOENCODING", "utf-8")
     env.setdefault("PYTHONUTF8", "1")
 
-    # 기존 경로 전달
+    # 경로 전달
     env["AIDC_HOME"] = str(AIDC_HOME)
     env["WS_ROOT"] = str(WS_ROOT)
     env["RULE_DIR"] = str(WS_RULE_DIR)
 
-    # GMS 키도 전달
+    # GMS 키 전달(있으면)
     for key in ["GMS_URL", "GMS_KEY", "GMS_KEY_FILE"]:
         if os.getenv(key):
             env[key] = os.getenv(key)
             print(f"[DEBUG] passing {key} ->", (env[key][:6] + "...") if key == "GMS_KEY" else env[key])
 
-    print(f"[RUN] {' '.join(cmd)}")   # 실행 커맨드 표시
-
-    # 🔹 실시간 로그 보기
-    subprocess.run(
-        cmd,
-        cwd=str(cwd) if cwd else None,
-        env=env,
-        check=True
-    )
-
-
+    print(f"[RUN] {' '.join(cmd)}")
+    subprocess.run(cmd, cwd=str(cwd) if cwd else None, env=env, check=True)
 
 def s3_read_text(bucket: str, key: str) -> str:
     obj = s3.get_object(Bucket=bucket, Key=key)
@@ -249,7 +239,9 @@ def list_company_json_items(doc_type: str, company_slug: str) -> List[FinalItem]
 class ProcessS3Response(BaseModel):
     jobId: str
     renderedDocxKey: str
+    resultJsonKey: Optional[str] = None
     presignedUrl: Optional[str] = None
+    previewParagraphs: Optional[List[str]] = None
 
 # ===== health =====
 @app.get("/health")
@@ -328,43 +320,80 @@ async def quick_process(
         td = Path(td)
         draft_path = td / "draft.txt"
 
-        if draft_file is not None:
-            raw = await draft_file.read()
-            if getattr(draft_file, "filename", "").lower().endswith(".docx"):
-                draft_path = td / "draft.docx"
-                draft_path.write_bytes(raw)
-            else:
-                text = smart_decode_bytes(raw)
-                draft_path.write_text(text, encoding="utf-8")
-        else:
-            header_parts: list[str] = []
-            if subject: header_parts.append(f"[제목] {subject}")
-            if receiver: header_parts.append(f"[수신] {receiver}")
-            if sender: header_parts.append(f"[발신] {sender}")
-            body_clean = coerce_utf8_from_latin1(body) or ""
-            header_text = "\n".join(header_parts)
-            full_text = f"{header_text}\n\n{body_clean}" if header_text and body_clean else header_text or body_clean
-            draft_path.write_text(full_text, encoding="utf-8")
+        # 1) body 텍스트가 있으면 .txt로 저장(문단 최소 분리: \n -> \n\n)
+        if body:
+            text = coerce_utf8_from_latin1(body) or ""
+            text = text.replace("\r\n", "\n")
+            text = re.sub(r"(?<!\n)\n(?!\n)", "\n\n", text)
+            draft_path.write_text(text, encoding="utf-8")
+            print(f"[DEBUG] 텍스트 초안 저장됨: {draft_path}")
 
+        # 2) 파일 업로드(.docx/.txt 등)에서 텍스트 추출 후 .txt 저장
+        elif draft_file is not None:
+            raw = await draft_file.read()
+            text = _read_as_text_from_upload(raw, getattr(draft_file, "filename", ""))
+            # 업로드 텍스트도 최소 문단 분리
+            text = text.replace("\r\n", "\n")
+            text = re.sub(r"(?<!\n)\n(?!\n)", "\n\n", text)
+            draft_path.write_text(text, encoding="utf-8")
+            print(f"[DEBUG] 업로드 파일에서 텍스트 추출 완료: {draft_path}")
+
+        # 3) ai-doc-checker 실행
         build_index()
         out_dir = OUTPUT_DIR / f"{jobId}_{fileId}"
         run_auto_fix(draft_path, org, out_dir)
-        docx_bytes = collect_fixed_docx_bytes(out_dir, draft_path)
 
+        # 4) 결과 수집 (문체교정본, 로그 등)
+        fixed_txt_path = next(out_dir.glob("문서_수정본_*.txt"), None)
+        fix_log_path  = next(out_dir.glob("문서_검사결과_*.json"), None)
+
+        fixed_text = (
+            fixed_txt_path.read_text(encoding="utf-8")
+            if fixed_txt_path and fixed_txt_path.exists()
+            else draft_path.read_text(encoding="utf-8")
+        )
+
+        logs = (
+            json.loads(fix_log_path.read_text(encoding="utf-8"))
+            if fix_log_path and fix_log_path.exists()
+            else []
+        )
+
+        # 5) 결과 JSON 구성
+        paragraphs = [p for p in fixed_text.split("\n\n") if p.strip()]
+        result_json = {
+            "jobId": jobId,
+            "fileId": fileId,
+            "input": draft_path.name,
+            "paragraphs": paragraphs,
+            "logs": logs,
+        }
+        json_bytes = json.dumps(result_json, ensure_ascii=False, indent=2).encode("utf-8")
+
+        # 6) DOCX 변환
+        docx_bytes = txt_to_docx_bytes(fixed_text)
+
+    # ===== 저장(S3 or LOCAL) & 응답 =====
     rendered_key = f"{RENDERED_PREFIX}/{doc_type}/{companySlug}/{jobId}/{fileId}.docx"
+    result_json_key = f"{RENDERED_PREFIX}/{doc_type}/{companySlug}/{jobId}/{fileId}.json"
     url: Optional[str] = None
 
     if LOCAL_MODE:
         local_out_dir = Path("output-local") / doc_type / companySlug / jobId
         local_out_dir.mkdir(parents=True, exist_ok=True)
-        local_path = local_out_dir / f"{fileId}.docx"
-        local_path.write_bytes(docx_bytes)
-        print(f"[LOCAL_MODE] DOCX saved to {local_path}")
+        (local_out_dir / f"{fileId}.docx").write_bytes(docx_bytes)
+        (local_out_dir / f"{fileId}.json").write_bytes(json_bytes)
+        print(f"[LOCAL_MODE] saved: {local_out_dir / (str(fileId) + '.docx')}")
+        print(f"[LOCAL_MODE] saved: {local_out_dir / (str(fileId) + '.json')}")
     else:
         s3_put_bytes(
             S3_BUCKET, rendered_key, docx_bytes,
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         )
+        # s3_put_bytes(
+        #     S3_BUCKET, result_json_key, json_bytes,
+        #     "application/json"
+        # )
         if want_presigned:
             url = s3.generate_presigned_url(
                 ClientMethod="get_object",
@@ -372,4 +401,13 @@ async def quick_process(
                 ExpiresIn=3600,
             )
 
-    return ProcessS3Response(jobId=jobId, renderedDocxKey=rendered_key, presignedUrl=url)
+    # 미리보기로 앞부분 몇 개만 넣어줌(옵션)
+    preview = paragraphs[:5] if paragraphs else None
+
+    return ProcessS3Response(
+        jobId=jobId,
+        renderedDocxKey=rendered_key,
+        resultJsonKey=result_json_key,
+        presignedUrl=url,
+        previewParagraphs=preview
+    )
