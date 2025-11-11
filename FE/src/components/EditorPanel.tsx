@@ -43,6 +43,12 @@ export default function EditorPanel() {
               id: "user-1",
               name: "Gemini User",
             },
+            plugins: {
+              autostart: ["asc.{38E022EA-AD92-45FC-B22B-89494F89284B}"],
+              pluginsData: [
+                "http://localhost:8080/sdkjs-plugins/ai-plugin/config.json",
+              ],
+            },
           },
         };
 
