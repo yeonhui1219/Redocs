@@ -37,9 +37,8 @@ AWS_REGION = os.getenv("AWS_REGION", "ap-northeast-2")
 S3_BUCKET  = os.getenv("S3_BUCKET", "e109-redocs")
 FINAL_PREFIX    = os.getenv("S3_PREFIX_FINAL", "final")
 RENDERED_PREFIX = os.getenv("S3_PREFIX_RENDERED", "rendered")
-# ✅ 베이스 규칙 S3 경로를 환경변수로 지정 (없으면 기존 v5)
+# ✅ 베이스 규칙 S3 경로를 환경변수로 지정 (없으면 기본 v5)
 FINAL_BASE_KEY_DEFAULT = os.getenv("FINAL_BASE_RULE_KEY", "final/base_public_v5.json")
-
 
 LOCAL_MODE = os.getenv("LOCAL_MODE", "false").lower() == "true"
 
@@ -96,7 +95,7 @@ def smart_decode_bytes(b: bytes) -> str:
     return b.decode("latin-1", errors="ignore")
 
 def _read_as_text_from_upload(raw: bytes, filename: str) -> str:
-    """업로드 파일(raw, filename)에서 텍스트 뽑아서 반환(.docx/.txt/기타 추정)"""
+    """업로드 파일(raw, filename)에서 텍스트 추출(.docx/.txt/기타 추정)"""
     name = (filename or "").lower()
     if name.endswith(".docx"):
         with tempfile.TemporaryDirectory() as td:
@@ -170,6 +169,118 @@ def deep_merge(base: dict, override: dict) -> dict:
             out[k] = deep_merge(out[k], v)
         else:
             out[k] = v
+    return out
+
+# === 섹션형 → 인덱싱 가능한 {"rules":[...]} 자동 변환 ===
+def coerce_to_indexable_rules(doc: dict) -> dict:
+    """
+    base_public_v5 같은 섹션형 JSON을 RAG 인덱서가 읽는 {"rules":[...]} 스키마로 변환.
+    이미 rules가 있으면 그대로 통과.
+    """
+    if isinstance(doc.get("rules"), list) and doc["rules"]:
+        return doc  # 이미 규칙 배열이 있으면 그대로 사용
+
+    out = {
+        "system_prompt": "너는 한국어 공문서 문체·형식 교정 전문가다. 의미/수치/사실은 유지하고, 맞춤법·띄어쓰기·종결어미·표기만 최소 수정하라.",
+        "user_prompt_suffix": "",
+        "protected_patterns": [],
+        "rules": []
+    }
+
+    # numbering
+    num = (doc.get("numbering") or {})
+    levels = num.get("levels") or []
+    if levels:
+        out["rules"].append({
+            "title": "항목 번호 체계",
+            "rule": f"항목 번호는 {', '.join(map(str, levels[:8]))} 순으로 사용한다.",
+            "suggestion": "하위 항목은 상위 대비 2타 들여쓰기, 기호 뒤 1타 공백 유지.",
+            "category": "numbering"
+        })
+
+    # writing tone
+    w = (doc.get("writing") or {})
+    tone = w.get("tone")
+    if tone:
+        out["rules"].append({
+            "title": "문장 종결 어미",
+            "rule": f"{tone}를 기본으로 한다.",
+            "suggestion": "‘합니다/입니다/바랍니다’만 허용하고 혼용 금지.",
+            "category": "style"
+        })
+
+    # endings forbidden
+    ends = w.get("endings") or {}
+    forb = (ends.get("forbidden") or {})
+    forb_all = (forb.get("imperative") or []) + (forb.get("assertive") or [])
+    if forb_all:
+        out["rules"].append({
+            "title": "금지 종결/표현",
+            "rule": "명령형·단정형·추측형 어미 및 금지 표현을 사용하지 않는다.",
+            "suggestion": f"피해야 할 예: {', '.join(forb_all[:8])}",
+            "category": "style"
+        })
+
+    # orthography
+    ort = (w.get("orthography") or {})
+    for r in ort.get("rules", []):
+        out["rules"].append({
+            "title": f"띄어쓰기: {r.get('category','')}",
+            "rule": r.get("rule",""),
+            "suggestion": "예시를 참고해 동일 패턴을 적용한다.",
+            "category": "orthography"
+        })
+
+    # punctuation
+    punc = (doc.get("punctuation") or {})
+    if (punc.get("period") or {}).get("ymd_requires_period"):
+        out["rules"].append({
+            "title": "날짜 표기 마침표",
+            "rule": "날짜(YYYY. M. D.)는 ‘D.’ 뒤에 마침표를 찍는다.",
+            "suggestion": "예: 2025. 2. 28.",
+            "category": "punctuation"
+        })
+
+    # typography
+    typo = (doc.get("typography") or {})
+    body = typo.get("body") or {}
+    if body.get("font") or body.get("size_pt"):
+        out["rules"].append({
+            "title": "기본 본문 서체",
+            "rule": f"본문은 {body.get('font','')} {body.get('size_pt','')}pt를 기본으로 한다.",
+            "suggestion": "제목/표/각주 등의 서체·크기는 기관 표준을 따른다.",
+            "category": "typography"
+        })
+
+    # attachments
+    att = (doc.get("attachments") or {})
+    if att.get("label"):
+        out["rules"].append({
+            "title": "붙임 표기",
+            "rule": "본문 다음 줄에 ‘붙임’을 표기하고 명칭과 수량을 적는다.",
+            "suggestion": "여러 개면 1,2,3…으로 열거하고 한 줄에 묶지 않는다.",
+            "category": "layout"
+        })
+
+    # references
+    if doc.get("references"):
+        out["rules"].append({
+            "title": "관련/근거 표기",
+            "rule": "단일 근거는 ‘관련’ 또는 ‘근거’로 표기하고 문서명을 포함한다.",
+            "suggestion": "여러 개면 가./나.로 항목화하거나 한 줄에 ‘가…, 나…’로 열거한다.",
+            "category": "layout"
+        })
+
+    # patterns.date
+    date_pat = (doc.get("patterns") or {}).get("date") or {}
+    if date_pat:
+        out["rules"].append({
+            "title": "날짜 표기",
+            "rule": "기본 표기는 ‘YYYY. M. D.’를 따른다.",
+            "suggestion": "요일 금지, 범위 표기는 ‘~’ 또는 ‘-’, 끝 마침표 필수.",
+            "category": "punctuation"
+        })
+
     return out
 
 def write_rules_for_org(org: str, rules: dict):
@@ -297,15 +408,19 @@ async def quick_process(
     jobId = datetime.datetime.now().strftime("%Y%m%d%H%M%S")
     fileId = uuid4().hex[:8]
 
+    # === 1) Base 규칙 로드
     merged_rules: dict = {}
     if final_base_key:
         try:
             base_txt = s3_read_text_optional(S3_BUCKET, final_base_key)
             if base_txt:
                 merged_rules = json.loads(base_txt or "{}")
+            else:
+                print(f"[quick-process] base rule not found: s3://{S3_BUCKET}/{final_base_key}", file=sys.stderr)
         except Exception as e:
             print(f"[quick-process] base rule load fail ({final_base_key}): {e}", file=sys.stderr)
 
+    # === 2) 회사별 override 병합 (rules 없어도 deep_merge)
     try:
         items = list_company_json_items(doc_type, companySlug)
         for it in items:
@@ -320,40 +435,42 @@ async def quick_process(
     except Exception as e:
         print(f"[quick-process] list_company_json_items fail: {e}", file=sys.stderr)
 
+    # === 3) 인덱싱 가능 형태로 강제 변환 → 파일로 기록
     org = "default"
-    write_rules_for_org(org, merged_rules)
+    indexed_rules = coerce_to_indexable_rules(merged_rules or {})
+    write_rules_for_org(org, indexed_rules)
 
+    # 워크 디렉토리 보장
     for p in (RULE_DIR, OUTPUT_DIR, WS_RULE_DIR, WS_INDEX):
         p.mkdir(parents=True, exist_ok=True)
 
+    # === 4) 입력 텍스트 만들기
     with tempfile.TemporaryDirectory() as td:
         td = Path(td)
         draft_path = td / "draft.txt"
 
-        # 1) body 텍스트가 있으면 .txt로 저장(문단 최소 분리: \n -> \n\n)
         if body:
             text = coerce_utf8_from_latin1(body) or ""
             text = text.replace("\r\n", "\n")
-            text = re.sub(r"(?<!\n)\n(?!\n)", "\n\n", text)
+            text = re.sub(r"(?<!\n)\n(?!\n)", "\n\n", text)  # 최소 문단 분리
             draft_path.write_text(text, encoding="utf-8")
             print(f"[DEBUG] 텍스트 초안 저장됨: {draft_path}")
-
-        # 2) 파일 업로드(.docx/.txt 등)에서 텍스트 추출 후 .txt 저장
         elif draft_file is not None:
             raw = await draft_file.read()
             text = _read_as_text_from_upload(raw, getattr(draft_file, "filename", ""))
-            # 업로드 텍스트도 최소 문단 분리
             text = text.replace("\r\n", "\n")
             text = re.sub(r"(?<!\n)\n(?!\n)", "\n\n", text)
             draft_path.write_text(text, encoding="utf-8")
             print(f"[DEBUG] 업로드 파일에서 텍스트 추출 완료: {draft_path}")
+        else:
+            raise HTTPException(status_code=400, detail="초안이 없습니다.")
 
-        # 3) ai-doc-checker 실행
+        # === 5) 인덱스 빌드 & 자동 교정 실행
         build_index()
         out_dir = OUTPUT_DIR / f"{jobId}_{fileId}"
         run_auto_fix(draft_path, org, out_dir)
 
-        # 4) 결과 수집 (문체교정본, 로그 등)
+        # === 6) 결과 수집
         fixed_txt_path = next(out_dir.glob("문서_수정본_*.txt"), None)
         fix_log_path  = next(out_dir.glob("문서_검사결과_*.json"), None)
 
@@ -369,7 +486,7 @@ async def quick_process(
             else []
         )
 
-        # 5) 결과 JSON 구성
+        # === 7) 결과 JSON (미리보기 포함)
         paragraphs = [p for p in fixed_text.split("\n\n") if p.strip()]
         result_json = {
             "jobId": jobId,
@@ -380,7 +497,7 @@ async def quick_process(
         }
         json_bytes = json.dumps(result_json, ensure_ascii=False, indent=2).encode("utf-8")
 
-        # 6) DOCX 변환
+        # === 8) DOCX 변환
         docx_bytes = txt_to_docx_bytes(fixed_text)
 
     # ===== 저장(S3 or LOCAL) & 응답 =====
@@ -400,10 +517,9 @@ async def quick_process(
             S3_BUCKET, rendered_key, docx_bytes,
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         )
-        # s3_put_bytes(
-        #     S3_BUCKET, result_json_key, json_bytes,
-        #     "application/json"
-        # )
+        # 필요 시 결과 JSON도 저장하려면 주석 해제
+        # s3_put_bytes(S3_BUCKET, result_json_key, json_bytes, "application/json")
+
         if want_presigned:
             url = s3.generate_presigned_url(
                 ClientMethod="get_object",
@@ -411,7 +527,6 @@ async def quick_process(
                 ExpiresIn=3600,
             )
 
-    # 미리보기로 앞부분 몇 개만 넣어줌(옵션)
     preview = paragraphs[:5] if paragraphs else None
 
     return ProcessS3Response(
