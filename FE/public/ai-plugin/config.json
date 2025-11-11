@@ -1,24 +1,16 @@
 {
-  "name": "AI Plugin",
-  "guid": "asc.{38E022EA-AD92-45FC-B22B-89494F89284A}",
-  "version": "1.0",
-  "isViewer": true,
-  "isEditor": true,
-  "isFillForms": false,
-  "isInsideMode": true,
-  "initDataType": "none",
-  "initData": "",
+  "name": "AI Plugin (Dev)",
+  "guid": "asc.{38E022EA-AD92-45FC-B22B-89494F89284B}",
+
   "variations": [
     {
       "description": "AI Plugin",
       "url": "index.html",
       "icons": [ "icon.png" ],
       "isViewer": true,
-      "isEditor": true,
-      "isFillForms": false,
-      "isInsideMode": true,
-      "initDataType": "none",
-      "initData": ""
+      "EditorsSupport": ["word"],
+      "isVisual": true,
+      "isInsideMode": true
     }
   ]
 }
