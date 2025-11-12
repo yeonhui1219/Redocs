@@ -22,7 +22,8 @@ public class Job {
     private String companySlug;
     private String docType;
 
-    private String renderedS3Key;
+    @Column(name = "rendered_s3_key", length = 1024)
+    private String renderedS3Key;       // rendered/{type}/{companySlug}/{jobId}/rendered.docx
 
     private Integer expectedCount;
     private Integer uploadedCount;
