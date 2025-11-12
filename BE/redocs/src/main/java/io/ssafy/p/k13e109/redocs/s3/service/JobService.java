@@ -21,7 +21,6 @@ public class JobService {
     private final JobRepository jobRepository;
     private final KeyBuilder keyBuilder;
 
-    /** /api/jobs/new : jobId 발급 및 DRAFT 저장 */
     @Transactional
     public Job createNewJob(NewJobRequest req) {
         String jobId = UUID.randomUUID().toString();
@@ -35,7 +34,7 @@ public class JobService {
         return jobRepository.save(job);
     }
 
-    /** FastAPI 콜백: READY 표시 + rendered S3 key 저장 */
+    /** ✅ FastAPI 완료 콜백: company/docType만 받으면 키를 서버에서 생성해 저장 */
     @Transactional
     public Job markReady(String jobId, ReadyNotifyRequest body) {
         Job job = jobRepository.findById(jobId)
@@ -44,9 +43,13 @@ public class JobService {
         String type = normalizeType(body.docType());
         String companySlug = keyBuilder.toCompanySlug(body.company());
 
-        String s3Key = (body.s3Key() != null && !body.s3Key().isBlank())
-                ? body.s3Key()
-                : "rendered/%s/%s/%s/rendered.docx".formatted(type, companySlug, jobId);
+        // 서버 규칙으로 rendered 키 생성
+        String s3Key = keyBuilder.renderedKey(type, companySlug, jobId);
+
+        // 멱등 처리: 이미 같은 키로 READY라면 그대로 반환
+        if (s3Key.equals(job.getRenderedS3Key()) && job.getStatus() == JobStatus.READY) {
+            return job;
+        }
 
         job.setDocType(type);
         job.setCompanySlug(companySlug);
@@ -56,7 +59,6 @@ public class JobService {
         return jobRepository.save(job);
     }
 
-    /** 롱폴링에서 사용할 수 있도록 조회 용도 */
     @Transactional(readOnly = true)
     public Optional<Job> findById(String jobId) {
         return jobRepository.findById(jobId);
