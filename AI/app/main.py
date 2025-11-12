@@ -254,6 +254,7 @@ def coerce_to_indexable_rules(doc: dict) -> dict:
 
     # writing tone
     w = (doc.get("writing") or {})
+
     tone = w.get("tone")
     if tone:
         out["rules"].append({
@@ -263,27 +264,31 @@ def coerce_to_indexable_rules(doc: dict) -> dict:
             "category": "style"
         })
 
-    # endings forbidden
-    ends = w.get("endings") or {}
-    forb = (ends.get("forbidden") or {})
-    forb_all = (forb.get("imperative") or []) + (forb.get("assertive") or [])
-    if forb_all:
-        out["rules"].append({
-            "title": "금지 종결/표현",
-            "rule": "명령형·단정형·추측형 어미 및 금지 표현을 사용하지 않는다.",
-            "suggestion": f"피해야 할 예: {', '.join(forb_all[:8])}",
-            "category": "style"
-        })
+    # ✅ orthography는 list[str] / list[dict] / dict 모두 처리
+    ort_raw = (w.get("orthography") or {})
+    if isinstance(ort_raw, dict):
+        ort_rules = ort_raw.get("rules", [])
+    elif isinstance(ort_raw, list):
+        # writing.orthography가 바로 리스트인 경우
+        ort_rules = ort_raw
+    else:
+        ort_rules = []
 
-    # orthography
-    ort = (w.get("orthography") or {})
-    for r in ort.get("rules", []):
-        out["rules"].append({
-            "title": f"띄어쓰기: {r.get('category','')}",
-            "rule": r.get("rule",""),
-            "suggestion": "예시를 참고해 동일 패턴을 적용한다.",
-            "category": "orthography"
-        })
+    for r in ort_rules:
+        if isinstance(r, dict):
+            cat = r.get("category", "") or r.get("name", "")
+            rule_txt = r.get("rule") or r.get("desc") or r.get("description") or ""
+        else:
+            # 문자열/기타는 문자열로 캐스팅
+            cat = ""
+            rule_txt = str(r)
+        if rule_txt:
+            out["rules"].append({
+                "title": f"띄어쓰기: {cat}".rstrip(": "),
+                "rule": rule_txt,
+                "suggestion": "예시를 참고해 동일 패턴을 적용한다.",
+                "category": "orthography"
+            })
 
     # punctuation
     punc = (doc.get("punctuation") or {})
