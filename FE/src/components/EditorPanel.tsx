@@ -1,11 +1,12 @@
 // src/components/EditorPanel.tsx
-'use client';
+"use client";
 
-import React, { useEffect, useState } from 'react';
-import { DocumentEditor } from '@onlyoffice/document-editor-react';
-import { useDraftStore } from '@/store/draftStore';
+import React, { useEffect, useState } from "react";
+import { DocumentEditor } from "@onlyoffice/document-editor-react";
+import { useDraftStore } from "@/store/draftStore";
 
 export default function EditorPanel() {
+  const AnyDocumentEditor = DocumentEditor as any;
   const {
     uploadedFileName,
     previewDate,
@@ -22,9 +23,9 @@ export default function EditorPanel() {
     // 에디터 초기화를 위한 비동기 함수
     const initializeEditorConfig = async () => {
       if (fileUrl && uploadedFileName && documentKey && isScriptLoaded) {
-        const name = uploadedFileName || '';
-        const parts = name.split('.');
-        const fileType = parts.length > 1 ? parts.pop() || '' : '';
+        const name = uploadedFileName || "";
+        const parts = name.split(".");
+        const fileType = parts.length > 1 ? parts.pop() || "" : "";
 
         const baseConfig = {
           document: {
@@ -33,26 +34,30 @@ export default function EditorPanel() {
             title: uploadedFileName,
             url: fileUrl,
           },
-          documentType: 'word',
+          documentType: "word",
           editorConfig: {
-            mode: 'edit',
-            callbackUrl: 'http://host.docker.internal:3000/api/onlyoffice/callback',
+            mode: "edit",
+            callbackUrl:
+              "http://host.docker.internal:3000/api/onlyoffice/callback",
             user: {
-              id: 'user-1',
-              name: 'Gemini User',
+              id: "user-1",
+              name: "Gemini User",
             },
           },
         };
 
         try {
           // 백엔드 서버에 토큰 요청
-          const tokenResponse = await fetch('http://localhost:8081/api/generate-token', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(baseConfig),
-          });
+          const tokenResponse = await fetch(
+            "http://localhost:8001/generate-token",
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(baseConfig),
+            }
+          );
 
-          if (!tokenResponse.ok) throw new Error('Failed to fetch JWT token');
+          if (!tokenResponse.ok) throw new Error("Failed to fetch JWT token");
 
           const { token } = await tokenResponse.json();
 
@@ -67,26 +72,22 @@ export default function EditorPanel() {
     initializeEditorConfig();
   }, [fileUrl, uploadedFileName, documentKey, isScriptLoaded]);
 
-  const handleReady = (editor: any) => {
-    console.log('🟢 Editor is ready! Storing instance in Zustand.');
-    setDocEditor(editor);
-  };
-
   return (
-    <div className={`lg:col-span-8 flex flex-col h-full bg-white rounded-lg shadow-lg`}>
+    <div
+      className={`lg:col-span-8 flex flex-col h-full bg-white rounded-lg shadow-lg`}
+    >
       <div className="p-5 border-b border-gray-200 flex justify-between items-center">
         <h2 className="text-xl font-bold text-gray-800">
-          {uploadedFileName ? `문서 보기: ${uploadedFileName}` : '미리보기'}
+          {uploadedFileName ? `문서 보기: ${uploadedFileName}` : "미리보기"}
         </h2>
         <span className="text-sm text-gray-500">{previewDate}</span>
       </div>
       <div className="flex-1 relative bg-gray-200">
         {fileUrl && isScriptLoaded && config ? (
-          <DocumentEditor
+          <AnyDocumentEditor
             id="onlyoffice-editor"
-            documentServerUrl="http://localhost:8082"
+            documentServerUrl="http://localhost:8080"
             config={config}
-            onReady={handleReady}
             className="w-full h-full"
           />
         ) : (

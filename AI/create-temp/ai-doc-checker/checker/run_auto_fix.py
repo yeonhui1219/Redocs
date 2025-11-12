@@ -9,9 +9,10 @@ import requests
 from retriever.rag_llm import check_chunk, GMS_URL, GMS_KEY
 from checker.rules import load_rules, mask_protect, unmask, looks_safe, endings_violation
 
-BASE_DIR = Path("/workspace/ai-doc-checker")
+# BASE_DIR = Path("/workspace/ai-doc-checker")
+# NUMBERING_DIR = BASE_DIR / "data" / "numbering"
+BASE_DIR = Path(os.getenv("AIDC_HOME", Path(__file__).resolve().parents[1]))
 NUMBERING_DIR = BASE_DIR / "data" / "numbering"
-
 # ---------------- IO ----------------
 def read_input_file(p: str) -> str:
     path = Path(p)
@@ -164,7 +165,11 @@ def build_recognizers(levels):
 
 # ------------ paragraph utils ------------
 def split_paragraphs(text: str):
-    parts = re.split(r"\n\s*\n", text.strip())
+    t = text.replace("\r\n", "\n").strip()
+    # 환경변수로 단일 청크 모드 토글
+    if os.getenv("SINGLE_CHUNK", "0") == "1":
+        return [t]
+    parts = re.split(r"\n\s*\n", t)
     return [p.strip("\n") for p in parts if p.strip()]
 
 def leading_indent_units(line: str, unit: int = 2) -> int:
@@ -263,8 +268,8 @@ def generate_fix(original: str, rule: str, suggestion: str, symbol_prefix: str |
             json={"model": "gpt-4o-mini", "messages": [
                 {"role": "system", "content": sysmsg},
                 {"role": "user", "content": usermsg},
-            ], "max_tokens": 400},
-            timeout=60,
+            ], "max_tokens": 1600},
+            timeout=(10, 180),
         )
         if r.status_code != 200:
             print(f"[LLM] HTTP {r.status_code}: {r.text[:200]}")

@@ -8,7 +8,6 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class UploadPolicyValidator {
-
     @Value("${app.upload.minCount:10}")
     private int minCount;
 
@@ -17,11 +16,21 @@ public class UploadPolicyValidator {
 
     @Value("${app.upload.maxTotalBytes:1073741824}") // 1GB
     private long maxTotalBytes;
-
     public void validate(PresignBatchRequest req) {
+        // 회사명
+        if (req.company() == null || req.company().trim().isEmpty()) {
+            throw new ApiException(ErrorCodes.COMPANY_REQUIRED);
+        }
+        // type (report | news)
+        String t = req.type() == null ? "" : req.type().trim().toLowerCase();
+        if (!(t.equals("report") || t.equals("news"))) {
+            throw new ApiException(ErrorCodes.TYPE_INVALID);
+        }
+        // 파일 최소 개수
         if (req.files().size() < minCount) {
             throw new ApiException(ErrorCodes.MIN_FILES_10);
         }
+
         long total = 0;
         for (var f : req.files()) {
             String name = f.filename();
