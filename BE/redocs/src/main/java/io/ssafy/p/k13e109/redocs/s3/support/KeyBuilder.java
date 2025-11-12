@@ -40,4 +40,24 @@ public class KeyBuilder {
         String c = toCompanySlug(companySlug);
         return "rendered/%s/%s/%s/rendered.docx".formatted(t, c, jobId);
     }
+
+    /** ✅ review/{type}/{companySlug}/{jobId}/review.json */
+    public String reviewKey(String type, String companySlug, String jobId) {
+        String t = normType(type);
+        String c = toCompanySlug(companySlug);
+        return "review/%s/%s/%s/review.json".formatted(t, c, jobId);
+    }
+
+    /** ✅ final/{type}/{companySlug}/{jobId}/final.json */
+    public String finalKey(String type, String companySlug, String jobId) {
+        String t = normType(type);
+        String c = toCompanySlug(companySlug);
+        return "final/%s/%s/%s/final.json".formatted(t, c, jobId);
+    }
+
+    private String normType(String in) {
+        String t = in == null ? "" : in.trim().toLowerCase();
+        if (t.equals("report") || t.equals("news")) return t;
+        return "report";
+    }
 }
