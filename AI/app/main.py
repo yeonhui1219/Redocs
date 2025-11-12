@@ -427,8 +427,13 @@ def dump_compiled_markdown(rules_json: dict, org: str = "default"):
     RULE_DIR.mkdir(parents=True, exist_ok=True)
     WS_RULE_DIR.mkdir(parents=True, exist_ok=True)
     md = _md_from_rules_json(rules_json)
+
     for base in (RULE_DIR, WS_RULE_DIR):
+        # 기존 이름
         (base / f"{org}_compiled_rules.md").write_text(md, encoding="utf-8")
+        (base / "default_compiled_rules.md").write_text(md, encoding="utf-8")
+        # 인덱서가 찾는 일반 이름까지 같이 생성!
+        (base / "compiled_rules.md").write_text(md, encoding="utf-8")
 
 def write_rules_for_org(org: str, rules: dict):
     rules_json = json.dumps(rules, ensure_ascii=False, indent=2)
