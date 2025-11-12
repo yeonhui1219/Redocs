@@ -2,15 +2,13 @@
 "use client";
 
 import React, { useRef, useState } from "react";
+import { useRouter } from "next/navigation"; // 1. useRouter 임포트
 import { useDraftStore } from "@/store/draftStore";
 
 const QUICK_URL = "/api/fastapi/quick-process";
 
-type DraftingPanelProps = {
-  onStartReview?: (draftId: string) => void;
-};
-
-export default function DraftingPanel({ onStartReview }: DraftingPanelProps) {
+export default function DraftingPanel() {
+  const router = useRouter(); // 2. useRouter 인스턴스 생성
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [loading, setLoading] = useState(false);
 
@@ -32,6 +30,7 @@ export default function DraftingPanel({ onStartReview }: DraftingPanelProps) {
     setDraft,
     uploadedFileName,
     setUploadedFileInfo,
+    setJobId, // 3. setJobId 추가
   } = useDraftStore();
 
   // === FastAPI 호출 ===
@@ -70,13 +69,12 @@ export default function DraftingPanel({ onStartReview }: DraftingPanelProps) {
       const data = await res.json();
       console.log("✅ FastAPI 응답:", data);
 
-      // 서버에서 받은 draftId 사용 가능
       const draftId = data.jobId || crypto.randomUUID();
-      alert(`초안 생성 완료!\nJob ID: ${draftId}`);
+      setJobId(draftId); // 스토어에 Job ID 저장
 
-      // ✅ 콜백 우선 호출
-      if (onStartReview) onStartReview(draftId);
-      else useDraftStore.setState({ viewMode: "reviewing" });
+      // 4. 페이지 이동으로 로직 변경
+      router.push(`/edit/${draftId}`);
+      
     } catch (error) {
       console.error("❌ FastAPI 오류:", error);
       alert("초안 생성 중 오류가 발생했습니다.");
@@ -85,12 +83,13 @@ export default function DraftingPanel({ onStartReview }: DraftingPanelProps) {
     }
   };
 
-  // 파일 업로드 핸들러 (FastAPI에서도 파일 받으니 OnlyOffice용 삭제 가능)
+  // 파일 업로드 핸들러
   const handleFileUploadClick = () => fileInputRef.current?.click();
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      setUploadedFileInfo({ fileUrl: "", key: "", title: file.name });
+      // 파일 이름만 상태에 반영 (파일 자체는 handleStartClick에서 전송)
+      useDraftStore.setState({ uploadedFileName: file.name });
       console.log("📄 선택된 파일:", file.name);
     }
   };
