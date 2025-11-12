@@ -40,8 +40,12 @@
 ├── src/
 │   ├── api/             # API 연동 함수
 │   ├── app/             # Next.js 라우팅 및 핵심 페이지
-│   │   ├── layout.tsx   # 전역 레이아웃
-│   │   └── page.tsx     # 메인 페이지
+│   │   ├── review/      # 초안 작성 페이지
+│   │   │   └── page.tsx
+│   │   ├── edit/        # 문서 수정 페이지
+│   │   │   └── [jobId]/
+│   │   │       └── page.tsx
+│   │   └── layout.tsx   # 전역 레이아웃
 │   ├── assets/          # 빌드 과정에 포함되는 에셋
 │   ├── components/      # 재사용 가능한 React 컴포넌트
 │   ├── hooks/           # 커스텀 React 훅
@@ -84,13 +88,14 @@
 
 ## 5. 핵심 파일 (Core Files)
 
-- `src/app/page.tsx`: 애플리케이션의 메인 페이지 컴포넌트. 전체적인 레이아웃을 담당하며, 핵심 기능은 `DraftingPanel`과 `EditorPanel`에 위임합니다.
+- `src/app/review/page.tsx`: 문서 초안 작성을 시작하는 진입점 페이지입니다. `DraftingPanel`을 렌더링합니다.
+- `src/app/edit/[jobId]/page.tsx`: 문서 수정 및 AI 검토를 수행하는 동적 페이지입니다. `jobId`를 기반으로 문서를 로드하며, `EditorPanel`과 `CorrectionPanel`을 포함합니다.
 - `src/app/layout.tsx`: 모든 페이지에 공통으로 적용되는 최상위 레이아웃입니다.
-- `src/store/draftStore.ts`: Zustand를 사용한 전역 상태 관리 파일입니다. 문서 초안, AI 결과 등 핵심 상태를 다룹니다.
+- `src/store/draftStore.ts`: Zustand를 사용한 전역 상태 관리 파일입니다. 기존의 `viewMode` 상태를 제거하고, `jobId`를 추가하여 라우팅 기반의 상태 전환을 지원합니다.
 - `src/components/`: 모든 주요 UI 컴포넌트가 이곳에 위치합니다.
-  - `DraftingPanel.tsx`: 초기 문서 작성 및 파일 업로드 화면
-  - `EditorPanel.tsx`: `@onlyoffice/document-editor-react` 래퍼 컴포넌트를 사용하여 OnlyOffice 에디터를 렌더링하고, 관련 설정 및 JWT 토큰 요청을 모두 처리하는 핵심 컴포넌트입니다.
-  - `CorrectionPanel.tsx`: AI 교정 제안 화면
+  - `DraftingPanel.tsx`: 초기 문서 작성 및 파일 업로드 화면. API를 호출하여 `jobId`를 받고, 수정 페이지로 이동시키는 역할도 담당합니다.
+  - `EditorPanel.tsx`: `edit` 페이지 내에서 OnlyOffice 에디터를 렌더링하고, 관련 설정 및 JWT 토큰 요청을 모두 처리하는 핵심 컴포넌트입니다.
+  - `CorrectionPanel.tsx`: AI 교정 제안 화면.
 - `tailwind.config.ts` (또는 `postcss.config.mjs`): Tailwind CSS의 테마, 플러그인 등을 설정합니다. (현재 프로젝트는 `postcss.config.mjs`를 통해 연동)
 
 ## 6. 금지 사항 (Prohibited Items)
@@ -102,6 +107,15 @@
 - **임의의 CSS 작성 지양**: 가급적 Tailwind CSS 유틸리티 클래스를 사용하고, 필요한 경우에만 `globals.css`에 최소한의 CSS를 추가하세요.
 
 ## 7. 변경 내역 (Changelog)
+
+- **2025-11-12**: 아키텍처 리팩토링 (상태 기반 → 라우팅 기반)
+  - **문제**: 단일 페이지 내에서 `viewMode` 상태(`drafting`, `editing`, `reviewing`)를 전환하는 방식은 상태 관리가 복잡하고, 컴포넌트 생명주기 문제로 인해 "Api not available"과 같은 경쟁 상태(race condition) 오류를 유발할 가능성이 높음.
+  - **해결**: Next.js의 라우팅 기능을 활용하여 페이지별로 역할을 명확히 분리하는 근본적인 아키텍처 개선을 진행.
+    1.  **`edit/[jobId]/page.tsx` 신설**: 문서 편집 및 검토 전용 동적 페이지를 생성. `EditorPanel`과 `CorrectionPanel`이 이 페이지에서 렌더링됨.
+    2.  **`review/page.tsx` 단순화**: 기존 `review` 페이지를 초안 작성 전용 페이지로 변경하고, `DraftingPanel`만 렌더링하도록 단순화.
+    3.  **`DraftingPanel.tsx` 로직 변경**: '초안 생성' 버튼 클릭 시, API를 호출하여 `jobId`를 받은 후 `/edit/[jobId]` 경로로 페이지를 이동시키는 로직으로 변경.
+    4.  **`draftStore.ts` 리팩토링**: 더 이상 필요 없는 `viewMode` 상태를 제거하고, `jobId` 상태를 추가하여 새로운 라우팅 기반 흐름을 지원.
+  - **결과**: 페이지별 책임이 명확해지고, 상태 관리가 단순해졌으며, 컴포넌트 생명주기 문제가 해결되어 더 안정적이고 확장 가능한 구조로 개선됨.
 
 - **2025-11-04**: `layout.tsx` 구조 리팩토링 및 `metadata` 내보내기 오류 해결
   - **문제**: `'use client'`가 적용된 `layout.tsx`에서 `metadata`를 내보내려 할 때 Next.js 빌드 오류 발생.

@@ -131,7 +131,7 @@ export default function CorrectionPanel() {
         <div className='flex gap-2'>
           {/* ------------------ */}
           <button onClick={() => setViewMode('drafting')} className="px-4 py-2 bg-yellow-600 text-white text-sm font-medium rounded-md shadow-sm hover:bg-yellow-700 whitespace-nowrap">
-            수정하기
+            초안 재작성
           </button>
           <button onClick={handleOpenModal} className="px-4 py-2 bg-green-600 text-white text-sm font-medium rounded-md shadow-sm hover:bg-green-700 whitespace-nowrap">
             리포트 보기
