@@ -11,6 +11,7 @@ import software.amazon.awssdk.auth.credentials.SystemPropertyCredentialsProvider
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
+import software.amazon.awssdk.services.sqs.SqsClient;
 
 @Configuration
 public class S3Config {
@@ -45,6 +46,14 @@ public class S3Config {
     @Bean
     public S3Client s3Client(AwsCredentialsProvider creds) {
         return S3Client.builder()
+                .region(Region.of(region))
+                .credentialsProvider(creds)
+                .build();
+    }
+
+    @Bean
+    public SqsClient sqsClient(AwsCredentialsProvider creds) {
+        return SqsClient.builder()
                 .region(Region.of(region))
                 .credentialsProvider(creds)
                 .build();
