@@ -124,7 +124,24 @@ def run(cmd: list[str], cwd: Optional[Path] = None):
             print(f"[DEBUG] passing {key} ->", (env[key][:6] + "...") if key == "GMS_KEY" else env[key])
 
     print(f"[RUN] {' '.join(cmd)}")
-    subprocess.run(cmd, cwd=str(cwd) if cwd else None, env=env, check=True)
+    res = subprocess.run(
+        cmd,
+        cwd=str(cwd) if cwd else None,
+        env=env,
+        capture_output=True,
+        text=True,
+        encoding='utf-8',
+        errors='replace'
+    )
+    
+    # 항상 출력 보여주기
+    if res.stdout:
+        print(res.stdout)
+    if res.stderr:
+        print(res.stderr, file=sys.stderr)
+    
+    if res.returncode != 0:
+        raise RuntimeError(f"Command failed with exit code {res.returncode}")
 
 def s3_read_text(bucket: str, key: str) -> str:
     obj = s3.get_object(Bucket=bucket, Key=key)
@@ -278,12 +295,23 @@ def coerce_to_indexable_rules(doc: dict) -> dict:
     # orthography
     ort = (w.get("orthography") or {})
     for r in ort.get("rules", []):
-        out["rules"].append({
-            "title": f"띄어쓰기: {r.get('category','')}",
-            "rule": r.get("rule",""),
-            "suggestion": "예시를 참고해 동일 패턴을 적용한다.",
-            "category": "orthography"
-        })
+        # 섹션 리스트 형식에서 content가 여러 줄이면 문자열 리스트로 변환됨
+        if isinstance(r, str):
+            # 문자열인 경우: 문자열을 그대로 rule로 사용
+            out["rules"].append({
+                "title": "띄어쓰기",
+                "rule": r,
+                "suggestion": "예시를 참고해 동일 패턴을 적용한다.",
+                "category": "orthography"
+            })
+        elif isinstance(r, dict):
+            # dict인 경우: 기존 로직 유지
+            out["rules"].append({
+                "title": f"띄어쓰기: {r.get('category','')}",
+                "rule": r.get("rule",""),
+                "suggestion": "예시를 참고해 동일 패턴을 적용한다.",
+                "category": "orthography"
+            })
 
     # punctuation
     punc = (doc.get("punctuation") or {})
@@ -334,6 +362,268 @@ def coerce_to_indexable_rules(doc: dict) -> dict:
             "suggestion": "요일 금지, 범위 표기는 ‘~’ 또는 ‘-’, 끝 마침표 필수.",
             "category": "punctuation"
         })
+
+    # patterns.time
+    time_pat = (doc.get("patterns") or {}).get("time") or {}
+    if time_pat:
+        system = time_pat.get("system", "24h")
+        out["rules"].append({
+            "title": "시간 표기",
+            "rule": f"{system} 형식을 사용한다.",
+            "suggestion": "예: 14:30",
+            "category": "format"
+        })
+
+    # patterns.currency
+    currency_pat = (doc.get("patterns") or {}).get("currency") or {}
+    if currency_pat:
+        out["rules"].append({
+            "title": "금액 표기",
+            "rule": f"비계약: {currency_pat.get('non_contract', '')}, 계약: {currency_pat.get('contract', '')}",
+            "suggestion": "숫자와 한글 금액을 함께 표기한다.",
+            "category": "format"
+        })
+
+    # layout
+    layout = doc.get("layout") or {}
+    if layout.get("structure"):
+        struct = layout.get("structure", [])
+        if isinstance(struct, list):
+            out["rules"].append({
+                "title": "문서 구조",
+                "rule": f"문서는 {' → '.join(struct)} 순서로 구성한다.",
+                "suggestion": "각 섹션은 명확하게 구분한다.",
+                "category": "layout"
+            })
+
+    # header
+    header = doc.get("header") or {}
+    if header:
+        out["rules"].append({
+            "title": "머리말/수신자",
+            "rule": "수신자 표기는 기관명과 직책을 명확히 표기한다.",
+            "suggestion": "예: 행정안전부장관(행정제도과장)",
+            "category": "layout"
+        })
+
+    # title
+    title_sect = doc.get("title") or {}
+    if title_sect:
+        if title_sect.get("suffix_rule", {}).get("require_geon"):
+            out["rules"].append({
+                "title": "제목 접미사",
+                "rule": "문서 제목 말미에 '건'을 사용한다.",
+                "suggestion": "예: ○○ 사업 추진 협조 요청 건",
+                "category": "layout"
+            })
+
+    # items
+    items = doc.get("items") or {}
+    if items:
+        out["rules"].append({
+            "title": "항목 작성",
+            "rule": items.get("first_item_semantics", "정보를 명확히 표시한다."),
+            "suggestion": "대등 연결은 항목 분할, 종속 연결은 미분할",
+            "category": "content"
+        })
+
+    # ending_marker
+    ending = doc.get("ending_marker") or {}
+    if ending.get("token"):
+        out["rules"].append({
+            "title": "끝 표기",
+            "rule": f"본문 끝에 '{ending.get('token', '끝.')}'을 표기한다.",
+            "suggestion": "본문 끝에서 1자(2타) 띄우고 표기",
+            "category": "layout"
+        })
+
+    # emphasis
+    emphasis = doc.get("emphasis") or {}
+    if emphasis:
+        palette = emphasis.get("color_policy", {}).get("allowed_palette", [])
+        if palette:
+            out["rules"].append({
+                "title": "강조 색상",
+                "rule": f"허용 색상: {', '.join(palette[:5])}",
+                "suggestion": "과도한 색상 강조 금지",
+                "category": "format"
+            })
+
+    # audience
+    audience = doc.get("audience") or {}
+    if audience:
+        target = audience.get("target", {})
+        if target.get("official_name_only"):
+            out["rules"].append({
+                "title": "대상 표기",
+                "rule": "공식 명칭만 사용하고 약칭을 피한다.",
+                "suggestion": "예: 행정안전부 (행안부 X)",
+                "category": "content"
+            })
+
+    # pagination
+    pagination = doc.get("pagination") or {}
+    if pagination:
+        when = pagination.get("when", [])
+        if when:
+            out["rules"].append({
+                "title": "쪽번호",
+                "rule": f"다음 경우에 쪽번호를 표기: {', '.join(when[:3])}",
+                "suggestion": "중앙 하단에 일련번호 표기",
+                "category": "layout"
+            })
+
+    # punctuation 확장
+    if punc:
+        # comma
+        if punc.get("comma", {}).get("after_enumerator"):
+            out["rules"].append({
+                "title": "열거 쉼표",
+                "rule": "열거 항목 뒤에 쉼표를 사용한다.",
+                "suggestion": "예: 가, 나, 다",
+                "category": "punctuation"
+            })
+        # middle_dot
+        mid_dot = punc.get("middle_dot", {})
+        if mid_dot.get("joint_institutions"):
+            out["rules"].append({
+                "title": "중점 사용",
+                "rule": "기관 공동 표기 시 '·'를 사용한다.",
+                "suggestion": "예: 행정안전부·서울특별시",
+                "category": "punctuation"
+            })
+        # semicolon
+        if punc.get("semicolon", {}).get("avoid"):
+            out["rules"].append({
+                "title": "세미콜론",
+                "rule": "세미콜론 사용을 자제한다.",
+                "suggestion": "문장을 분리하거나 다른 구두점 사용",
+                "category": "punctuation"
+            })
+
+    # terminology
+    terminology = doc.get("terminology") or {}
+    if terminology:
+        pairs = terminology.get("pairs", {})
+        for key, value in list(pairs.items())[:5]:  # 최대 5개만
+            out["rules"].append({
+                "title": f"용어: {key}",
+                "rule": str(value),
+                "suggestion": "정확한 용어 사용",
+                "category": "terminology"
+            })
+
+    # typography 확장
+    if typo:
+        # title
+        title_typo = typo.get("title") or {}
+        if title_typo.get("font") or title_typo.get("size_pt"):
+            size_pt = title_typo.get("size_pt")
+            if isinstance(size_pt, list):
+                size_pt = size_pt[0] if size_pt else None
+            out["rules"].append({
+                "title": "제목 서체",
+                "rule": f"제목은 {title_typo.get('font', '')} {size_pt or ''}pt를 사용한다.",
+                "suggestion": "중앙 정렬, 강조",
+                "category": "typography"
+            })
+        # table
+        table_typo = typo.get("table") or {}
+        if table_typo.get("font") or table_typo.get("size_pt"):
+            out["rules"].append({
+                "title": "표 서체",
+                "rule": f"표는 {table_typo.get('font', '')} {table_typo.get('size_pt', '')}pt를 사용한다.",
+                "suggestion": "좁은 공간용",
+                "category": "typography"
+            })
+        # line_spacing
+        line_spacing = typo.get("line_spacing", {})
+        if line_spacing.get("percentage"):
+            out["rules"].append({
+                "title": "줄간격",
+                "rule": f"줄간격은 {line_spacing.get('percentage', 160)}%를 사용한다.",
+                "suggestion": "전자문서 표준 간격",
+                "category": "typography"
+            })
+
+    # layout_settings
+    layout_settings = doc.get("layout_settings") or {}
+    if layout_settings:
+        margins = layout_settings.get("margins_mm") or {}
+        if margins:
+            out["rules"].append({
+                "title": "여백 설정",
+                "rule": f"상: {margins.get('top', 20)}mm, 하: {margins.get('bottom', 15)}mm, 좌: {margins.get('left', 25)}mm, 우: {margins.get('right', 25)}mm",
+                "suggestion": "전자결재 기본 서식 권장 여백",
+                "category": "layout"
+            })
+
+    # signature_block
+    signature = doc.get("signature_block") or {}
+    if signature:
+        out["rules"].append({
+            "title": "결재선",
+            "rule": f"결재선은 {signature.get('position', '본문 우상단')}에 표기한다.",
+            "suggestion": "작성자, 검토자, 결재자 순서",
+            "category": "layout"
+        })
+
+    # writing.expression 확장
+    expr = w.get("expression") or {}
+    if expr.get("sentence_length_limit_chars"):
+        limit = expr.get("sentence_length_limit_chars")
+        out["rules"].append({
+            "title": "문장 길이",
+            "rule": f"한 문장은 {limit}자 내외로 작성한다.",
+            "suggestion": expr.get("sentence_length_note", "필요시 문장 분할"),
+            "category": "style"
+        })
+    if expr.get("clarity_tips"):
+        tips = expr.get("clarity_tips", [])
+        if isinstance(tips, list):
+            for tip in tips[:3]:  # 최대 3개
+                out["rules"].append({
+                    "title": "문장 명확성",
+                    "rule": str(tip),
+                    "suggestion": "육하원칙 준수",
+                    "category": "style"
+                })
+
+    # writing.orthography.description, note
+    if ort.get("description"):
+        out["rules"].append({
+            "title": "띄어쓰기 원칙",
+            "rule": ort.get("description", ""),
+            "suggestion": "표준국어대사전 기준",
+            "category": "orthography"
+        })
+    if ort.get("note"):
+        out["rules"].append({
+            "title": "띄어쓰기 참고",
+            "rule": ort.get("note", ""),
+            "suggestion": "공문서 특례",
+            "category": "orthography"
+        })
+
+    # writing.endings 확장
+    if ends.get("formal", {}).get("allowed"):
+        allowed = ends.get("formal", {}).get("allowed", [])
+        if isinstance(allowed, list):
+            out["rules"].append({
+                "title": "허용 종결 어미",
+                "rule": f"허용 종결 어미: {', '.join(allowed)}",
+                "suggestion": "문서 내 혼용 금지",
+                "category": "style"
+            })
+    if ends.get("forbidden_phrases"):
+        phrases = ends.get("forbidden_phrases", [])
+        if isinstance(phrases, list) and phrases:
+            out["rules"].append({
+                "title": "금지 표현",
+                "rule": f"다음 표현 사용 금지: {', '.join(phrases)}",
+                "suggestion": "공식 종결 어미만 사용",
+                "category": "style"
+            })
 
     return out
 

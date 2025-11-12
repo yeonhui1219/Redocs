@@ -1,13 +1,55 @@
 # /workspace/ai-doc-checker/checker/run_auto_fix.py
 import sys, os
 sys.path.append(str(os.path.dirname(os.path.dirname(__file__))))  # retriever import 경로
+# 프로젝트 루트 경로 추가 (app 모듈 import를 위해)
+# run_auto_fix.py 위치: create-temp/ai-doc-checker/checker/run_auto_fix.py
+# 프로젝트 루트: 3단계 위로 올라가야 함
+_project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../"))
+sys.path.insert(0, _project_root)
 
 import re, json, argparse, traceback
 from pathlib import Path
 import requests
 
+# txt_to_docx_bytes 함수 직접 구현 (app.main import 시 fastapi 의존성 문제 회피)
+def txt_to_docx_bytes(text: str) -> bytes:
+    """텍스트를 DOCX 바이트로 변환"""
+    try:
+        from docx import Document
+        from docx.oxml.ns import qn
+        from docx.shared import Pt
+        import tempfile
+        
+        doc = Document()
+        # 한글 서체 설정
+        style = doc.styles["Normal"]
+        style.font.name = "맑은 고딕"
+        style.font.size = Pt(11)
+        r = style.element.rPr
+        if r is None:
+            r = style.element._add_rPr()  # type: ignore
+        rFonts = r.rFonts
+        if rFonts is None:
+            rFonts = r._add_rPr().rFonts  # type: ignore
+        rFonts.set(qn("w:eastAsia"), "맑은 고딕")
+        
+        # 문단 추가
+        for para in [p for p in text.split("\n\n") if p.strip()]:
+            doc.add_paragraph(para)
+        
+        # 임시 파일로 저장 후 바이트 읽기
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "out.docx"
+            doc.save(str(out))
+            return out.read_bytes()
+    except ImportError:
+        # python-docx가 없으면 빈 바이트 반환
+        return b""
 from retriever.rag_llm import check_chunk, GMS_URL, GMS_KEY
 from checker.rules import load_rules, mask_protect, unmask, looks_safe, endings_violation
+from checker.planner import make_edit_plan
+from checker.formatter_docx import apply_plan_to_docx
+
 
 # BASE_DIR = Path("/workspace/ai-doc-checker")
 # NUMBERING_DIR = BASE_DIR / "data" / "numbering"
@@ -400,6 +442,38 @@ def main():
     text = read_input_file(args.input)
     schema = load_numbering_schema(args.org)
     outdir = Path(args.output_dir); outdir.mkdir(parents=True, exist_ok=True)
+
+    # 규칙 로드 (Planner에 실제 규칙 전달을 위해)
+    rules_raw = load_rules(args.org)
+    rules_normalized = _normalize_rules(rules_raw)
+    
+    # numbering schema를 규칙에 병합 (numbering 정보가 규칙에 없을 경우 대비)
+    if "numbering" not in rules_normalized or not rules_normalized.get("numbering"):
+        rules_normalized["numbering"] = schema.get("numbering", {})
+    if schema.get("levels"):
+        if "numbering" not in rules_normalized:
+            rules_normalized["numbering"] = {}
+        if "levels" not in rules_normalized["numbering"]:
+            rules_normalized["numbering"]["levels"] = schema["levels"]
+
+    # ✅ Planner 호출 (Edit Plan 생성)
+    meta = {"doc_type": args.mode, "company": args.org}
+
+    plan = make_edit_plan(
+        text_or_ast=text,   # 문서 본문
+        rules=rules_normalized,  # 실제 규칙 객체 전달
+        meta=meta
+    )
+
+    write_json(outdir / "plan.json", plan)
+    print("[Planner] plan.json 생성 완료")
+
+    docx_bytes = txt_to_docx_bytes(text)   # 이미 있는 함수면 사용, 없으면 간단 변환 함수 사용
+    result_docx = apply_plan_to_docx(docx_bytes, plan)
+
+    with open(outdir / "result.docx", "wb") as f:
+        f.write(result_docx)
+    print("[Formatter] result.docx 생성 완료")
 
     # PASS1
     if args.mode in ("numbering", "all"):
