@@ -20,9 +20,13 @@ public class Job {
     private String jobName;
 
     private String companySlug;
+    private String docType;
 
-    private int expectedCount;
-    private int uploadedCount;
+    @Column(name = "rendered_s3_key", length = 1024)
+    private String renderedS3Key;       // rendered/{type}/{companySlug}/{jobId}/rendered.docx
+
+    private Integer expectedCount;
+    private Integer uploadedCount;
 
     @Enumerated(EnumType.STRING)
     private JobStatus status;
@@ -35,6 +39,9 @@ public class Job {
         Instant now = Instant.now();
         createdAt = now;
         updatedAt = now;
+        if (status == null) status = JobStatus.DRAFT;
+        if (expectedCount == null) expectedCount = 0;
+        if (uploadedCount == null) uploadedCount = 0;
     }
 
     @PreUpdate

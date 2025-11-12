@@ -6,6 +6,33 @@ spring:
   jackson:
     serialization:
       write-dates-as-timestamps: false
+#  h2:
+#    console:
+#      enabled: true
+#      path: /h2-console                # 최종 접속 경로: http://localhost:8081/api/h2-console
+#      settings:
+#        web-allow-others: true         # 원격 접속 허용(로컬만 쓰면 생략 가능)
+#  datasource:
+#    url: jdbc:h2:mem:redocs;MODE=MySQL;DB_CLOSE_DELAY=-1;DATABASE_TO_UPPER=false
+#    driver-class-name: org.h2.Driver
+#    username: sa
+#    password:
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+#    url: jdbc:mysql://k13e109.p.ssafy.io:3306/redocs
+#      ?useSSL=false
+#      &allowPublicKeyRetrieval=true
+#      &characterEncoding=utf8
+#      &serverTimezone=Asia/Seoul
+    url: "jdbc:mysql://${MYSQL_URL}?useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=utf8&serverTimezone=Asia/Seoul"
+    username: ${MYSQL_USERNAME}
+    password: ${MYSQL_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: update                 # 엔티티로 테이블 생성/업데이트
+    show-sql: true
+    properties:
+      hibernate.format_sql: true
 
 server:
   servlet:
@@ -17,11 +44,11 @@ server:
 
 springdoc:
   swagger-ui:
-    path: /docs            # UI를 /docs 로 변경
-    config-url: /api/api-docs/swagger-config
+    path: /swagger-ui
     display-operation-id: true
   api-docs:
-    path: /api-docs        # JSON 문서 경로 변경
+    path: /v3/api-docs
+    enabled: true
 
 app:
   s3:
@@ -43,3 +70,10 @@ app:
     description: REST endpoints for batch presign & uploads
     version: 1.0.0
     server-url: /api   # 프록시/서브패스가 있으면 환경에 맞게 조정
+
+  worker:
+    token: ${WORKER_TOKEN}
+
+  jwt:
+    secret: ${JWT_SECRET}
+    expires-sec: 900

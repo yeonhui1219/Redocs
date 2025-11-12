@@ -3,37 +3,42 @@ package io.ssafy.p.k13e109.redocs.config;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Profile;
+import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
+import software.amazon.awssdk.auth.credentials.ProfileCredentialsProvider;
 import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 
 @Configuration
 public class S3Config {
 
-    @Bean
-    @Profile("dev")
-    public S3Presigner s3PresignerDev(
-            @Value("${app.s3.region}") String region,
-            @Value("${app.aws.profile:redocs-dev}") String profile) {
+    @Value("${app.s3.region:ap-northeast-2}")
+    private String region;
 
-        return S3Presigner.builder()
-                .region(software.amazon.awssdk.regions.Region.of(region))
-                .credentialsProvider(
-                        software.amazon.awssdk.auth.credentials.ProfileCredentialsProvider.builder()
-                                .profileName(profile)
-                                .build()
-                )
+    /** 사용할 로컬 프로파일 이름 (미설정 시 'default') */
+    @Value("${app.aws.profile:default}")
+    private String profile;
+
+    private AwsCredentialsProvider credentialsProvider() {
+        // ✅ 무조건 로컬 프로파일만 사용 (IMDS/IAM Role 미사용)
+        return ProfileCredentialsProvider.builder()
+                .profileName(profile)
                 .build();
     }
 
     @Bean
-    @Profile("!dev") // prod/test 등
-    public S3Presigner s3PresignerProd(@Value("${app.s3.region}") String region) {
+    public S3Presigner s3Presigner() {
         return S3Presigner.builder()
-                .region(software.amazon.awssdk.regions.Region.of(region))
-                .credentialsProvider(
-                        software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider.create()
-                ) // EC2/ECS 역할, 컨테이너 롤, IMDS 사용
+                .region(Region.of(region))
+                .credentialsProvider(credentialsProvider())
+                .build();
+    }
+
+    @Bean
+    public S3Client s3Client() {
+        return S3Client.builder()
+                .region(Region.of(region))
+                .credentialsProvider(credentialsProvider())
                 .build();
     }
 }

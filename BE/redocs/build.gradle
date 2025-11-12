@@ -43,7 +43,8 @@ dependencies {
 
 //    jpa
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
-    runtimeOnly 'com.h2database:h2'
+//    runtimeOnly 'com.h2database:h2'
+    implementation("com.mysql:mysql-connector-j:9.1.0")
 
 //    validation: 입력값 검증
     implementation 'org.springframework.boot:spring-boot-starter-validation'
@@ -57,6 +58,13 @@ dependencies {
 //    swagger
     implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.6.0'
 
+//    JWT
+    implementation 'io.jsonwebtoken:jjwt-api:0.12.6'
+    runtimeOnly  'io.jsonwebtoken:jjwt-impl:0.12.6'
+    runtimeOnly  'io.jsonwebtoken:jjwt-jackson:0.12.6'
+
+//    env
+    implementation "me.paulschwarz:spring-dotenv:4.0.0"
 }
 
 tasks.named('test') {
