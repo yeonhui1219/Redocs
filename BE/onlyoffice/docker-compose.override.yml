@@ -10,8 +10,6 @@ services:
       - "8082:80"
     env_file:
       - ./.env
-    volumes:
-      - ./my-fonts:/usr/share/fonts/my-fonts:ro
     container_name: redocs-onlyoffice-engine-dev
 
   # You can add other development-specific overrides here
