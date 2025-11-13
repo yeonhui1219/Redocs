@@ -5,8 +5,7 @@ type StoreState = DraftState & DraftActions;
 
 export const useDraftStore = create<StoreState>((set, get) => ({
   // === 1. State ===
-  jobId: null, // ⬅️ "현재" 작업 세션의 ID
-  viewMode: 'drafting',
+  jobId: null, // 문서 생성 잡 아이디
   docType: '공문',
   company: '회사 A',
   team: '팀 A',
@@ -29,7 +28,7 @@ export const useDraftStore = create<StoreState>((set, get) => ({
   docEditor: null, // OnlyOffice 에디터 인스턴스
 
   // === 2. Actions (단순 상태 변경) ===
-  setViewMode: (mode) => set({ viewMode: mode }),
+  setJobId: (jobId) => set({ jobId }),
   setDocType: (type) => set({ docType: type }),
   setCompany: (company) => set({ company }),
   setTeam: (team) => set({ team }),
@@ -77,7 +76,7 @@ export const useDraftStore = create<StoreState>((set, get) => ({
     });
   },
 
-  /** 백엔드로부터 받은 파일 정보로 상태를 업데이트하고, 검토 모드로 전환합니다. */
+  /** 백엔드로부터 받은 파일 정보로 상태를 업데이트합니다. */
   setUploadedFileInfo: (data: { fileUrl: string; key: string; title: string }) => {
     // 이전 파일 정보가 있다면 정리
     get().cleanupFileUrl();
@@ -86,7 +85,6 @@ export const useDraftStore = create<StoreState>((set, get) => ({
       fileUrl: data.fileUrl,
       documentKey: data.key,
       uploadedFileName: data.title,
-      viewMode: 'reviewing',
     });
   },
 
