@@ -672,8 +672,17 @@ async def quick_process(
         }
         json_bytes = json.dumps(result_json, ensure_ascii=False, indent=2).encode("utf-8")
 
-        # === 8) DOCX 변환
-        docx_bytes = txt_to_docx_bytes(fixed_text)
+
+        # 1순위: checker/run_auto_fix.py가 만든 DOCX 사용
+        fixed_docx_path = next(out_dir.glob("문서_수정본_*.docx"), None)
+        if fixed_docx_path and fixed_docx_path.exists():
+            print(f"[DEBUG] using fixed DOCX from checker: {fixed_docx_path}")
+            docx_bytes = fixed_docx_path.read_bytes()
+        else:
+            # 혹시라도 DOCX가 없으면 예전 방식으로 fallback
+            print("[DEBUG] fixed DOCX not found, falling back to txt_to_docx_bytes")
+            docx_bytes = txt_to_docx_bytes(fixed_text)
+
 
     # ===== 저장(S3 or LOCAL) & 응답 =====
     rendered_key = f"{RENDERED_PREFIX}/{doc_type}/{companySlug}/{jobId}/{fileId}.docx"
