@@ -43,6 +43,21 @@ export const useDraftStore = create<StoreState>((set, get) => ({
 
   // === 3. Actions (비즈니스 로직) ===
 
+  /** (이름 변경) '완전히 새로 작성하기' 버튼 전용 리셋 함수 */
+  startNewDraftSession: () => {
+    set({
+      // 사용자 설정(company, team 등)은 남기고,
+      // 문서 내용과 jobId만 초기화합니다.
+      jobId: null, // ⬅ 어차피 /review 가면 새로 받음
+      title: '',
+      recipient: '',
+      draft: ``,
+      fileUrl: null,
+      documentKey: null,
+      // ... (AI 결과 등 초기화) ...
+    });
+  },
+
   /** AI 결과 UI 업데이트 (시뮬레이션) */
   updateAiResults: () => {
     const randomScore = Math.floor(Math.random() * (98 - 85 + 1)) + 85;

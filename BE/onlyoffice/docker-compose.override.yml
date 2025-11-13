@@ -1,0 +1,16 @@
+version: '3.8'
+
+# docker-compose.override.yml
+# Development-specific overrides.
+# This file is automatically merged with docker-compose.yml when you run 'docker-compose up'.
+
+services:
+  onlyoffice:
+    ports:
+      - "8082:80"
+    env_file:
+      - ./.env
+    container_name: redocs-onlyoffice-engine-dev
+
+  # You can add other development-specific overrides here
+  # For example, mounting local source code for backend/frontend.

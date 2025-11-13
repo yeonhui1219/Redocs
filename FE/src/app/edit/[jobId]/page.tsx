@@ -37,47 +37,13 @@ export default function EditPage() {
       return;
     }
 
-    let didCancel = false; // Flag to prevent state updates on unmounted component
-
-    const fetchDocumentData = async () => {
-      setIsLoading(true); // Move this inside the async function
-      setError(null); // Clear previous errors
-
-      try {
-        // 예시: 2초 후 가짜 데이터를 반환하는 API 호출
-        await new Promise(resolve => setTimeout(resolve, 2000));
-
-        // 실제로는 fetch(`/api/documents/${jobId}`) 같은 형태가 될 것입니다.
-        const mockData = {
-          // 실제로는 OnlyOffice가 접근할 수 있는 문서 URL이어야 합니다.
-          fileUrl: `http://localhost:3000/sample.docx`,
-          // key는 OnlyOffice가 문서를 식별하는 고유한 값이어야 합니다.
-          key: jobId,
-          title: `문서 ${jobId}`,
-        };
-
-        if (!didCancel) { // Only update if component is still mounted
-          setUploadedFileInfo(mockData);
-          console.log("✅ 문서 정보 로드 완료:", mockData);
-        }
-      } catch (e) {
-        if (!didCancel) {
-          console.error("🔴 문서 정보 로드 실패:", e);
-          setError("문서 정보를 불러오는 데 실패했습니다.");
-        }
-      } finally {
-        if (!didCancel) {
-          setIsLoading(false); // Set loading to false after fetch completes
-        }
-      }
-    };
-
-    fetchDocumentData();
-
+    // jobId가 유효하면 로딩 상태를 유지하고 EditorPanel이 데이터를 로드하도록 합니다.
+    setIsLoading(false); // jobId가 있으면 로딩 완료로 간주
+    
     return () => {
-      didCancel = true; // Cleanup function sets flag to true
+      // 클린업 로직 (필요시 추가)
     };
-  }, [jobId, setUploadedFileInfo]);
+  }, [jobId]);
 
 
   // === Effect Hook (AI 결과 시뮬레이션) ===
