@@ -1,7 +1,5 @@
 // src/types/index.ts
 
-export type ViewMode = 'drafting' | 'reviewing' | 'editing';
-
 // AI 검토 결과 Diff 타입
 export interface AiDiff {
   input: string;
@@ -10,7 +8,7 @@ export interface AiDiff {
 
 // 스토어의 State 타입
 export interface DraftState {
-  viewMode: ViewMode;
+  jobId: string | null; // 문서 생성 잡 아이디
   docType: string;
   company: string;
   team: string;
@@ -35,7 +33,7 @@ export interface DraftState {
 
 // 스토어의 Actions 타입
 export interface DraftActions {
-  setViewMode: (mode: ViewMode) => void;
+  setJobId: (jobId: string | null) => void;
   setDocType: (type: string) => void;
   setCompany: (company: string) => void;
   setTeam: (team: string) => void;

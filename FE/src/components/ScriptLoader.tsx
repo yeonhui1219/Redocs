@@ -8,7 +8,7 @@ export default function ScriptLoader() {
 
   return (
     <Script
-      src="http://localhost:8080/web-apps/apps/api/documents/api.js"
+      src="http://localhost:8082/web-apps/apps/api/documents/api.js"
       strategy="afterInteractive"
       onLoad={() => {
         console.log('OnlyOffice API 스크립트 로드 완료');

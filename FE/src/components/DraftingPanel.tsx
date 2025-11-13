@@ -2,26 +2,23 @@
 "use client";
 
 import React, { useRef, useState } from "react";
+import { useRouter } from "next/navigation"; // 1. useRouter 임포트
 import { useDraftStore } from "@/store/draftStore";
 
 const QUICK_URL = "/api/fastapi/quick-process";
 
-type DraftingPanelProps = {
-  onStartReview?: (draftId: string) => void;
-};
-
-export default function DraftingPanel({ onStartReview }: DraftingPanelProps) {
+export default function DraftingPanel() {
+  const router = useRouter(); // 2. useRouter 인스턴스 생성
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [loading, setLoading] = useState(false);
 
   // Zustand 상태 불러오기
   const {
+    jobId,
     docType,
     setDocType,
     company,
     setCompany,
-    team,
-    setTeam,
     recipient,
     setRecipient,
     sender,
@@ -31,66 +28,77 @@ export default function DraftingPanel({ onStartReview }: DraftingPanelProps) {
     draft,
     setDraft,
     uploadedFileName,
-    setUploadedFileInfo,
+    setJobId, // 3. setJobId 추가
   } = useDraftStore();
 
   // === FastAPI 호출 ===
   const handleStartClick = async () => {
     if (!draft && !uploadedFileName)
       return alert("초안 또는 파일을 입력해주세요.");
-    setLoading(true);
+    if (!jobId)
+      return alert("jobId가 없습니다. /review 진입 시 생성 로직 확인해주세요.");
 
+    setLoading(true);
     const formData = new FormData();
 
-    formData.append("doc_type", docType === "공문" ? "news" : "report");
-    formData.append("companySlug", company || "default-company");
-    formData.append("subject", title || "테스트 문서 제목");
+    // ✅ 필수: jobId 추가
+    formData.append("jobId", jobId);
+
+    // ✅ doc_type: 백엔드 허용값으로 정확히 매핑
+    //   (아래는 예시. 실제 허용값에 맞춰 수정해줘)
+    const mapDocType = (v: string) => (v === "공문" ? "report" : "news");
+    formData.append("doc_type", mapDocType(docType));
+
+    // ✅ companySlug: 슬러그로 보내라고 하면 슬러그화 (예시)
+    const toSlug = (s: string) =>
+      (s || "default-company")
+        .trim()
+        .toLowerCase()
+        .replace(/\s+/g, "-")
+        .replace(/[^a-z0-9-]/g, "");
+    // ✅ companySlug: 회사명 그대로 넘김 (폴더명으로 사용)
+    formData.append("companySlug", company || "");
+    formData.append("subject", title || "");
     formData.append("receiver", recipient || "");
     formData.append("sender", sender || "");
     formData.append("body", draft || "");
-    formData.append("final_base_key", "final/base_public_v5.json");
-    formData.append("want_presigned", "false");
 
-    // 파일이 선택된 경우 추가
+    // 선택값들
+    formData.append("final_base_key", "final/base_public_v5.json");
+    formData.append("want_presigned", "false"); // 문자열로 보내도 FastAPI가 True/False 파싱하는지 확인 필요
+
     const file = fileInputRef.current?.files?.[0];
     if (file) formData.append("draft_file", file);
 
     try {
-      console.log("📤 FastAPI 요청 전송...");
-      const res = await fetch(QUICK_URL, {
-        method: "POST",
-        body: formData,
-      });
+      const res = await fetch(QUICK_URL, { method: "POST", body: formData });
 
+      // 디버깅: 422면 상세 메세지 출력해 원인 확인
       if (!res.ok) {
         const errText = await res.text();
+        console.error("❌ FastAPI 응답 원문:", errText);
         throw new Error(`FastAPI 요청 실패 (${res.status}): ${errText}`);
       }
-
       const data = await res.json();
       console.log("✅ FastAPI 응답:", data);
 
-      // 서버에서 받은 draftId 사용 가능
-      const draftId = data.jobId || crypto.randomUUID();
-      alert(`초안 생성 완료!\nJob ID: ${draftId}`);
-
-      // ✅ 콜백 우선 호출
-      if (onStartReview) onStartReview(draftId);
-      else useDraftStore.setState({ viewMode: "reviewing" });
-    } catch (error) {
-      console.error("❌ FastAPI 오류:", error);
+      const draftId = data.jobId || jobId; // 응답에 jobId가 오면 사용, 없으면 기존 jobId 유지
+      setJobId(draftId);
+      router.push(`/edit/${draftId}`);
+    } catch (e) {
+      console.error("❌ FastAPI 오류:", e);
       alert("초안 생성 중 오류가 발생했습니다.");
     } finally {
       setLoading(false);
     }
   };
-
-  // 파일 업로드 핸들러 (FastAPI에서도 파일 받으니 OnlyOffice용 삭제 가능)
+  // 파일 업로드 핸들러
   const handleFileUploadClick = () => fileInputRef.current?.click();
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      setUploadedFileInfo({ fileUrl: "", key: "", title: file.name });
+      // 파일 이름만 상태에 반영 (파일 자체는 handleStartClick에서 전송)
+      useDraftStore.setState({ uploadedFileName: file.name });
       console.log("📄 선택된 파일:", file.name);
     }
   };
@@ -116,29 +124,22 @@ export default function DraftingPanel({ onStartReview }: DraftingPanelProps) {
               className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-2 focus:ring-blue-500"
             >
               <option>공문</option>
-              <option>보고서</option>
+              <option>보도자료</option>
             </select>
           </div>
 
           {/* 조직 */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              조직
+              회사
             </label>
             <div className="flex space-x-2">
               <input
                 type="text"
                 value={company}
                 onChange={(e) => setCompany(e.target.value)}
-                className="w-1/2 px-3 py-2 border border-gray-300 rounded-md"
+                className="w-full px-3 py-2 border border-gray-300 rounded-md"
                 placeholder="회사명"
-              />
-              <input
-                type="text"
-                value={team}
-                onChange={(e) => setTeam(e.target.value)}
-                className="w-1/2 px-3 py-2 border border-gray-300 rounded-md"
-                placeholder="팀명"
               />
             </div>
           </div>

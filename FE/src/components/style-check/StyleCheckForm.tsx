@@ -5,8 +5,10 @@ import { SlidersHorizontal, RotateCcw, Save } from "lucide-react";
 
 export default function StyleCheckForm({
   company,
-  fontFamily,
-  fontSize,
+  titleFont,
+  bodyFont,
+  titleSizePt,
+  bodySizePt,
   indent,
   lineHeight,
   listStyle,
@@ -14,8 +16,10 @@ export default function StyleCheckForm({
 }: StyleCheckFormProps) {
   const [form, setForm] = useState<StyleCheckFormProps>({
     company: company ?? "",
-    fontFamily: fontFamily ?? "",
-    fontSize: fontSize ?? "",
+    titleFont: titleFont ?? "",
+    bodyFont: bodyFont ?? "",
+    titleSizePt: titleSizePt ?? "",
+    bodySizePt: bodySizePt ?? "",
     indent: indent ?? "",
     lineHeight: lineHeight ?? "",
     listStyle: listStyle ?? "",
@@ -25,7 +29,7 @@ export default function StyleCheckForm({
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
 
-    if (["fontSize", "indent", "lineHeight"].includes(name)) {
+    if (["titleSizePt", "bodySizePt", "indent", "lineHeight"].includes(name)) {
       const next =
         value === "" ? "" : isNaN(Number(value)) ? "" : Number(value);
       setForm((prev) => ({ ...prev, [name]: next }));
@@ -38,8 +42,10 @@ export default function StyleCheckForm({
   const handleReset = () => {
     setForm({
       company: "",
-      fontFamily: "",
-      fontSize: "",
+      titleFont: "",
+      bodyFont: "",
+      titleSizePt: "",
+      bodySizePt: "",
       indent: "",
       lineHeight: "",
       listStyle: "",
@@ -84,27 +90,27 @@ export default function StyleCheckForm({
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label htmlFor="fontFamily" className={labelCls}>
+            <label htmlFor="titleFont" className={labelCls}>
               글씨체(Font)
             </label>
             <input
-              id="fontFamily"
-              name="fontFamily"
-              value={form.fontFamily}
+              id="titleFont"
+              name="titleFont"
+              value={form.titleFont}
               onChange={handleChange}
               className={inputCls}
             />
           </div>
           <div>
-            <label htmlFor="fontSize" className={labelCls}>
+            <label htmlFor="titleSizePt" className={labelCls}>
               크기(pt)
             </label>
             <input
-              id="fontSize"
-              name="fontSize"
+              id="titleSizePt"
+              name="titleSizePt"
               type="number"
               step="0.5"
-              value={form.fontSize as number | ""}
+              value={form.titleSizePt as number | ""}
               onChange={handleChange}
               className={inputCls}
             />

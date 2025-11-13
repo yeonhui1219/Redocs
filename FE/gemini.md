@@ -40,8 +40,12 @@
 ├── src/
 │   ├── api/             # API 연동 함수
 │   ├── app/             # Next.js 라우팅 및 핵심 페이지
-│   │   ├── layout.tsx   # 전역 레이아웃
-│   │   └── page.tsx     # 메인 페이지
+│   │   ├── review/      # 초안 작성 페이지
+│   │   │   └── page.tsx
+│   │   ├── edit/        # 문서 수정 페이지
+│   │   │   └── [jobId]/
+│   │   │       └── page.tsx
+│   │   └── layout.tsx   # 전역 레이아웃
 │   ├── assets/          # 빌드 과정에 포함되는 에셋
 │   ├── components/      # 재사용 가능한 React 컴포넌트
 │   ├── hooks/           # 커스텀 React 훅
@@ -84,13 +88,14 @@
 
 ## 5. 핵심 파일 (Core Files)
 
-- `src/app/page.tsx`: 애플리케이션의 메인 페이지 컴포넌트. 전체적인 레이아웃을 담당하며, 핵심 기능은 `DraftingPanel`과 `EditorPanel`에 위임합니다.
+- `src/app/review/page.tsx`: 문서 초안 작성을 시작하는 진입점 페이지입니다. `DraftingPanel`을 렌더링합니다.
+- `src/app/edit/[jobId]/page.tsx`: 문서 수정 및 AI 검토를 수행하는 동적 페이지입니다. `jobId`를 기반으로 문서를 로드하며, `EditorPanel`과 `CorrectionPanel`을 포함합니다.
 - `src/app/layout.tsx`: 모든 페이지에 공통으로 적용되는 최상위 레이아웃입니다.
-- `src/store/draftStore.ts`: Zustand를 사용한 전역 상태 관리 파일입니다. 문서 초안, AI 결과 등 핵심 상태를 다룹니다.
+- `src/store/draftStore.ts`: Zustand를 사용한 전역 상태 관리 파일입니다. 기존의 `viewMode` 상태를 제거하고, `jobId`를 추가하여 라우팅 기반의 상태 전환을 지원합니다.
 - `src/components/`: 모든 주요 UI 컴포넌트가 이곳에 위치합니다.
-  - `DraftingPanel.tsx`: 초기 문서 작성 및 파일 업로드 화면
-  - `EditorPanel.tsx`: `@onlyoffice/document-editor-react` 래퍼 컴포넌트를 사용하여 OnlyOffice 에디터를 렌더링하고, 관련 설정 및 JWT 토큰 요청을 모두 처리하는 핵심 컴포넌트입니다.
-  - `CorrectionPanel.tsx`: AI 교정 제안 화면
+  - `DraftingPanel.tsx`: 초기 문서 작성 및 파일 업로드 화면. API를 호출하여 `jobId`를 받고, 수정 페이지로 이동시키는 역할도 담당합니다.
+  - `EditorPanel.tsx`: `edit` 페이지 내에서 OnlyOffice 에디터를 렌더링하고, 관련 설정 및 JWT 토큰 요청을 모두 처리하는 핵심 컴포넌트입니다.
+  - `CorrectionPanel.tsx`: AI 교정 제안 화면.
 - `tailwind.config.ts` (또는 `postcss.config.mjs`): Tailwind CSS의 테마, 플러그인 등을 설정합니다. (현재 프로젝트는 `postcss.config.mjs`를 통해 연동)
 
 ## 6. 금지 사항 (Prohibited Items)
@@ -102,6 +107,15 @@
 - **임의의 CSS 작성 지양**: 가급적 Tailwind CSS 유틸리티 클래스를 사용하고, 필요한 경우에만 `globals.css`에 최소한의 CSS를 추가하세요.
 
 ## 7. 변경 내역 (Changelog)
+
+- **2025-11-12**: 아키텍처 리팩토링 (상태 기반 → 라우팅 기반)
+  - **문제**: 단일 페이지 내에서 `viewMode` 상태(`drafting`, `editing`, `reviewing`)를 전환하는 방식은 상태 관리가 복잡하고, 컴포넌트 생명주기 문제로 인해 "Api not available"과 같은 경쟁 상태(race condition) 오류를 유발할 가능성이 높음.
+  - **해결**: Next.js의 라우팅 기능을 활용하여 페이지별로 역할을 명확히 분리하는 근본적인 아키텍처 개선을 진행.
+    1.  **`edit/[jobId]/page.tsx` 신설**: 문서 편집 및 검토 전용 동적 페이지를 생성. `EditorPanel`과 `CorrectionPanel`이 이 페이지에서 렌더링됨.
+    2.  **`review/page.tsx` 단순화**: 기존 `review` 페이지를 초안 작성 전용 페이지로 변경하고, `DraftingPanel`만 렌더링하도록 단순화.
+    3.  **`DraftingPanel.tsx` 로직 변경**: '초안 생성' 버튼 클릭 시, API를 호출하여 `jobId`를 받은 후 `/edit/[jobId]` 경로로 페이지를 이동시키는 로직으로 변경.
+    4.  **`draftStore.ts` 리팩토링**: 더 이상 필요 없는 `viewMode` 상태를 제거하고, `jobId` 상태를 추가하여 새로운 라우팅 기반 흐름을 지원.
+  - **결과**: 페이지별 책임이 명확해지고, 상태 관리가 단순해졌으며, 컴포넌트 생명주기 문제가 해결되어 더 안정적이고 확장 가능한 구조로 개선됨.
 
 - **2025-11-04**: `layout.tsx` 구조 리팩토링 및 `metadata` 내보내기 오류 해결
   - **문제**: `'use client'`가 적용된 `layout.tsx`에서 `metadata`를 내보내려 할 때 Next.js 빌드 오류 발생.
@@ -160,108 +174,39 @@
     2. **`layout.tsx`**: `next/script`의 `onLoad` 콜백을 사용하여 스크립트 로드가 완료되면 `isScriptLoaded` 상태를 `true`로 설정하도록 수정했습니다. 이를 위해 `layout.tsx`를 클라이언트 컴포넌트(`'use client'`)로 전환했습니다.
     3. **`page.tsx`**: 편집기 초기화 `useEffect` 훅이 `isScriptLoaded`가 `true`일 때만 실행되도록 조건을 추가하여, 스크립트가 완전히 로드된 후에만 편집기를 생성하도록 보장했습니다.
 
-## 8. 배포 가이드 (Deployment Guide)
+## 8. 서버 배포 가이드 (Deployment Checklist)
 
-실제 서비스 환경(`k13e109.p.ssafy.io`)에 배포할 때 필요한 주요 변경 사항입니다.
+로컬 테스트 환경에서 실제 서버(`k13e109.p.ssafy.io`)로 배포할 때, 프론트엔드에서 변경해야 할 URL 주소 목록입니다.
 
-### 1. 프론트엔드 주소 변경
+### 1. `FE/src/components/ScriptLoader.tsx`
 
-- **대상 파일**: `src/components/EditorPanel.tsx`, `src/components/ScriptLoader.tsx`
-- **도메인**: 모든 `localhost` 주소는 실제 서비스 도메인(예: `k13e109.p.ssafy.io`) 기반의 주소로 변경되어야 합니다.
+- **무엇을**: OnlyOffice 엔진의 `api.js` 스크립트를 불러오는 주소입니다.
+- **로컬 주소**: `http://localhost:8082/web-apps/apps/api/documents/api.js`
+- **서버 주소**: `http://k13e109.p.ssafy.io/onlyoffice/web-apps/apps/api/documents/api.js`
 
-#### `src/components/EditorPanel.tsx`
+### 2. `FE/src/components/EditorPanel.tsx`
 
-`EditorPanel.tsx` 내부에서 OnlyOffice 설정을 담당하므로, 두 개의 주요 주소를 변경해야 합니다.
+- **무엇을**: OnlyOffice 에디터 자체의 서버 주소입니다.
+- **로컬 주소**: `http://localhost:8082`
+- **서버 주소**: `http://k13e109.p.ssafy.io/onlyoffice/`
 
-1.  **`documentServerUrl` 변경**:
-    -   **기존 (로컬)**: `http://localhost:8080`
-    -   **변경 (배포)**: `http://k13e109.p.ssafy.io/onlyoffice/`
-        ```jsx
-        <DocumentEditor
-          documentServerUrl="http://k13e109.p.ssafy.io/onlyoffice/"
-          // ... other props
-        />
-        ```
+---
 
-2.  **`callbackUrl` 변경**:
-    -   **기존 (로컬)**: `http://host.docker.internal:3000/api/onlyoffice/callback`
-    -   **변경 (배포)**: `http://k13e109.p.ssafy.io/api/onlyoffice/callback`
-        ```typescript
-        const baseConfig = {
-            // ...
-            editorConfig: {
-                callbackUrl: "http://k13e109.p.ssafy.io/api/onlyoffice/callback",
-                // ...
-            },
-        };
-        ```
+- **무엇을**: JWT 토큰을 요청하는 백엔드 API 주소입니다.
+- **로컬 주소**: `http://localhost:8081/api/generate-token`
+- **서버 주소**: `http://k13e109.p.ssafy.io/api/generate-token`
 
-#### `src/components/ScriptLoader.tsx`
+---
 
-1.  **OnlyOffice API 스크립트 주소 변경**:
-    -   **기존 (로컬)**: `http://localhost:8080/.../api.js`
-    -   **변경 (배포)**: `http://k13e109.p.ssafy.io/onlyoffice/web-apps/apps/api/documents/api.js`
-        ```jsx
-        <Script src="http://k13e109.p.ssafy.io/onlyoffice/web-apps/apps/api/documents/api.js" ... />
-        ```
+- **무엇을**: 문서 저장 시 OnlyOffice가 호출할 백엔드의 콜백 주소입니다.
+- **로컬 주소**: (현재 코드에서는 `EditorPanel.tsx`에 하드코딩 되어있지 않으나, 만약 있다면) `http://host.docker.internal:8081/api/onlyoffice/callback`
+- **서버 주소**: `http://k13e109.p.ssafy.io/api/onlyoffice/callback`
 
-### 2. OnlyOffice Docker 실행 명령어 (배포용)
+### 3. `FE/src/components/DraftingPanel.tsx`
 
-- `DOC_SERVER_ALLOW_PRIVATE_IP_ADDRESS` 옵션은 Nginx가 프록시 역할을 하므로 더 이상 필요하지 않습니다.
-- `JWT_SECRET`은 실제 프로덕션 환경에 맞는 강력한 비밀 키로 변경해야 합니다.
+- **무엇을**: 파일 업로드를 요청하는 백엔드 API 주소입니다.
+- **로컬 주소**: `http://localhost:8081/api/upload`
+- **서버 주소**: `http://k13e109.p.ssafy.io/api/upload`
 
-#### 기본 명령어
-```bash
-docker run -i -t -d -p 8080:80 \
-  -e JWT_ENABLED=true \
-  -e JWT_SECRET=my-production-secret-key \
-  --restart=always onlyoffice/documentserver
-```
-
-#### 한글 폰트 적용 명령어 (Dockerfile 방식)
-
-로컬 폰트 폴더 마운트(`-v` 옵션) 방식이 불안정한 경우, 폰트를 포함한 커스텀 Docker 이미지를 직접 빌드하는 것이 가장 확실한 방법입니다.
-
-1.  **`Dockerfile` 생성**:
-    프로젝트 루트(`FE` 폴더)에 `Dockerfile`이라는 이름의 파일을 생성하고 아래 내용을 추가합니다.
-
-    ```dockerfile
-    FROM onlyoffice/documentserver
-
-    # my-fonts 폴더를 이미지 안으로 복사
-    COPY my-fonts/ /usr/share/fonts/my-fonts/
-
-    # 폰트 캐시를 업데이트하고 서비스를 재시작
-    RUN documentserver-generate-allfonts.sh
-    ```
-
-2.  **커스텀 이미지 빌드**:
-    `FE` 폴더에서 아래 명령어를 실행하여 `my-onlyoffice-fonts`라는 이름의 새 이미지를 빌드합니다. (`my-fonts` 폴더와 `Dockerfile`이 같은 위치에 있어야 합니다.)
-
-    ```bash
-    docker build -t my-onlyoffice-fonts .
-    ```
-
-3.  **빌드된 이미지로 컨테이너 실행**:
-    이제 `-v` 옵션 없이, 새로 만든 이미지 이름으로 컨테이너를 실행합니다.
-
-    ```bash
-    docker run -i -t -d -p 8080:80 \
-      -e JWT_ENABLED=true \
-      -e JWT_SECRET=my-production-secret-key \
-      --restart=always my-onlyoffice-fonts
-    ```
-    이 방식은 폰트가 이미지에 포함되어 있으므로, 컨테이너를 새로 실행할 때마다 폰트 캐시를 갱신할 필요가 없습니다.
-
-### 3. 새로운 글꼴 추가 시
-
-`my-fonts` 폴더에 새로운 글꼴 파일(.ttf, .otf 등)을 추가한 경우, 변경 사항을 적용하려면 커스텀 이미지를 다시 빌드해야 합니다.
-
-1.  **새 글꼴 파일 추가**: 로컬의 `my-fonts` 폴더에 새 글꼴 파일을 복사합니다.
-2.  **이미지 재빌드**:
-    ```bash
-    docker build -t my-onlyoffice-fonts .
-    ```
-3.  **기존 컨테이너 중지/삭제 후 새 이미지로 재실행**: 위 3단계의 `docker run` 명령어를 다시 실행하여 새 컨테이너를 시작합니다.
-4.  **브라우저 새로고침**: 웹 브라우저에서 OnlyOffice 편집기 페이지를 강제로 새로고침(`Ctrl + Shift + R`)하여 변경 사항을 적용합니다.
+**참고**: 위 서버 주소들은 `integration_plan.md`에 정의된 Nginx 리버스 프록시 설정을 기반으로 합니다.
     ```
