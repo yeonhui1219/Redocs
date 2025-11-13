@@ -107,5 +107,27 @@ docker-compose up -d --build onlyoffice
 docker-compose down
 
 # 컨테이너를 새로 시작 (필요 시 이미지를 다시 빌드)
+
 docker-compose up -d
+
 ```
+
+
+
+7. FE Code Refactoring and Bug Fixes
+
+[x] `FE/src/components/CorrectionPanel.tsx` 수정:
+
+    [x] "초안 재작성" 버튼의 `onClick` 핸들러를 `/review`로 네비게이션하도록 변경.
+
+[x] Build Error Fixes:
+
+    [x] `FE/src/utils/onlyofficeStream.ts`: `OnlyOfficeReadyData` 인터페이스의 `title` 속성을 선택적으로 변경.
+
+    [x] `FE/src/store/draftStore.ts`: 중복된 `setJobId` 정의 제거.
+
+    [x] `FE/src/components/style-check/StyleCheckForm.tsx`: `StyleCheckFormProps`의 올바른 속성을 사용하도록 버그 수정.
+
+[x] Dummy Data Removal:
+
+    [x] `FE/src/app/edit/[jobId]/page.tsx`: 더미 데이터 로직 제거.

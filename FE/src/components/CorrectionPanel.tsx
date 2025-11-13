@@ -2,7 +2,6 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useRouter } from 'next/navigation'; // useRouter 임포트
 import { useDraftStore } from '@/store/draftStore';
 import CorrectionModal from './CorrectionModal';
 
@@ -20,7 +19,6 @@ interface CorrectionStats {
 }
 
 export default function CorrectionPanel() {
-  const router = useRouter(); // useRouter 인스턴스 생성
   const {
     score,
     summary,
@@ -77,7 +75,6 @@ export default function CorrectionPanel() {
       // GetSelectedText는 콜백 기반이므로 Promise로 감싸 비동기 처리를 합니다.
       const selectedText = await new Promise<string>((resolve, reject) => {
         try {
-          // @ts-ignore
           docEditor.getOfficeJsApi().GetSelectedText({
             callback: (text: string) => {
               resolve(text);
@@ -109,7 +106,6 @@ export default function CorrectionPanel() {
       const { corrected_sentence } = await response.json();
 
       // 3. 교정된 텍스트로 원본 텍스트를 교체합니다.
-      // @ts-ignore
       docEditor.getOfficeJsApi().SearchAndReplace({
         searchString: selectedText,
         replaceString: corrected_sentence,
@@ -131,9 +127,6 @@ export default function CorrectionPanel() {
         <h2 className="text-xl font-bold text-gray-800 whitespace-nowrap">AI 교정 내용</h2>
         <div className='flex gap-2'>
           {/* ------------------ */}
-          <button onClick={() => router.push('/review')} className="px-4 py-2 bg-yellow-600 text-white text-sm font-medium rounded-md shadow-sm hover:bg-yellow-700 whitespace-nowrap">
-            초안 재작성
-          </button>
           <button onClick={handleOpenModal} className="px-4 py-2 bg-green-600 text-white text-sm font-medium rounded-md shadow-sm hover:bg-green-700 whitespace-nowrap">
             리포트 보기
           </button>
