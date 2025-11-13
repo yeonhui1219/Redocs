@@ -9,7 +9,5 @@ services:
     container_name: redocs-onlyoffice-engine-prod
     volumes:
       # 🚨 실제 서버에 폰트가 저장된 절대 경로를 사용해야 합니다.
-      - /home/ubuntu/redocs/fonts:/usr/share/fonts/my-fonts:ro
-      # 🚨 실제 서버에 플러그인이 저장된 절대 경로를 사용해야 합니다.
-      - /home/ubuntu/redocs/plugins:/var/www/onlyoffice/documentserver/web-apps/apps/api/documents/plugins:ro
-
+      - /home/ubuntu/onlyoffice/fonts:/usr/share/fonts/my-fonts:ro
+      - /home/ubuntu/onlyoffice/plugins:/var/www/onlyoffice/documentserver/web-apps/apps/api/documents/plugins:ro
