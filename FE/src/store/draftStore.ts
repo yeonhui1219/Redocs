@@ -5,6 +5,7 @@ type StoreState = DraftState & DraftActions;
 
 export const useDraftStore = create<StoreState>((set, get) => ({
   // === 1. State ===
+  jobId: null, // ⬅️ "현재" 작업 세션의 ID
   viewMode: 'drafting',
   docType: '공문',
   company: '회사 A',
@@ -41,7 +42,27 @@ export const useDraftStore = create<StoreState>((set, get) => ({
   setScriptLoaded: (isLoaded) => set({ isScriptLoaded: isLoaded }),
   setDocEditor: (editor) => set({ docEditor: editor }),
 
+  /** (수정) jobId만 업데이트합니다. 다른 데이터는 절대 건드리지 않습니다. */
+  setJobId: (jobId: string) => {
+    set({ jobId: jobId });
+  },
+
   // === 3. Actions (비즈니스 로직) ===
+
+  /** (이름 변경) '완전히 새로 작성하기' 버튼 전용 리셋 함수 */
+  startNewDraftSession: () => {
+    set({
+      // 사용자 설정(company, team 등)은 남기고,
+      // 문서 내용과 jobId만 초기화합니다.
+      jobId: null, // ⬅ 어차피 /review 가면 새로 받음
+      title: '',
+      recipient: '',
+      draft: ``,
+      fileUrl: null,
+      documentKey: null,
+      // ... (AI 결과 등 초기화) ...
+    });
+  },
 
   /** AI 결과 UI 업데이트 (시뮬레이션) */
   updateAiResults: () => {

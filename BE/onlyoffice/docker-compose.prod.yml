@@ -1,31 +1,21 @@
 version: '3.8'
 
-# [서버 배포용] docker-compose.prod.yml
+# docker-compose.prod.yml
+# Production-specific overrides.
+# Usage: docker-compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 
 services:
   onlyoffice:
-    image: onlyoffice/documentserver
-    container_name: redocs-onlyoffice-engine-prod # 서버용 컨테이너 이름
-    restart: always
-    ports:
-      - "8082:80"
-    environment:
-      # 🚨 실제 서버에서는 .env 파일 대신, CI/CD나 실행 스크립트를 통해 환경변수를 직접 주입합니다.
-      - JWT_ENABLED=true
-      - JWT_SECRET=${JWT_SECRET}
-      - DOC_SERVER_ALLOW_PRIVATE_IP_ADDRESS=true
+    container_name: redocs-onlyoffice-engine-prod
     volumes:
       # 🚨 실제 서버에 폰트가 저장된 절대 경로를 사용해야 합니다.
       - /home/ubuntu/redocs/fonts:/usr/share/fonts/my-fonts:ro
-      - onlyoffice_data_prod:/var/www/onlyoffice/Data
-      - onlyoffice_logs_prod:/var/log/onlyoffice
-    networks:
-      - redocs_network
 
-networks:
-  redocs_network:
-    driver: bridge
-
-volumes:
-  onlyoffice_data_prod:
-  onlyoffice_logs_prod:
+  nginx:
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf
+      - /etc/letsencrypt/live/redocs.co.kr/fullchain.pem:/etc/ssl/fullchain.pem
+      - /etc/letsencrypt/live/redocs.co.kr/privkey.pem:/etc/ssl/privkey.pem

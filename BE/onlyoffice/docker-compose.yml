@@ -1,0 +1,62 @@
+version: '3.8'
+
+# Base docker-compose.yml
+# Contains all services without environment-specific configurations.
+
+networks:
+  redocs-net:
+    driver: bridge
+
+volumes:
+  onlyoffice_data:
+  onlyoffice_logs:
+
+services:
+  frontend:
+    image: your-frontend-image:latest # TODO: Replace with your actual frontend image
+    restart: always
+    networks:
+      - redocs-net
+
+  backend:
+    image: your-backend-image:latest # TODO: Replace with your actual backend image
+    restart: always
+    networks:
+      - redocs-net
+
+  ai:
+    image: your-ai-image:latest # TODO: Replace with your actual AI image
+    restart: always
+    networks:
+      - redocs-net
+
+  onlyoffice:
+    image: onlyoffice/documentserver
+    container_name: redocs-onlyoffice-engine
+    restart: always
+    environment:
+      - JWT_ENABLED=true
+      - JWT_SECRET=${JWT_SECRET}
+      - DOC_SERVER_ALLOW_PRIVATE_IP_ADDRESS=true
+    volumes:
+      - onlyoffice_data:/var/www/onlyoffice/Data
+      - onlyoffice_logs:/var/log/onlyoffice
+    networks:
+      - redocs-net
+
+  jenkins:
+    image: jenkins/jenkins:lts # TODO: Or your custom Jenkins image
+    restart: always
+    networks:
+      - redocs-net
+
+  nginx:
+    image: nginx:latest
+    networks:
+      - redocs-net
+    depends_on:
+      - frontend
+      - backend
+      - ai
+      - onlyoffice
+      - jenkins
