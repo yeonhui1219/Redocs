@@ -45,6 +45,8 @@ def check_chunk(chunk: str):
             "model": "gpt-4o-mini", 
             "messages": messages,
             "max_completion_tokens": 512,  # reasoning 토큰 여유 줌
+            "temperature": 0.0,  # 🔒 결정적 응답 고정
+            "top_p": 1.0
         },
     )
 
@@ -57,6 +59,17 @@ def check_chunk(chunk: str):
         .get("message", {})
         .get("content", "")
     )
+    
+    try:
+        while isinstance(content, str):
+            content = json.loads(content)
+        if isinstance(content, dict):
+            # dict이면 보기 좋게 정렬된 문자열로 변환
+            content = json.dumps(content, ensure_ascii=False, indent=2)
+    except Exception:
+        if isinstance(content, str):
+            content = content.replace("\\n", "\n")
+
     return content
 
 
