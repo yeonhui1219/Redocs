@@ -4,15 +4,16 @@ from pathlib import Path
 from typing import Optional, List, Tuple
 from dataclasses import dataclass
 from base64 import b64decode
-from collections import defaultdict  # ⬅️ 섹션 어댑터용
+from collections import defaultdict
 
 # ===== 3rd-party =====
-from fastapi import FastAPI, UploadFile, File, Form, HTTPException
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Request
 from pydantic import BaseModel
 from dotenv import load_dotenv
 import boto3
 from botocore.config import Config
 from botocore.exceptions import ClientError
+import requests  # 콜백용
 
 # python-docx
 from docx import Document
@@ -38,10 +39,12 @@ AWS_REGION = os.getenv("AWS_REGION", "ap-northeast-2")
 S3_BUCKET  = os.getenv("S3_BUCKET", "e109-redocs")
 FINAL_PREFIX    = os.getenv("S3_PREFIX_FINAL", "final")
 RENDERED_PREFIX = os.getenv("S3_PREFIX_RENDERED", "rendered")
-# ✅ 베이스 규칙 S3 경로를 환경변수로 지정 (없으면 기본 v5)
+# 베이스 규칙 S3 경로 (없으면 기본 v5)
 FINAL_BASE_KEY_DEFAULT = os.getenv("FINAL_BASE_RULE_KEY", "final/base_public_v5.json")
 
 LOCAL_MODE = os.getenv("LOCAL_MODE", "false").lower() == "true"
+# 콜백 URL 베이스: https://.../api/jobs
+JOBS_READY_BASE = os.getenv("JOBS_READY_BASE", "https://redocs.co.kr/api/jobs")
 
 # ===== ai-doc-checker 경로 탐색 =====
 def detect_aidc_home() -> Path:
@@ -63,7 +66,7 @@ AIDC_HOME  = detect_aidc_home()
 RULE_DIR   = AIDC_HOME / "data" / "rules"
 OUTPUT_DIR = AIDC_HOME / "output"
 
-# ✅ workspace를 AIDC_HOME 기반으로 변경 (쓰기 가능 경로)
+# workspace (쓰기 가능 경로)
 WS_ROOT    = Path(os.getenv("WS_ROOT", str(AIDC_HOME)))
 WS_RULE_DIR = WS_ROOT / "data" / "rules"
 WS_INDEX    = WS_ROOT / "index"
@@ -175,10 +178,8 @@ def deep_merge(base: dict, override: dict) -> dict:
 # === 섹션리스트 → 트리(dict) 어댑터 =========================
 def sections_to_tree(rows: List[dict]) -> dict:
     """
-    [ {section:"a-b-c", content:"..."}, ... ] 형태를
-    {"a": {"b": {"c": "..."}}} 트리로 변환.
-    'key-1', 'key-2'처럼 인덱스가 붙은 항목은 배열로 수집.
-    줄바꿈이 포함된 content는 list로 변환.
+    [ {section:"a-b-c", content:"..."}, ... ] → {"a":{"b":{"c":...}}}
+    'key-1'처럼 인덱스가 붙은 항목은 배열로 수집. 줄바꿈이 포함된 content는 list로 변환.
     """
     root: dict = {}
 
@@ -188,7 +189,6 @@ def sections_to_tree(rows: List[dict]) -> dict:
         idx = int(m.group(2)) if m else None
         key = m.group(1) if m else key
 
-        # leaf
         if len(path) == 1:
             val = value.split("\n") if "\n" in value else value
             if idx is None:
@@ -199,7 +199,6 @@ def sections_to_tree(rows: List[dict]) -> dict:
                 d[key] = lst
             return
 
-        # descend
         nxt = d.setdefault(key, {})
         set_path(nxt, path[1:], value)
 
@@ -228,11 +227,11 @@ def compile_sections_markdown(rows: List[dict], out_dir: Path):
 # === 섹션형 → 인덱싱 가능한 {"rules":[...]} 자동 변환 =======
 def coerce_to_indexable_rules(doc: dict) -> dict:
     """
-    base_public_v5 같은 섹션형 JSON을 RAG 인덱서가 읽는 {"rules":[...]} 스키마로 변환.
+    섹션형 JSON을 인덱서가 읽는 {"rules":[...]} 스키마로 변환.
     이미 rules가 있으면 그대로 통과.
     """
     if isinstance(doc.get("rules"), list) and doc["rules"]:
-        return doc  # 이미 규칙 배열이 있으면 그대로 사용
+        return doc
 
     out = {
         "system_prompt": "너는 한국어 공문서 문체·형식 교정 전문가다. 의미/수치/사실은 유지하고, 맞춤법·띄어쓰기·종결어미·표기만 최소 수정하라.",
@@ -263,27 +262,29 @@ def coerce_to_indexable_rules(doc: dict) -> dict:
             "category": "style"
         })
 
-    # endings forbidden
-    ends = w.get("endings") or {}
-    forb = (ends.get("forbidden") or {})
-    forb_all = (forb.get("imperative") or []) + (forb.get("assertive") or [])
-    if forb_all:
-        out["rules"].append({
-            "title": "금지 종결/표현",
-            "rule": "명령형·단정형·추측형 어미 및 금지 표현을 사용하지 않는다.",
-            "suggestion": f"피해야 할 예: {', '.join(forb_all[:8])}",
-            "category": "style"
-        })
+    # orthography(list/dict/str) 안전 처리
+    ort_raw = (w.get("orthography") or {})
+    if isinstance(ort_raw, dict):
+        ort_rules = ort_raw.get("rules", [])
+    elif isinstance(ort_raw, list):
+        ort_rules = ort_raw
+    else:
+        ort_rules = []
 
-    # orthography
-    ort = (w.get("orthography") or {})
-    for r in ort.get("rules", []):
-        out["rules"].append({
-            "title": f"띄어쓰기: {r.get('category','')}",
-            "rule": r.get("rule",""),
-            "suggestion": "예시를 참고해 동일 패턴을 적용한다.",
-            "category": "orthography"
-        })
+    for r in ort_rules:
+        if isinstance(r, dict):
+            cat = r.get("category", "") or r.get("name", "")
+            rule_txt = r.get("rule") or r.get("desc") or r.get("description") or ""
+        else:
+            cat = ""
+            rule_txt = str(r)
+        if rule_txt:
+            out["rules"].append({
+                "title": f"띄어쓰기: {cat}".rstrip(": "),
+                "rule": rule_txt,
+                "suggestion": "예시를 참고해 동일 패턴을 적용한다.",
+                "category": "orthography"
+            })
 
     # punctuation
     punc = (doc.get("punctuation") or {})
@@ -340,8 +341,6 @@ def coerce_to_indexable_rules(doc: dict) -> dict:
 # === JSON → Markdown 덤프(인덱서용 md 생성) ===============
 def _md_from_rules_json(rules_json: dict) -> str:
     lines = []
-
-    # Header
     meta = rules_json.get("metadata", {})
     title = meta.get("title", "Compiled Rules")
     version = meta.get("version", "")
@@ -354,7 +353,6 @@ def _md_from_rules_json(rules_json: dict) -> str:
         lines.append(f"> {meta['description']}")
     lines.append("")
 
-    # rules[]
     rules = rules_json.get("rules", [])
     if isinstance(rules, list) and rules:
         lines.append(f"## 규칙 목록 ({len(rules)}개)")
@@ -378,7 +376,6 @@ def _md_from_rules_json(rules_json: dict) -> str:
         lines.append("본 문서는 섹션 기반 규칙(JSON 섹션)을 인덱싱합니다.")
         lines.append("")
 
-    # helper
     def add_section(title, obj):
         if not obj:
             return
@@ -403,7 +400,6 @@ def _md_from_rules_json(rules_json: dict) -> str:
             lines.append(f"- {obj}")
             lines.append("")
 
-    # unfold major sections
     doc = rules_json
     add_section("문서 구조(layout)", doc.get("layout"))
     add_section("번호/기호(numbering)", doc.get("numbering"))
@@ -428,23 +424,23 @@ def _md_from_rules_json(rules_json: dict) -> str:
     return "\n".join(lines)
 
 def dump_compiled_markdown(rules_json: dict, org: str = "default"):
-    """인덱서가 읽을 *_compiled_rules.md 파일 생성"""
     RULE_DIR.mkdir(parents=True, exist_ok=True)
     WS_RULE_DIR.mkdir(parents=True, exist_ok=True)
     md = _md_from_rules_json(rules_json)
+
     for base in (RULE_DIR, WS_RULE_DIR):
+        # 기존 이름
         (base / f"{org}_compiled_rules.md").write_text(md, encoding="utf-8")
+        (base / "default_compiled_rules.md").write_text(md, encoding="utf-8")
+        # 인덱서가 찾는 일반 이름까지 같이 생성!
+        (base / "compiled_rules.md").write_text(md, encoding="utf-8")
 
 def write_rules_for_org(org: str, rules: dict):
     rules_json = json.dumps(rules, ensure_ascii=False, indent=2)
     RULE_DIR.mkdir(parents=True, exist_ok=True)
     WS_RULE_DIR.mkdir(parents=True, exist_ok=True)
-
-    # 기존 org.json 저장
     (RULE_DIR / f"{org}.json").write_text(rules_json, encoding="utf-8")
     (WS_RULE_DIR / f"{org}.json").write_text(rules_json, encoding="utf-8")
-
-    # 🔑 RAG 인덱서 호환: rules.json / default.json에도 동일하게 써줌
     for fname in ("rules.json", "default.json"):
         (RULE_DIR / fname).write_text(rules_json, encoding="utf-8")
         (WS_RULE_DIR / fname).write_text(rules_json, encoding="utf-8")
@@ -535,13 +531,26 @@ def health():
         "time": datetime.datetime.now().isoformat(),
     }
 
-# ===== main endpoint =====
-from uuid import uuid4
+# ===== jobId helper =====
+def _normalize_job_id(v: Optional[str]) -> str:
+    if v is None:
+        raise HTTPException(status_code=400, detail="jobId 가 필요합니다.")
+    v = str(v).strip()  # 숫자도 문자열로 안전 변환
+    # 영문/숫자/대시/언더스코어만 허용, 길이 1~128 (경로 주입 방지)
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", v):
+        raise HTTPException(status_code=400, detail="jobId 형식이 올바르지 않습니다.")
+    return v
 
+# ===== main endpoint =====
 @app.post(f"{API_PREFIX}/quick-process", response_model=ProcessS3Response)
 async def quick_process(
-    doc_type: Optional[str] = Form(None),
-    companySlug: Optional[str] = Form(None),
+    request: Request,
+    # --- 필수 form ---
+    jobId: str = Form(..., description="프론트가 생성한 jobId (문자/숫자 허용)"),
+    doc_type: str = Form(...),
+    companySlug: str = Form(...),
+
+    # --- 선택 form ---
     subject: Optional[str] = Form(None),
     receiver: Optional[str] = Form(None),
     sender: Optional[str] = Form(None),
@@ -550,15 +559,14 @@ async def quick_process(
     final_base_key: Optional[str] = Form(FINAL_BASE_KEY_DEFAULT),
     want_presigned: Optional[bool] = Form(False),
 ):
-    if not doc_type:
-        raise HTTPException(status_code=400, detail="doc_type 이 비어 있습니다.")
-    if not companySlug:
-        raise HTTPException(status_code=400, detail="companySlug 가 비어 있습니다.")
     if not (body or draft_file):
         raise HTTPException(status_code=400, detail="초안이 없습니다.")
 
-    jobId = datetime.datetime.now().strftime("%Y%m%d%H%M%S")
-    fileId = uuid4().hex[:8]
+    # jobId 확정
+    jobId = _normalize_job_id(jobId)
+
+    # fileId 고정
+    fileId = "rendered"
 
     # === 1) Base 규칙 로드
     merged_rules: dict | list = {}
@@ -572,7 +580,7 @@ async def quick_process(
         except Exception as e:
             print(f"[quick-process] base rule load fail ({final_base_key}): {e}", file=sys.stderr)
 
-    # === 2) 회사별 override 병합 (rules 없어도 deep_merge)
+    # === 2) 회사별 override 병합
     try:
         items = list_company_json_items(doc_type, companySlug)
         for it in items:
@@ -581,12 +589,14 @@ async def quick_process(
                 if not over_txt:
                     continue
                 over_rules = json.loads(over_txt or "{}")
-                # base/override가 리스트(섹션)면 먼저 트리로 변환
                 if isinstance(merged_rules, list):
                     merged_rules = sections_to_tree(merged_rules)
                 if isinstance(over_rules, list):
                     over_rules = sections_to_tree(over_rules)
-                merged_rules = deep_merge(merged_rules if isinstance(merged_rules, dict) else {}, over_rules if isinstance(over_rules, dict) else {})
+                merged_rules = deep_merge(
+                    merged_rules if isinstance(merged_rules, dict) else {},
+                    over_rules if isinstance(over_rules, dict) else {}
+                )
             except Exception as e:
                 print(f"[quick-process] rule merge fail ({it.json_key}): {e}", file=sys.stderr)
     except Exception as e:
@@ -594,17 +604,16 @@ async def quick_process(
 
     # === 3) 인덱싱 가능 형태로 강제 변환 → 파일(JSON+MD)로 기록
     org = "default"
-    if isinstance(merged_rules, list):  # 섹션 리스트 포맷
+    if isinstance(merged_rules, list):
         rules_tree = sections_to_tree(merged_rules)
         indexed_rules = coerce_to_indexable_rules(rules_tree or {})
-        # 섹션 텍스트도 참고용 MD로 저장(선택)
         compile_sections_markdown(merged_rules, RULE_DIR)
         compile_sections_markdown(merged_rules, WS_RULE_DIR)
-    else:  # dict 포맷
+    else:
         indexed_rules = coerce_to_indexable_rules(merged_rules or {})
 
     write_rules_for_org(org, indexed_rules)
-    dump_compiled_markdown(indexed_rules, org)  # ← md 생성 (RAG 인덱서가 먹게)
+    dump_compiled_markdown(indexed_rules, org)
 
     # 워크 디렉토리 보장
     for p in (RULE_DIR, OUTPUT_DIR, WS_RULE_DIR, WS_INDEX):
@@ -618,7 +627,7 @@ async def quick_process(
         if body:
             text = coerce_utf8_from_latin1(body) or ""
             text = text.replace("\r\n", "\n")
-            text = re.sub(r"(?<!\n)\n(?!\n)", "\n\n", text)  # 최소 문단 분리
+            text = re.sub(r"(?<!\n)\n(?!\n)", "\n\n", text)
             draft_path.write_text(text, encoding="utf-8")
             print(f"[DEBUG] 텍스트 초안 저장됨: {draft_path}")
         elif draft_file is not None:
@@ -663,8 +672,17 @@ async def quick_process(
         }
         json_bytes = json.dumps(result_json, ensure_ascii=False, indent=2).encode("utf-8")
 
-        # === 8) DOCX 변환
-        docx_bytes = txt_to_docx_bytes(fixed_text)
+
+        # 1순위: checker/run_auto_fix.py가 만든 DOCX 사용
+        fixed_docx_path = next(out_dir.glob("문서_수정본_*.docx"), None)
+        if fixed_docx_path and fixed_docx_path.exists():
+            print(f"[DEBUG] using fixed DOCX from checker: {fixed_docx_path}")
+            docx_bytes = fixed_docx_path.read_bytes()
+        else:
+            # 혹시라도 DOCX가 없으면 예전 방식으로 fallback
+            print("[DEBUG] fixed DOCX not found, falling back to txt_to_docx_bytes")
+            docx_bytes = txt_to_docx_bytes(fixed_text)
+
 
     # ===== 저장(S3 or LOCAL) & 응답 =====
     rendered_key = f"{RENDERED_PREFIX}/{doc_type}/{companySlug}/{jobId}/{fileId}.docx"
@@ -683,7 +701,7 @@ async def quick_process(
             S3_BUCKET, rendered_key, docx_bytes,
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         )
-        # 결과 JSON 저장이 필요하면 주석 해제
+        # 결과 JSON 저장 필요 시 활성화
         # s3_put_bytes(S3_BUCKET, result_json_key, json_bytes, "application/json")
 
         if want_presigned:
@@ -692,6 +710,18 @@ async def quick_process(
                 Params={"Bucket": S3_BUCKET, "Key": rendered_key},
                 ExpiresIn=3600,
             )
+
+    # === 콜백: /api/jobs/{jobId}/ready ===
+    try:
+        callback_url = f"{JOBS_READY_BASE}/{jobId}/ready"
+        payload = {"company": companySlug, "docType": doc_type}
+
+
+        r = requests.post(callback_url, json=payload, timeout=(5, 15))
+        print(f"[CALLBACK] {callback_url} -> {r.status_code} {r.text[:160]}")
+    except Exception as e:
+        # 콜백 실패해도 본 응답은 성공시키기
+        print(f"[CALLBACK] ERROR: {e}")
 
     preview = paragraphs[:5] if (paragraphs := result_json.get("paragraphs")) else None
 
