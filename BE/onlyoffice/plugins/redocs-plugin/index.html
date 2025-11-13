@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>AI 교정 플러그인</title>
+    <script type="text/javascript" src="https://onlyoffice.github.io/sdkjs-plugins/v1/plugins.js"></script>
+    <script type="text/javascript" src="https://onlyoffice.github.io/sdkjs-plugins/v1/plugins-ui.js"></script>
+    <link rel="stylesheet" href="https://onlyoffice.github.io/sdkjs-plugins/v1/plugins.css">
+    
+    <style>
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; 
+            padding: 15px; 
+            background-color: #f8f9fa; 
+            color: #212529; 
+            font-size: 14px;
+            margin: 0;
+        }
+        h3 { 
+            margin-top: 0; 
+            font-size: 16px;
+            font-weight: 600;
+            border-bottom: 1px solid #dee2e6;
+            padding-bottom: 10px;
+            margin-bottom: 15px;
+        }
+        div { 
+            margin-bottom: 10px; 
+        }
+        label { 
+            display: block; 
+            margin-bottom: 5px; 
+            font-weight: 500; 
+        }
+        textarea {
+            width: calc(100% - 14px);
+            height: 80px;
+            padding: 6px;
+            border: 1px solid #ced4da;
+            border-radius: 4px;
+            resize: vertical;
+        }
+        button { 
+            width: 100%; 
+            padding: 10px; 
+            border: none;
+            border-radius: 4px;
+            background-color: #0d6efd;
+            color: white;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            margin-top: 5px;
+        }
+        button:hover {
+            background-color: #0b5ed7;
+        }
+        .secondary-button {
+            background-color: #6c757d;
+        }
+        .secondary-button:hover {
+            background-color: #5c636a;
+        }
+    </style>
+</head>
+<body>
+    <h3>AI 교정</h3>
+    <div>
+        <label for="search_text">선택된 내용 (분석 대상):</label>
+        <textarea id="search_text" readonly></textarea>
+    </div>
+    <div>
+        <label for="replace_text">교정 제안:</label>
+        <textarea id="replace_text"></textarea>
+    </div>
+    <button id="replace_button">선택 범위에 적용</button>
+    <button id="replace_all_button" class="secondary-button">문서 전체에 적용</button>
+
+    <script type="text/javascript" src="plugin.js"></script>
+</body>
+</html>

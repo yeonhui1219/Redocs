@@ -39,3 +39,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# 🔹 개발용 임시 페이지(dev 폴더) 제외
+src/app/dev/
+ 

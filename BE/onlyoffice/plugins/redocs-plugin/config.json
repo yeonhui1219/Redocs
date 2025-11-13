@@ -1,0 +1,20 @@
+{
+  "name": "AI Plugin (Dev)",
+  "guid": "asc.{38E022EA-AD92-45FC-B22B-89494F89284B}",
+
+  "variations": [
+    {
+      "description": "AI Plugin",
+      "url": "index.html",
+      "icons": [ "icon.png" ],
+      "isViewer": true,
+      "EditorsSupport": ["word"],
+      "isVisual": true,
+      "isInsideMode": true,
+      
+      "initDataType" : "text",
+      "initOnSelectionChanged": true,
+      "events": ["onTargetPositionChanged"]
+    }
+  ]
+}
