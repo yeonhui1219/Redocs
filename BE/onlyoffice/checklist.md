@@ -22,9 +22,10 @@ BE (FastAPI)
 
 3. Frontend OnlyOffice Integration
 [x] `FE/src/components/EditorPanel.tsx` 수정:
-    [x] 백엔드 API (`/api/onlyoffice/result`)로부터 문서 설정(docKey, s3Url, token)을 직접 받아오도록 로직 변경.
+    [x] 기존 `fetch` 방식 대신, **SSE(Server-Sent Events)** 구독 방식으로 변경.
+    [x] `FE/src/utils/onlyofficeStream.ts`의 `subscribeToOnlyOfficeStream` 함수를 사용하여 백엔드 `/api/onlyoffice/stream` 엔드포인트에 연결.
+    [x] `onlyoffice_ready` 이벤트를 수신하여 문서 설정(docKey, s3Url, token)을 비동기적으로 받아오도록 로직 수정.
     [x] 편집기 모드를 'edit'으로 설정.
-    [x] `callbackUrl` 설정 제거.
     [x] `documentServerUrl`을 `http://<OnlyOffice_서버_IP>:8082`로 설정. (로컬 개발 시 `http://localhost:8082`)
 
 4. Frontend JobId and Draft Management

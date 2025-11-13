@@ -4,6 +4,27 @@
 import React, { useEffect, useState } from "react";
 import { DocumentEditor } from "@onlyoffice/document-editor-react";
 import { useDraftStore } from "@/store/draftStore";
+import { subscribeToOnlyOfficeStream, OnlyOfficeReadyData, StreamCallbacks } from "@/utils/onlyofficeStream";
+import { startPollingForResult } from "@/utils/polling"; // Polling 유틸리티 임포트
+
+// OnlyOffice 에디터 설정을 위한 타입 정의
+interface OnlyOfficeConfig {
+  document: {
+    fileType: string;
+    key: string;
+    title: string;
+    url: string;
+  };
+  documentType: string;
+  editorConfig: {
+    mode: "edit" | "view";
+    user: {
+      id: string;
+      name: string;
+    };
+  };
+  token: string;
+}
 
 export default function EditorPanel() {
   const AnyDocumentEditor = DocumentEditor as any;
@@ -17,59 +38,94 @@ export default function EditorPanel() {
   } = useDraftStore();
 
   // 2. 컴포넌트 내부 상태를 정의합니다.
-  const [config, setConfig] = useState<any>(null);
+  const [config, setConfig] = useState<OnlyOfficeConfig | null>(null);
   const [docTitle, setDocTitle] = useState("미리보기");
   const [error, setError] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState("문서 정보를 기다리는 중..."); // 사용자에게 보여줄 상태 메시지
 
   useEffect(() => {
-    const initializeEditorConfig = async () => {
-      // 3. jobId와 스크립트 로드 여부를 확인합니다.
-      if (jobId && isScriptLoaded) {
-        try {
-          setError(null); // 이전 에러 상태 초기화
-          const response = await fetch(
-            `/api/onlyoffice/result?jobId=${jobId}&verifyS3=false`
-          );
+    // 8. 연결을 관리할 클린업 함수 (SSE 또는 Polling)
+    let closeConnection: (() => void) | undefined;
 
-          if (!response.ok) {
-            throw new Error("문서 정보를 불러오는 데 실패했습니다.");
-          }
-
-          const result = await response.json();
-          const { docKey, s3Url, token, title: apiTitle } = result;
-
-          const fileType = s3Url.split(".").pop().split("?")[0] || "docx";
-
-          // 4. API 응답으로 받은 정보로 config 객체 생성
-          const newConfig = {
-            document: {
-              fileType: fileType,
-              key: docKey,
-              title: apiTitle || "문서",
-              url: s3Url,
-            },
-            documentType: "word",
-            editorConfig: {
-              mode: "edit",
-              user: {
-                id: jobId,
-                name: `${jobId.substring(0, 4)} User`,
-              },
-            },
-            token: token,
-          };
-
-          setConfig(newConfig);
-          setDocTitle(apiTitle || "문서 보기"); // 문서 제목 상태 업데이트
-
-        } catch (err: any) {
-          console.error("❌ Error creating OnlyOffice config:", err);
-          setError(err.message || "알 수 없는 오류가 발생했습니다.");
-        }
+    // 4. API 응답으로 받은 정보로 config 객체 생성하는 로직을 함수로 추출
+    const handleReady = (data: OnlyOfficeReadyData) => {
+      if (!jobId) {
+        console.error("jobId is null in handleReady");
+        return;
       }
+      console.log("[EditorPanel] ✅ onReady data received:", data);
+      setStatusMessage("문서 로딩 중...");
+      const { docKey, s3Url, token, title: apiTitle } = data;
+      const fileType = s3Url.split(".").pop()?.split("?")[0] || "docx";
+
+      const newConfig = {
+        document: {
+          fileType: fileType,
+          key: docKey,
+          title: apiTitle || "문서",
+          url: s3Url,
+        },
+        documentType: "word",
+        editorConfig: {
+          mode: "edit" as "edit" | "view",
+          user: {
+            id: jobId,
+            name: `${jobId.substring(0, 4)} User`,
+          },
+        },
+        token: token,
+      };
+
+      setConfig(newConfig);
+      setDocTitle(apiTitle || "문서 보기");
     };
 
-    initializeEditorConfig();
+    const initializeEditor = () => {
+      if (!jobId || !isScriptLoaded) return;
+
+      setError(null);
+      setStatusMessage("SSE 서버에 연결하는 중...");
+
+      // --- SSE 연결 시도 ---
+      const sseCallbacks: StreamCallbacks = {
+        onReady: handleReady,
+        onPing: () => {
+          // console.log("[EditorPanel] SSE Ping received");
+          setStatusMessage("서버와 연결 유지 중...");
+        },
+        onError: (err: Event) => {
+          console.warn("⚠️ [EditorPanel] SSE Connection failed, falling back to Polling.", err);
+          setStatusMessage("SSE 연결 실패. Polling으로 전환합니다...");
+
+          // --- Polling으로 Fallback ---
+          closeConnection = startPollingForResult(jobId, {
+            onReady: handleReady,
+            onError: (pollError) => {
+              console.error("❌ [EditorPanel] Polling failed:", pollError);
+              setError("문서 정보를 불러오는 데 최종적으로 실패했습니다.");
+              setStatusMessage("오류 발생");
+            },
+            onTimeout: () => {
+              console.error("❌ [EditorPanel] Polling timed out.");
+              setError("문서 정보를 불러오는 데 시간이 너무 오래 걸립니다.");
+              setStatusMessage("시간 초과");
+            },
+          });
+        },
+      };
+
+      closeConnection = subscribeToOnlyOfficeStream(jobId, sseCallbacks);
+    };
+
+    initializeEditor();
+
+    // 5. 컴포넌트 언마운트 시 모든 연결(SSE 또는 Polling) 종료
+    return () => {
+      if (closeConnection) {
+        console.log("[EditorPanel] Cleaning up connection...");
+        closeConnection();
+      }
+    };
   }, [jobId, isScriptLoaded]); // 5. jobId나 스크립트 로드 상태가 변경될 때마다 실행
 
   return (
@@ -81,7 +137,7 @@ export default function EditorPanel() {
       <div className="flex-1 relative bg-gray-200 flex items-center justify-center">
         {/* 6. 렌더링 로직 수정 */}
         {error && (
-          <div className="p-8 text-red-600 bg-red-50 h-full w-full text-center">
+          <div className="p-8 text-red-600 bg-red-50 h-full w-full text-center flex flex-col justify-center items-center">
             <h3 className="text-lg font-bold mb-4">오류</h3>
             <p>{error}</p>
           </div>
@@ -90,17 +146,20 @@ export default function EditorPanel() {
         {!error && isScriptLoaded && config && (
           <AnyDocumentEditor
             id="onlyoffice-editor"
-            // 7. documentServerUrl 수정 및 주석 추가
-            documentServerUrl="https://redocs.co.kr:8082" // 개발용 URL. 프로덕션에서는 Nginx를 통해 라우팅된 주소(예: https://redocs.co.kr/onlyoffice)를 사용해야 합니다.
+            documentServerUrl="https://redocs.co.kr:8082"
             config={config}
             className="w-full h-full"
           />
         )}
 
-        {!error && (!isScriptLoaded || !config) && (
-          <div className="p-8 text-gray-800 bg-white h-full w-full">
-            <h3 className="text-lg font-bold mb-4">초안 내용</h3>
-            <pre className="whitespace-pre-wrap font-sans text-sm">{draft}</pre>
+        {/* 로딩 중 또는 초기 상태 표시 */}
+        {!error && (!config || !isScriptLoaded) && (
+          <div className="p-8 text-gray-800 bg-white h-full w-full flex flex-col justify-center items-center">
+            <div className="text-center">
+              <h3 className="text-lg font-bold mb-4">{statusMessage}</h3>
+              {statusMessage.includes("Polling") && <p className="text-sm text-gray-500">백업 플랜 가동 중...</p>}
+              <pre className="mt-4 p-4 bg-gray-50 rounded text-left whitespace-pre-wrap font-sans text-sm">{draft}</pre>
+            </div>
           </div>
         )}
       </div>

@@ -2,6 +2,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useRouter } from 'next/navigation'; // useRouter 임포트
 import { useDraftStore } from '@/store/draftStore';
 import CorrectionModal from './CorrectionModal';
 
@@ -19,6 +20,7 @@ interface CorrectionStats {
 }
 
 export default function CorrectionPanel() {
+  const router = useRouter(); // useRouter 인스턴스 생성
   const {
     score,
     summary,
@@ -27,7 +29,6 @@ export default function CorrectionPanel() {
     finalResult,
     isAutoCorrect,
     setIsAutoCorrect,
-    setViewMode,
     docEditor, // 스토어에서 에디터 인스턴스를 가져옵니다.
   } = useDraftStore();
 
@@ -130,7 +131,7 @@ export default function CorrectionPanel() {
         <h2 className="text-xl font-bold text-gray-800 whitespace-nowrap">AI 교정 내용</h2>
         <div className='flex gap-2'>
           {/* ------------------ */}
-          <button onClick={() => setViewMode('drafting')} className="px-4 py-2 bg-yellow-600 text-white text-sm font-medium rounded-md shadow-sm hover:bg-yellow-700 whitespace-nowrap">
+          <button onClick={() => router.push('/review')} className="px-4 py-2 bg-yellow-600 text-white text-sm font-medium rounded-md shadow-sm hover:bg-yellow-700 whitespace-nowrap">
             초안 재작성
           </button>
           <button onClick={handleOpenModal} className="px-4 py-2 bg-green-600 text-white text-sm font-medium rounded-md shadow-sm hover:bg-green-700 whitespace-nowrap">

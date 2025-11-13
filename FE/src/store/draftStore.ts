@@ -41,11 +41,6 @@ export const useDraftStore = create<StoreState>((set, get) => ({
   setScriptLoaded: (isLoaded) => set({ isScriptLoaded: isLoaded }),
   setDocEditor: (editor) => set({ docEditor: editor }),
 
-  /** (수정) jobId만 업데이트합니다. 다른 데이터는 절대 건드리지 않습니다. */
-  setJobId: (jobId: string) => {
-    set({ jobId: jobId });
-  },
-
   // === 3. Actions (비즈니스 로직) ===
 
   /** (이름 변경) '완전히 새로 작성하기' 버튼 전용 리셋 함수 */
