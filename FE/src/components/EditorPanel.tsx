@@ -146,7 +146,7 @@ export default function EditorPanel() {
         {!error && isScriptLoaded && config && (
           <AnyDocumentEditor
             id="onlyoffice-editor"
-            documentServerUrl="https://redocs.co.kr:8082"
+            documentServerUrl="http://k13e109.p.ssafy.io:8082"
             config={config}
             className="w-full h-full"
           />

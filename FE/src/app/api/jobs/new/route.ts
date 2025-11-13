@@ -1,10 +1,12 @@
 // src/app/api/jobs/new/route.ts
 import { NextResponse } from "next/server";
 
+const TARGET = process.env.NEXT_PUBLIC_BACKEND_BASE || "https://redocs.co.kr";
+
 export async function POST(req: Request) {
   const body = await req.json();
 
-  const res = await fetch("https://redocs.co.kr/api/jobs/new", {
+  const res = await fetch(`${TARGET}/api/jobs/new`, {
     method: "POST",
     headers: { "Content-Type": "application/json", accept: "*/*" },
     body: JSON.stringify(body),
