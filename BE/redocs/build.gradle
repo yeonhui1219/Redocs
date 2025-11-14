@@ -54,6 +54,7 @@ dependencies {
     implementation "software.amazon.awssdk:s3"
     implementation 'software.amazon.awssdk:sts'
     implementation "software.amazon.awssdk:auth"
+    implementation "software.amazon.awssdk:sqs"
 
 //    swagger
     implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.6.0'

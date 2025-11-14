@@ -13,7 +13,6 @@ export default function ReviewPage() {
 
   // ✅ 페이지 진입 시 jobId 자동 발급
   useEffect(() => {
-    if (jobId) return; // 이미 있으면 중복 요청 방지
     const createJobSession = async () => {
       try {
         setLoading(true);
@@ -28,7 +27,7 @@ export default function ReviewPage() {
       }
     };
     createJobSession();
-  }, [jobId, setJobId]);
+  }, [setJobId]);
 
   // === JSX ===
   return (

@@ -79,3 +79,5 @@ app:
   jwt:
     secret: ${JWT_SECRET}
     expires-sec: 900
+  sqs:
+    reviewQueueUrl: https://sqs.ap-northeast-2.amazonaws.com/611925743370/e109-redocs-review-queue

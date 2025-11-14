@@ -297,12 +297,12 @@
   {
     "title": "공문서 작성법",
     "section": "typography-body-font",
-    "content": "맑은 고딕"
+    "content": "굴림체"
   },
   {
     "title": "공문서 작성법",
     "section": "typography-body-size_pt",
-    "content": "11"
+    "content": "30"
   },
   {
     "title": "공문서 작성법",
@@ -312,7 +312,7 @@
   {
     "title": "공문서 작성법",
     "section": "typography-title-font",
-    "content": "맑은 고딕 Bold"
+    "content": "굴림체"
   },
   {
     "title": "공문서 작성법",
@@ -337,7 +337,7 @@
   {
     "title": "공문서 작성법",
     "section": "typography-table-font",
-    "content": "맑은 고딕"
+    "content": "굴림체"
   },
   {
     "title": "공문서 작성법",
@@ -357,7 +357,7 @@
   {
     "title": "공문서 작성법",
     "section": "typography-footnote-font",
-    "content": "맑은 고딕"
+    "content": "굴림체"
   },
   {
     "title": "공문서 작성법",
@@ -412,7 +412,7 @@
   {
     "title": "공문서 작성법",
     "section": "typography-large_text_mode-font",
-    "content": "맑은 고딕"
+    "content": "굴림체"
   },
   {
     "title": "공문서 작성법",
@@ -1002,7 +1002,7 @@
   {
     "title": "공문서 작성법",
     "section": "signature_block-style-font",
-    "content": "맑은 고딕"
+    "content": "굴림체"
   },
   {
     "title": "공문서 작성법",
