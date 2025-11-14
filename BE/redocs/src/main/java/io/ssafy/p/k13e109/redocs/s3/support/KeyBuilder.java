@@ -27,7 +27,7 @@ public class KeyBuilder {
         return s;
     }
 
-    //키 규칙: 'raw/{type(report|news)}/{companySlug}/{jobId}/{fileId}'
+    //키 규칙: 'raw/{type(report|news|official)}/{companySlug}/{jobId}/{fileId}'
     public String rawKey(String type, String companySlug, String jobId, String fileId) {
         String t = (type == null ? "report" : type.trim().toLowerCase());
         String c = toCompanySlug(companySlug);
@@ -57,7 +57,7 @@ public class KeyBuilder {
 
     private String normType(String in) {
         String t = in == null ? "" : in.trim().toLowerCase();
-        if (t.equals("report") || t.equals("news")) return t;
+        if (t.equals("report") || t.equals("news") || t.equals("official")) return t;
         return "report";
     }
 }

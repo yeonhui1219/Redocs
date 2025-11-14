@@ -21,9 +21,9 @@ public class UploadPolicyValidator {
         if (req.company() == null || req.company().trim().isEmpty()) {
             throw new ApiException(ErrorCodes.COMPANY_REQUIRED);
         }
-        // type (report | news)
+        // type (report | news | official)
         String t = req.type() == null ? "" : req.type().trim().toLowerCase();
-        if (!(t.equals("report") || t.equals("news"))) {
+        if (!(t.equals("report") || t.equals("news") || t.equals("official"))) {
             throw new ApiException(ErrorCodes.TYPE_INVALID);
         }
         // 파일 최소 개수
