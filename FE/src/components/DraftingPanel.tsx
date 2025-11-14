@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation"; // 1. useRouter 임포트
 import { useDraftStore } from "@/store/draftStore";
 import { markJobReady } from "@/utils/api";
 
-const QUICK_URL = "/fastapi/quick-process";
+const QUICK_URL = `/api/fastapi/quick-process`;
 
 export default function DraftingPanel() {
   const router = useRouter(); // 2. useRouter 인스턴스 생성
@@ -32,6 +32,23 @@ export default function DraftingPanel() {
     setJobId, // 3. setJobId 추가
   } = useDraftStore();
 
+  const mapDocTypeForBackend = (v: string) => {
+    if (v === "공문") return "official";
+    if (v === "보도자료") return "news";
+    if (v === "보고서") return "report";
+    return "unknown";
+  };
+
+  const resolveCompanySlugForBackend = () => {
+    if (docType === "보고서") {
+      // 보고서는 회사 input 쓰고, 비어 있으면 기본값
+      return (company && company.trim()) || "기본회사";
+    }
+    if (docType === "공문") return "공문_기본";
+    if (docType === "보도자료") return "보도자료_기본";
+    return "기본조직";
+  };
+
   // === FastAPI 호출 ===
   const handleStartClick = async () => {
     if (!draft && !uploadedFileName)
@@ -44,21 +61,11 @@ export default function DraftingPanel() {
 
     // ✅ 필수: jobId 추가
     formData.append("jobId", jobId);
-
-    // ✅ doc_type: 백엔드 허용값으로 정확히 매핑
-    //   (아래는 예시. 실제 허용값에 맞춰 수정해줘)
-    const mapDocType = (v: string) => (v === "공문" ? "report" : "news");
-    formData.append("doc_type", mapDocType(docType));
-
-    // ✅ companySlug: 슬러그로 보내라고 하면 슬러그화 (예시)
-    const toSlug = (s: string) =>
-      (s || "default-company")
-        .trim()
-        .toLowerCase()
-        .replace(/\s+/g, "-")
-        .replace(/[^a-z0-9-]/g, "");
-    // ✅ companySlug: 회사명 그대로 넘김 (폴더명으로 사용)
-    formData.append("companySlug", company || "");
+    const backendDocType = mapDocTypeForBackend(docType);
+    const companySlug = resolveCompanySlugForBackend();
+    formData.append("companySlug", companySlug);
+    formData.append("jobId", jobId);
+    formData.append("doc_type", backendDocType);
     formData.append("subject", title || "");
     formData.append("receiver", recipient || "");
     formData.append("sender", sender || "");
@@ -86,8 +93,11 @@ export default function DraftingPanel() {
       const draftId = data.jobId || jobId; // 응답에 jobId가 오면 사용, 없으면 기존 jobId 유지
       setJobId(draftId);
 
-      const mappedDocType = docType === "공문" ? "news" : "report";
-      await markJobReady(draftId, company || "default-company", mappedDocType);
+      await markJobReady(
+        draftId,
+        companySlug,
+        backendDocType as "official" | "news" | "report"
+      );
       console.log("✅ Job Ready API 호출 완료");
 
       router.push(`/edit/${draftId}`);
@@ -131,25 +141,27 @@ export default function DraftingPanel() {
             >
               <option>공문</option>
               <option>보도자료</option>
+              <option>보고서</option>
             </select>
           </div>
 
           {/* 조직 */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              회사
-            </label>
-            <div className="flex space-x-2">
-              <input
-                type="text"
-                value={company}
-                onChange={(e) => setCompany(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md"
-                placeholder="회사명"
-              />
+          {docType === "보고서" && (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                회사
+              </label>
+              <div className="flex space-x-2">
+                <input
+                  type="text"
+                  value={company}
+                  onChange={(e) => setCompany(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md"
+                  placeholder="회사명"
+                />
+              </div>
             </div>
-          </div>
-
+          )}
           {/* 수신/발신 */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
