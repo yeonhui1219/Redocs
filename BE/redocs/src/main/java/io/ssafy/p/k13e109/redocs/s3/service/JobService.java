@@ -72,8 +72,8 @@ public class JobService {
 
     private String normalizeType(String in) {
         String t = (in == null ? "" : in.trim().toLowerCase(Locale.ROOT));
-        if (t.equals("report") || t.equals("news")) return t;
-        throw new IllegalArgumentException("docType must be 'report' or 'news'");
+        if (t.equals("report") || t.equals("news") || t.equals("official")) return t;
+        throw new IllegalArgumentException("docType must be 'report' or 'news' or 'official'");
     }
 
     // ========= ✅ 보정 경로(SQS) 전용 로직 =========

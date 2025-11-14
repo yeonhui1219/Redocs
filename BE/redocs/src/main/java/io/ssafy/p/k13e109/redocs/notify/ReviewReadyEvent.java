@@ -2,7 +2,7 @@ package io.ssafy.p.k13e109.redocs.notify;
 
 /**
  * review.json 업로드 이벤트 SSE 페이로드
- * - type: "report" | "news"
+ * - type: "report" | "news" | "official"
  * - companySlug: 정규화된 회사 슬러그
  * - jobId: 작업 ID
  * - objectKey: 디코딩된 S3 키 (예: review/report/삼성전자/{jobId}/review.json)
