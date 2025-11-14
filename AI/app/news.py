@@ -17,9 +17,11 @@ from botocore.config import Config
 import requests
 from docx.shared import Cm
 # ===== env loader (main.py와 동일) =====
-BASE_DIR = Path(__file__).resolve().parents[1]  # .../AI
-load_dotenv(BASE_DIR.parents[1] / ".env")                 # 프로젝트 루트 .env
-load_dotenv(BASE_DIR / ".env", override=True)             # AI/.env (있다면)
+load_dotenv(Path(__file__).resolve().parents[2] / ".env")
+load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=True)
+
+# AI 디렉터리(BASE_DIR)는 따로 잡아둔다
+BASE_DIR = Path(__file__).resolve().parents[1]       # AI/.env (있다면)
 
 API_PREFIX = "/fastapi"
 
