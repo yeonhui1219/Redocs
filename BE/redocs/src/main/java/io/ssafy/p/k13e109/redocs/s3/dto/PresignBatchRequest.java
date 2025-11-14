@@ -5,7 +5,7 @@ import java.util.List;
 
 public record PresignBatchRequest(
         @NotBlank String company,
-        @NotBlank String type,             // 파일유형: "report" | "news"
+        @NotBlank String type,             // 파일유형: "report" | "news" | "official"
         String jobName,
         @NotEmpty List<FileItem> files
 ) {

@@ -149,7 +149,7 @@ public class UploadBatchService {
 
     private String normalizeType(String in) {
         String t = (in == null ? "" : in.trim().toLowerCase());
-        if (t.equals("report") || t.equals("news")) return t;
+        if (t.equals("report") || t.equals("news") || t.equals("official")) return t;
         // validator가 이미 걸러주지만, 방어적으로 기본값 지정 or 예외
         return "report";
     }
