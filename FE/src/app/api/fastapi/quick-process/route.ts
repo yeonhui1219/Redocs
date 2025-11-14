@@ -9,7 +9,10 @@ export async function POST(req: NextRequest) {
     const form = await req.formData();
 
     // FastAPI로 서버 간 요청
-    const response = await fetch(`${TARGET}/fastapi/quick-process`, {
+    const url = `${TARGET}/fastapi/quick-process`;
+    console.log("🔵 Proxy → FastAPI 요청 URL:", url);
+
+    const response = await fetch(url, {
       method: "POST",
       body: form,
     });

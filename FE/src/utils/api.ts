@@ -14,14 +14,16 @@ export async function createJob(jobName = "review-draft-session") {
 export async function markJobReady(
   jobId: string,
   company: string,
-  docType: "news" | "report"
+  docType: "official" | "news" | "report"
 ) {
+  const payload = { company, docType };
+  console.log("🟦 markJobReady payload:", payload);
   const res = await fetch(
     `/api/jobs/ready?jobId=${encodeURIComponent(jobId)}`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json", accept: "*/*" },
-      body: JSON.stringify({ company, docType }),
+      body: JSON.stringify(payload),
     }
   );
 
