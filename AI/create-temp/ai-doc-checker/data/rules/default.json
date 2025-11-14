@@ -1,0 +1,115 @@
+{
+  "system_prompt": "너는 한국어 공문서 문체·형식 교정 전문가다. 의미/수치/사실은 유지하고, 맞춤법·띄어쓰기·종결어미·표기만 최소 수정하라.",
+  "user_prompt_suffix": "",
+  "protected_patterns": [],
+  "rules": [
+    {
+      "title": "항목 번호 체계",
+      "rule": "항목 번호는 1., 가., 1), 가), ⑴, ㈎, ①, ㉮ 순으로 사용한다.",
+      "suggestion": "하위 항목은 상위 대비 2타 들여쓰기, 기호 뒤 1타 공백 유지.",
+      "category": "numbering"
+    },
+    {
+      "title": "문장 종결 어미",
+      "rule": "공식적·중립·존대 (‘합니다/입니다’ 종결)를 기본으로 한다.",
+      "suggestion": "‘합니다/입니다/바랍니다’만 허용하고 혼용 금지.",
+      "category": "style"
+    },
+    {
+      "title": "띄어쓰기",
+      "rule": "국가명, 기관명, 기구명, 단체명 등은 붙여 쓴다.",
+      "suggestion": "예시를 참고해 동일 패턴을 적용한다.",
+      "category": "orthography"
+    },
+    {
+      "title": "띄어쓰기",
+      "rule": "‘자’, ‘부’ 등 날짜 뒤 조사형 어미는 붙여 쓴다.",
+      "suggestion": "예시를 참고해 동일 패턴을 적용한다.",
+      "category": "orthography"
+    },
+    {
+      "title": "띄어쓰기",
+      "rule": "성명이 한 글자 성이면 붙여 쓰고, 두 글자 성이면 성과 이름을 띄어 쓴다.",
+      "suggestion": "예시를 참고해 동일 패턴을 적용한다.",
+      "category": "orthography"
+    },
+    {
+      "title": "띄어쓰기",
+      "rule": "‘각’은 앞말과 띄어 쓰며, 번호는 서로 붙여 쓴다.",
+      "suggestion": "예시를 참고해 동일 패턴을 적용한다.",
+      "category": "orthography"
+    },
+    {
+      "title": "띄어쓰기",
+      "rule": "모법명과 띄어 쓴다.",
+      "suggestion": "예시를 참고해 동일 패턴을 적용한다.",
+      "category": "orthography"
+    },
+    {
+      "title": "띄어쓰기",
+      "rule": "‘안, 밖, 전, 후, 이상, 이하, 미만, 이내, 이전, 이후’는 앞말과 띄어 쓴다.",
+      "suggestion": "예시를 참고해 동일 패턴을 적용한다.",
+      "category": "orthography"
+    },
+    {
+      "title": "띄어쓰기",
+      "rule": "조·항·호 번호는 붙여 쓰고 가지번호도 붙여 쓴다.",
+      "suggestion": "예시를 참고해 동일 패턴을 적용한다.",
+      "category": "orthography"
+    },
+    {
+      "title": "띄어쓰기",
+      "rule": "조·항·호 번호는 붙여 쓰고 가지번호도 붙여 씀",
+      "suggestion": "예시를 참고해 동일 패턴을 적용한다.",
+      "category": "orthography"
+    },
+    {
+      "title": "띄어쓰기",
+      "rule": "앞말과 띄어 씀",
+      "suggestion": "예시를 참고해 동일 패턴을 적용한다.",
+      "category": "orthography"
+    },
+    {
+      "title": "띄어쓰기",
+      "rule": "기관명 뒤 괄호 안에 영문 약칭 병기 가능",
+      "suggestion": "예시를 참고해 동일 패턴을 적용한다.",
+      "category": "orthography"
+    },
+    {
+      "title": "띄어쓰기",
+      "rule": "공문서에서는 비표준 줄임말 사용 금지",
+      "suggestion": "예시를 참고해 동일 패턴을 적용한다.",
+      "category": "orthography"
+    },
+    {
+      "title": "날짜 표기 마침표",
+      "rule": "날짜(YYYY. M. D.)는 ‘D.’ 뒤에 마침표를 찍는다.",
+      "suggestion": "예: 2025. 2. 28.",
+      "category": "punctuation"
+    },
+    {
+      "title": "기본 본문 서체",
+      "rule": "본문은 맑은 고딕 11pt를 기본으로 한다.",
+      "suggestion": "제목/표/각주 등의 서체·크기는 기관 표준을 따른다.",
+      "category": "typography"
+    },
+    {
+      "title": "붙임 표기",
+      "rule": "본문 다음 줄에 ‘붙임’을 표기하고 명칭과 수량을 적는다.",
+      "suggestion": "여러 개면 1,2,3…으로 열거하고 한 줄에 묶지 않는다.",
+      "category": "layout"
+    },
+    {
+      "title": "관련/근거 표기",
+      "rule": "단일 근거는 ‘관련’ 또는 ‘근거’로 표기하고 문서명을 포함한다.",
+      "suggestion": "여러 개면 가./나.로 항목화하거나 한 줄에 ‘가…, 나…’로 열거한다.",
+      "category": "layout"
+    },
+    {
+      "title": "날짜 표기",
+      "rule": "기본 표기는 ‘YYYY. M. D.’를 따른다.",
+      "suggestion": "요일 금지, 범위 표기는 ‘~’ 또는 ‘-’, 끝 마침표 필수.",
+      "category": "punctuation"
+    }
+  ]
+}
