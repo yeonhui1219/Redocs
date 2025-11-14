@@ -19,6 +19,11 @@ import requests  # 콜백용
 from docx import Document
 from docx.oxml.ns import qn
 from docx.shared import Pt
+from .official_doc_mapper import (
+    router as official_doc_router,
+    OfficialDocContext,
+    render_official_docx,
+)
 
 # ===== FastAPI & prefix =====
 API_PREFIX = "/fastapi"
@@ -29,6 +34,8 @@ app = FastAPI(
     redoc_url=f"{API_PREFIX}/redoc",
     openapi_url=f"{API_PREFIX}/openapi.json",
 )
+app.include_router(official_doc_router, prefix=API_PREFIX)
+
 
 # ===== env loader =====
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
@@ -559,6 +566,7 @@ async def quick_process(
     final_base_key: Optional[str] = Form(FINAL_BASE_KEY_DEFAULT),
     want_presigned: Optional[bool] = Form(False),
 ):
+    
     if not (body or draft_file):
         raise HTTPException(status_code=400, detail="초안이 없습니다.")
 
