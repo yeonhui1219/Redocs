@@ -20,13 +20,14 @@ from docx.shared import Cm
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=True)
 
-# AI 디렉터리(BASE_DIR)는 따로 잡아둔다
-BASE_DIR = Path(__file__).resolve().parents[1]       # AI/.env (있다면)
+# ===== 경로 설정 (official_doc_mapper.py와 동일 패턴) =====
+HERE = Path(__file__).resolve().parent      # .../AI/app
+BASE_DIR = Path(__file__).resolve().parents[1]   # .../AI
 
 API_PREFIX = "/fastapi"
 
-# 템플릿 위치: AI/templates/news.docx
-TEMPLATE_PATH = BASE_DIR / "templates" / "news.docx"
+# 템플릿 위치: AI/app/templates/news.docx
+TEMPLATE_PATH = HERE / "templates" / "news.docx"
 
 NEWS_MODEL = os.getenv("NEWS_MODEL", "gpt-4o-mini")
 
