@@ -4,6 +4,7 @@
 import React, { useRef, useState } from "react";
 import { useRouter } from "next/navigation"; // 1. useRouter 임포트
 import { useDraftStore } from "@/store/draftStore";
+import { markJobReady } from "@/utils/api";
 
 const QUICK_URL = "/fastapi/quick-process";
 
@@ -84,6 +85,11 @@ export default function DraftingPanel() {
 
       const draftId = data.jobId || jobId; // 응답에 jobId가 오면 사용, 없으면 기존 jobId 유지
       setJobId(draftId);
+
+      const mappedDocType = docType === "공문" ? "news" : "report";
+      await markJobReady(draftId, company || "default-company", mappedDocType);
+      console.log("✅ Job Ready API 호출 완료");
+
       router.push(`/edit/${draftId}`);
     } catch (e) {
       console.error("❌ FastAPI 오류:", e);
