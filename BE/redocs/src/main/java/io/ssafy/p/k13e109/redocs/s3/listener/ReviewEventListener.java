@@ -18,6 +18,12 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.concurrent.Executors;
 
+/**
+ * S3 ObjectCreated 이벤트(SQS)를 폴링하여
+ * review/{type}/{companySlug}/{jobId}/review.json 업로드 시
+ * SSE "review_ready" 이벤트를 푸시한다.
+ * -> 이제 payload에 objectKey(디코딩된 S3 키)를 포함한다.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -27,67 +33,53 @@ public class ReviewEventListener {
     private final StreamRegistry streams;
     private final ObjectMapper om = new ObjectMapper();
 
-    @Value("${app.sqs.reviewQueueUrl}")
-    private String queueUrl;
+    @Value("${app.sqs.reviewQueueUrl}") private String queueUrl;
 
     @PostConstruct
     void start() {
-        // 간단 폴링 루프 (운영에선 @Scheduled/워크 큐/백오프 등 확장 가능)
         Executors.newSingleThreadExecutor().submit(() -> {
             log.info("[ReviewEventListener] start polling {}", queueUrl);
             while (true) {
                 try {
-                    var req = ReceiveMessageRequest.builder()
-                            .queueUrl(queueUrl)
-                            .waitTimeSeconds(20)
-                            .maxNumberOfMessages(10)
-                            .build();
-                    var resp = sqs.receiveMessage(req);
-                    var msgs = resp.messages();
-                    if (msgs == null || msgs.isEmpty()) continue;
-
-                    for (var m : msgs) {
-                        try {
-                            handleMessage(m.body());
-                        } catch (Exception e) {
-                            log.warn("handleMessage error: {}", e.getMessage());
-                        } finally {
+                    var resp = sqs.receiveMessage(ReceiveMessageRequest.builder()
+                            .queueUrl(queueUrl).waitTimeSeconds(20).maxNumberOfMessages(10).build());
+                    for (var m : resp.messages()) {
+                        try { handleMessage(m.body()); }
+                        catch (Exception e) { log.warn("handleMessage error: {}", e.toString()); }
+                        finally {
                             sqs.deleteMessage(DeleteMessageRequest.builder()
-                                    .queueUrl(queueUrl)
-                                    .receiptHandle(m.receiptHandle())
-                                    .build());
+                                    .queueUrl(queueUrl).receiptHandle(m.receiptHandle()).build());
                         }
                     }
                 } catch (Exception e) {
                     log.error("poll error: {}", e.toString());
-                    sleep(2000);
+                    sleep(1500);
                 }
             }
         });
     }
 
     private void handleMessage(String body) throws Exception {
-        JsonNode root = om.readTree(body);
-        JsonNode records = root.path("Records");
-        if (records.isMissingNode() || !records.isArray()) return;
+        JsonNode records = om.readTree(body).path("Records");
+        if (!records.isArray()) return;
 
         for (JsonNode r : records) {
             String keyEnc = r.path("s3").path("object").path("key").asText();
-            String key = URLDecoder.decode(keyEnc, StandardCharsets.UTF_8);
-            // 기대 키: review/{type}/{companySlug}/{jobId}/review.json
-            List<String> parts = List.of(key.split("/"));
-            if (parts.size() < 5) continue;
-            if (!"review".equals(parts.get(0))) continue;
-            String type = parts.get(1);
-            String companySlug = parts.get(2);
-            String jobId = parts.get(3);
+            String objectKey = java.net.URLDecoder.decode(keyEnc, java.nio.charset.StandardCharsets.UTF_8);
 
-            log.info("review ready: type={}, companySlug={}, jobId={}, key={}", type, companySlug, jobId, key);
-            streams.pushReviewReady(new ReviewReadyEvent(type, companySlug, jobId));
+            var parts = java.util.List.of(objectKey.split("/"));
+            if (parts.size() < 5 || !"review".equals(parts.get(0))) continue;
+
+            String type = parts.get(1), companySlug = parts.get(2), jobId = parts.get(3);
+
+            log.info("review ready: type={}, companySlug={}, jobId={}, key={}", type, companySlug, jobId, objectKey);
+
+            // ✅ 캐시 적재 + 즉시 푸시 (레지스트리가 구독자 없으면 캐시에 보관)
+            streams.pushReviewReady(new io.ssafy.p.k13e109.redocs.notify.ReviewReadyEvent(
+                    type, companySlug, jobId, objectKey
+            ));
         }
     }
 
-    private static void sleep(long ms) {
-        try { Thread.sleep(ms); } catch (InterruptedException ignored) { Thread.currentThread().interrupt(); }
-    }
+    private static void sleep(long ms) { try { Thread.sleep(ms); } catch (InterruptedException ignored) { } }
 }
