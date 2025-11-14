@@ -12,6 +12,12 @@ export default function DraftingPanel() {
   const router = useRouter(); // 2. useRouter 인스턴스 생성
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [loading, setLoading] = useState(false);
+  const [companyOptions, setCompanyOptions] = useState<
+    { id: string; displayName: string }[]
+  >([]);
+  const [companyListLoading, setCompanyListLoading] = useState(false);
+  const [companyListError, setCompanyListError] = useState<string | null>(null);
+  const [showCompanyDropdown, setShowCompanyDropdown] = useState(false);
 
   // Zustand 상태 불러오기
   const {
@@ -47,6 +53,34 @@ export default function DraftingPanel() {
     if (docType === "공문") return "공문_기본";
     if (docType === "보도자료") return "보도자료_기본";
     return "기본조직";
+  };
+  const loadCompanyList = async () => {
+    // 이미 로딩 중이면 중복 호출 방지
+    if (companyListLoading) return;
+
+    // 이미 한 번 불러온 적 있으면 그냥 드롭다운만 열기
+    if (companyOptions.length > 0) {
+      setShowCompanyDropdown(true);
+      return;
+    }
+
+    setCompanyListLoading(true);
+    setCompanyListError(null);
+
+    try {
+      const res = await fetch("/api/company/list");
+      if (!res.ok) {
+        throw new Error(`Company list failed: ${res.status}`);
+      }
+      const data = (await res.json()) as { id: string; displayName: string }[];
+      setCompanyOptions(data);
+      setShowCompanyDropdown(true);
+    } catch (e) {
+      console.error("❌ 회사 목록 조회 오류:", e);
+      setCompanyListError("회사 목록을 불러오지 못했어요.");
+    } finally {
+      setCompanyListLoading(false);
+    }
   };
 
   // === FastAPI 호출 ===
@@ -147,21 +181,54 @@ export default function DraftingPanel() {
 
           {/* 조직 */}
           {docType === "보고서" && (
-            <div>
+            <div className="relative">
               <label className="block text-sm font-medium text-gray-700 mb-1">
                 회사
               </label>
-              <div className="flex space-x-2">
+              <div className="flex flex-col space-y-1">
                 <input
                   type="text"
                   value={company}
                   onChange={(e) => setCompany(e.target.value)}
+                  onFocus={loadCompanyList} // 클릭/포커스 시 회사 목록 로딩 + 드롭다운 오픈
+                  onClick={loadCompanyList}
                   className="w-full px-3 py-2 border border-gray-300 rounded-md"
                   placeholder="회사명"
                 />
+
+                {/* 로딩 / 에러 메시지 (선택) */}
+                {companyListLoading && (
+                  <p className="text-xs text-gray-400">
+                    회사 목록 불러오는 중...
+                  </p>
+                )}
+                {companyListError && (
+                  <p className="text-xs text-red-500">{companyListError}</p>
+                )}
               </div>
+
+              {/* 드롭다운 리스트 */}
+              {showCompanyDropdown && companyOptions.length > 0 && (
+                <ul className="absolute z-20 mt-1 w-full max-h-48 overflow-auto bg-white border border-gray-200 rounded-md shadow-lg text-sm">
+                  {companyOptions.map((c) => (
+                    <li
+                      key={c.id}
+                      className="px-3 py-2 hover:bg-gray-100 cursor-pointer"
+                      onMouseDown={(e) => {
+                        // onBlur 전에 선택되도록 mousedown 사용
+                        e.preventDefault();
+                        setCompany(c.displayName);
+                        setShowCompanyDropdown(false);
+                      }}
+                    >
+                      {c.displayName}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           )}
+
           {/* 수신/발신 */}
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
