@@ -5,7 +5,7 @@ from typing import Optional, List, Tuple
 from dataclasses import dataclass
 from base64 import b64decode
 from collections import defaultdict
-
+from .news import router as news_router
 # ===== 3rd-party =====
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Request
 from pydantic import BaseModel
@@ -34,6 +34,8 @@ app = FastAPI(
     redoc_url=f"{API_PREFIX}/redoc",
     openapi_url=f"{API_PREFIX}/openapi.json",
 )
+app.include_router(news_router)
+
 app.include_router(official_doc_router, prefix=API_PREFIX)
 
 
