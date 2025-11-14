@@ -1,0 +1,572 @@
+{
+  "sections": [
+    {
+      "name": "word/document.xml",
+      "content": {
+        "paragraphs": [
+          {
+            "text": "제목: 제38차 국제해저지명소위원회 회의 결과 보고",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "384",
+                "lineRule": "auto"
+              }
+            },
+            "runs": [
+              {
+                "text": "제목: 제38차 국제해저지명소위원회 회의 결과 보고",
+                "style": {
+                  "size_half_pt": 22,
+                  "font": {
+                    "ascii": "맑은 고딕",
+                    "hAnsi": "맑은 고딕",
+                    "eastAsia": "맑은 고딕"
+                  },
+                  "bold": true,
+                  "size_pt": 11.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 160
+            }
+          },
+          {
+            "text": "해양수산부  서울특별시 중구 세종대로 94  전화: 02-1234-5678 2023. 11.",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "384",
+                "lineRule": "auto"
+              },
+              "align": "center"
+            },
+            "runs": [
+              {
+                "text": "해양수산부  서울특별시 중구 세종대로 94  전화: 02-1234-5678 2023. 11.",
+                "style": {
+                  "size_half_pt": 36,
+                  "font": {
+                    "ascii": "맑은 고딕",
+                    "hAnsi": "맑은 고딕",
+                    "eastAsia": "맑은 고딕"
+                  },
+                  "bold": true,
+                  "size_pt": 18.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 160
+            }
+          },
+          {
+            "text": "15.",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "384",
+                "lineRule": "auto"
+              }
+            },
+            "runs": [
+              {
+                "text": "15.",
+                "style": {
+                  "size_half_pt": 22,
+                  "font": {
+                    "ascii": "맑은 고딕",
+                    "hAnsi": "맑은 고딕",
+                    "eastAsia": "맑은 고딕"
+                  },
+                  "bold": true,
+                  "size_pt": 11.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 160
+            }
+          },
+          {
+            "text": "수신: 관계자",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "384",
+                "lineRule": "auto"
+              }
+            },
+            "runs": [
+              {
+                "text": "수신: 관계자",
+                "style": {
+                  "size_half_pt": 22,
+                  "font": {
+                    "ascii": "맑은 고딕",
+                    "hAnsi": "맑은 고딕",
+                    "eastAsia": "맑은 고딕"
+                  },
+                  "bold": true,
+                  "size_pt": 11.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 160
+            }
+          },
+          {
+            "text": "제목: 제38차 국제해저지명소위원회 회의 결과 보고",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "384",
+                "lineRule": "auto"
+              }
+            },
+            "runs": [
+              {
+                "text": "제목: 제38차 국제해저지명소위원회 회의 결과 보고",
+                "style": {
+                  "size_half_pt": 22,
+                  "font": {
+                    "ascii": "맑은 고딕",
+                    "hAnsi": "맑은 고딕",
+                    "eastAsia": "맑은 고딕"
+                  },
+                  "bold": true,
+                  "size_pt": 11.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 160
+            }
+          },
+          {
+            "text": "1. 개요 해양수산부(장관 전재수) 인도네시아에서 열린 ‘제38차 국제해저지명소위원회(SCUFN, Sub-Committee on Undersea Feature Names) 회의(11. 10.∼14.)’에서 우리나라가 제안한 인도양 및 남극해역의 해저 지명 6건 승인 보고",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "384",
+                "lineRule": "auto"
+              }
+            },
+            "runs": [
+              {
+                "text": "1. 개요 해양수산부(장관 전재수) 인도네시아에서 열린 ‘제38차 국제해저지명소위원회(SCUFN, Sub-Committee on Undersea Feature Names) 회의(11. 10.∼14.)’에서 우리나라가 제안한 인도양 및 남극해역의 해저 지명 6건 승인 보고",
+                "style": {
+                  "size_half_pt": 22,
+                  "font": {
+                    "ascii": "맑은 고딕",
+                    "hAnsi": "맑은 고딕",
+                    "eastAsia": "맑은 고딕"
+                  },
+                  "bold": true,
+                  "size_pt": 11.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 160
+            }
+          },
+          {
+            "text": "2. 위원회 개요 국제해저지명소위원회(SCUFN)는 전 세계 해저지형의 명칭을 제정하고 표준화하기 위한 국제위원회로, 국제수로기구(IHO)와 유네스코 정부간해양학위원회(IOC)가 공동으로 운영하고 있습니",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "384",
+                "lineRule": "auto"
+              }
+            },
+            "runs": [
+              {
+                "text": "2. 위원회 개요 국제해저지명소위원회(SCUFN)는 전 세계 해저지형의 명칭을 제정하고 표준화하기 위한 국제위원회로, 국제수로기구(IHO)와 유네스코 정부간해양학위원회(IOC)가 공동으로 운영하고 있습니",
+                "style": {
+                  "size_half_pt": 22,
+                  "font": {
+                    "ascii": "맑은 고딕",
+                    "hAnsi": "맑은 고딕",
+                    "eastAsia": "맑은 고딕"
+                  },
+                  "bold": true,
+                  "size_pt": 11.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 160
+            }
+          },
+          {
+            "text": "3. 승인된 해저 지명 우리나라가 이번에 제안하여 승인된 지명은 다음과 같습니다.",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "384",
+                "lineRule": "auto"
+              },
+              "align": "center"
+            },
+            "runs": [
+              {
+                "text": "3. 승인된 해저 지명 우리나라가 이번에 제안하여 승인된 지명은 다음과 같습니다.",
+                "style": {
+                  "size_half_pt": 36,
+                  "font": {
+                    "ascii": "맑은 고딕",
+                    "hAnsi": "맑은 고딕",
+                    "eastAsia": "맑은 고딕"
+                  },
+                  "bold": true,
+                  "size_pt": 18.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 160
+            }
+          },
+          {
+            "text": "인도양:",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "384",
+                "lineRule": "auto"
+              }
+            },
+            "runs": [
+              {
+                "text": "인도양:",
+                "style": {
+                  "size_half_pt": 32,
+                  "font": {
+                    "ascii": "맑은 고딕 Bold",
+                    "hAnsi": "맑은 고딕 Bold",
+                    "eastAsia": "맑은 고딕 Bold"
+                  },
+                  "bold": true,
+                  "size_pt": 16.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 160
+            }
+          },
+          {
+            "text": "김정호 해산 (Kimjungho Seamount)",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "384",
+                "lineRule": "auto"
+              }
+            },
+            "runs": [
+              {
+                "text": "김정호 해산 (Kimjungho Seamount)",
+                "style": {
+                  "size_half_pt": 22,
+                  "font": {
+                    "ascii": "맑은 고딕",
+                    "hAnsi": "맑은 고딕",
+                    "eastAsia": "맑은 고딕"
+                  },
+                  "bold": true,
+                  "size_pt": 11.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 160
+            }
+          },
+          {
+            "text": "이중환 해저융기부 (Yijunghwan Ridge)",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "384",
+                "lineRule": "auto"
+              }
+            },
+            "runs": [
+              {
+                "text": "이중환 해저융기부 (Yijunghwan Ridge)",
+                "style": {
+                  "size_half_pt": 32,
+                  "font": {
+                    "ascii": "맑은 고딕 Bold",
+                    "hAnsi": "맑은 고딕 Bold",
+                    "eastAsia": "맑은 고딕 Bold"
+                  },
+                  "bold": true,
+                  "size_pt": 16.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 160
+            }
+          },
+          {
+            "text": "남극해:",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "384",
+                "lineRule": "auto"
+              }
+            },
+            "runs": [
+              {
+                "text": "남극해:",
+                "style": {
+                  "size_half_pt": 22,
+                  "font": {
+                    "ascii": "맑은 고딕",
+                    "hAnsi": "맑은 고딕",
+                    "eastAsia": "맑은 고딕"
+                  },
+                  "bold": true,
+                  "size_pt": 11.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 160
+            }
+          },
+          {
+            "text": "세종 해산 (Sejong Seamount)",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "384",
+                "lineRule": "auto"
+              }
+            },
+            "runs": [
+              {
+                "text": "세종 해산 (Sejong Seamount)",
+                "style": {
+                  "size_half_pt": 32,
+                  "font": {
+                    "ascii": "맑은 고딕 Bold",
+                    "hAnsi": "맑은 고딕 Bold",
+                    "eastAsia": "맑은 고딕 Bold"
+                  },
+                  "bold": true,
+                  "size_pt": 16.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 160
+            }
+          },
+          {
+            "text": "KHOA 해산 (KHOA Seamount)",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "384",
+                "lineRule": "auto"
+              }
+            },
+            "runs": [
+              {
+                "text": "KHOA 해산 (KHOA Seamount)",
+                "style": {
+                  "size_half_pt": 22,
+                  "font": {
+                    "ascii": "맑은 고딕",
+                    "hAnsi": "맑은 고딕",
+                    "eastAsia": "맑은 고딕"
+                  },
+                  "bold": true,
+                  "size_pt": 11.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 160
+            }
+          },
+          {
+            "text": "아라온 해저구릉 (Aron Hill)",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "384",
+                "lineRule": "auto"
+              },
+              "indent": {
+                "left": 408
+              }
+            },
+            "runs": [
+              {
+                "text": "아라온 해저구릉 (Aron Hill)",
+                "style": {
+                  "size_half_pt": 28,
+                  "font": {
+                    "ascii": "맑은 고딕 Bold",
+                    "hAnsi": "맑은 고딕 Bold",
+                    "eastAsia": "맑은 고딕 Bold"
+                  },
+                  "bold": true,
+                  "size_pt": 14.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 160
+            }
+          },
+          {
+            "text": "소쿠리 해저놀 (Sokuri Knoll) * KHOA는 Korea Hydrographic and Oceanographic Agency(국립해양조사원)의 약칭으로 지형을 발견한 기관의 이름을 부여합니다.",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "384",
+                "lineRule": "auto"
+              },
+              "indent": {
+                "left": 408
+              }
+            },
+            "runs": [
+              {
+                "text": "소쿠리 해저놀 (Sokuri Knoll) * KHOA는 Korea Hydrographic and Oceanographic Agency(국립해양조사원)의 약칭으로 지형을 발견한 기관의 이름을 부여합니다.",
+                "style": {
+                  "size_half_pt": 22,
+                  "font": {
+                    "ascii": "맑은 고딕",
+                    "hAnsi": "맑은 고딕",
+                    "eastAsia": "맑은 고딕"
+                  },
+                  "size_pt": 11.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 160
+            }
+          },
+          {
+            "text": "4. 기타 사항",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "384",
+                "lineRule": "auto"
+              },
+              "indent": {
+                "left": 408
+              }
+            },
+            "runs": [
+              {
+                "text": "4. 기타 사항",
+                "style": {
+                  "size_half_pt": 22,
+                  "font": {
+                    "ascii": "맑은 고딕",
+                    "hAnsi": "맑은 고딕",
+                    "eastAsia": "맑은 고딕"
+                  },
+                  "size_pt": 11.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 160
+            }
+          },
+          {
+            "text": "5. 의미 및 향후 계획 ...",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "384",
+                "lineRule": "auto"
+              },
+              "indent": {
+                "left": 408
+              }
+            },
+            "runs": [
+              {
+                "text": "5. 의미 및 향후 계획 ...",
+                "style": {
+                  "size_half_pt": 28,
+                  "font": {
+                    "ascii": "맑은 고딕 Bold",
+                    "hAnsi": "맑은 고딕 Bold",
+                    "eastAsia": "맑은 고딕 Bold"
+                  },
+                  "bold": true,
+                  "size_pt": 14.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 160
+            }
+          },
+          {
+            "text": "끝.",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "384",
+                "lineRule": "auto"
+              },
+              "indent": {
+                "left": 408
+              }
+            },
+            "runs": [
+              {
+                "text": "끝.",
+                "style": {
+                  "size_half_pt": 22,
+                  "font": {
+                    "ascii": "맑은 고딕",
+                    "hAnsi": "맑은 고딕",
+                    "eastAsia": "맑은 고딕"
+                  },
+                  "size_pt": 11.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 160
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "page": {
+    "margins": {
+      "top": 1134,
+      "bottom": 850,
+      "left": 1417,
+      "right": 1417,
+      "header": 720,
+      "footer": 720,
+      "gutter": 0
+    },
+    "page_size": {
+      "w": 12240,
+      "h": 15840
+    }
+  }
+}

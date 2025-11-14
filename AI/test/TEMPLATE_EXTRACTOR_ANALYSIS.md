@@ -265,3 +265,5 @@ def bin_bbox(self, bbox_pct: Dict[str, float], bin_size: float = 1.0) -> Dict[st
 
 이 세 가지가 보도자료 공통 템플릿 추출 실패의 주요 원인입니다.
 
+
+

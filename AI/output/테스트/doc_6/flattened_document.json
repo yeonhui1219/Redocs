@@ -1,0 +1,1925 @@
+{
+  "sections": [
+    {
+      "name": "word/document.xml",
+      "content": {
+        "paragraphs": [
+          {
+            "text": "",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "right"
+            },
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "center"
+            },
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "center"
+            },
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "both",
+              "indent": {
+                "left": 452,
+                "hanging": 452
+              }
+            },
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "□ ",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "both",
+              "indent": {
+                "left": 517,
+                "hanging": 517
+              }
+            },
+            "runs": [
+              {
+                "text": "□",
+                "style": {
+                  "size_half_pt": 22,
+                  "size_pt": 11.0
+                }
+              },
+              {
+                "text": " ",
+                "style": {
+                  "size_half_pt": 22,
+                  "size_pt": 11.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": " ○ ",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "both",
+              "indent": {
+                "left": 611,
+                "hanging": 611
+              }
+            },
+            "runs": [
+              {
+                "text": " ",
+                "style": {
+                  "size_half_pt": 22,
+                  "size_pt": 11.0
+                }
+              },
+              {
+                "text": "○",
+                "style": {
+                  "size_half_pt": 22,
+                  "size_pt": 11.0
+                }
+              },
+              {
+                "text": " ",
+                "style": {
+                  "size_half_pt": 22,
+                  "size_pt": 11.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": " ○ ",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "both",
+              "indent": {
+                "left": 573,
+                "hanging": 573
+              }
+            },
+            "runs": [
+              {
+                "text": " ",
+                "style": {
+                  "size_half_pt": 22,
+                  "size_pt": 11.0
+                }
+              },
+              {
+                "text": "○",
+                "style": {
+                  "size_half_pt": 22,
+                  "size_pt": 11.0
+                }
+              },
+              {
+                "text": " ",
+                "style": {
+                  "size_half_pt": 22,
+                  "size_pt": 11.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "center"
+            },
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "20   년    월   일",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "center"
+            },
+            "runs": [
+              {
+                "text": "20   ",
+                "style": {
+                  "size_half_pt": 28,
+                  "size_pt": 14.0
+                }
+              },
+              {
+                "text": "년",
+                "style": {
+                  "size_half_pt": 28,
+                  "size_pt": 14.0
+                }
+              },
+              {
+                "text": "    ",
+                "style": {
+                  "size_half_pt": 28,
+                  "size_pt": 14.0
+                }
+              },
+              {
+                "text": "월",
+                "style": {
+                  "size_half_pt": 28,
+                  "size_pt": 14.0
+                }
+              },
+              {
+                "text": "   ",
+                "style": {
+                  "size_half_pt": 28,
+                  "size_pt": 14.0
+                }
+              },
+              {
+                "text": "일",
+                "style": {
+                  "size_half_pt": 28,
+                  "size_pt": 14.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "both"
+            },
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "\\n",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "both"
+            },
+            "runs": [
+              {
+                "text": "\\n",
+                "style": {
+                  "size_half_pt": 22,
+                  "size_pt": 11.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "center",
+              "indent": {
+                "left": 720,
+                "hanging": 720
+              }
+            },
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "\\t□ ",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "both"
+            },
+            "runs": [
+              {
+                "text": "□",
+                "style": {
+                  "size_half_pt": 34,
+                  "font": {
+                    "ascii": "HY헤드라인M"
+                  },
+                  "size_pt": 17.0
+                }
+              },
+              {
+                "text": " ",
+                "style": {
+                  "size_half_pt": 34,
+                  "font": {
+                    "ascii": "HY헤드라인M"
+                  },
+                  "size_pt": 17.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t ○ ",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "left",
+              "indent": {
+                "left": 1808,
+                "hanging": 1808
+              }
+            },
+            "runs": [
+              {
+                "text": " ",
+                "style": {
+                  "size_half_pt": 30,
+                  "font": {
+                    "ascii": "HCI Poppy"
+                  },
+                  "bold": true,
+                  "size_pt": 15.0
+                }
+              },
+              {
+                "text": "○",
+                "style": {
+                  "size_half_pt": 30,
+                  "font": {
+                    "ascii": "한양신명조"
+                  },
+                  "bold": true,
+                  "size_pt": 15.0
+                }
+              },
+              {
+                "text": " ",
+                "style": {
+                  "size_half_pt": 30,
+                  "font": {
+                    "ascii": "HCI Poppy"
+                  },
+                  "bold": true,
+                  "size_pt": 15.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t ○ ",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "left",
+              "indent": {
+                "left": 1579,
+                "hanging": 1579
+              }
+            },
+            "runs": [
+              {
+                "text": " ",
+                "style": {
+                  "size_half_pt": 30,
+                  "font": {
+                    "ascii": "HCI Poppy"
+                  },
+                  "bold": true,
+                  "size_pt": 15.0
+                }
+              },
+              {
+                "text": "○",
+                "style": {
+                  "size_half_pt": 30,
+                  "font": {
+                    "ascii": "한양신명조"
+                  },
+                  "bold": true,
+                  "size_pt": 15.0
+                }
+              },
+              {
+                "text": " ",
+                "style": {
+                  "size_half_pt": 30,
+                  "font": {
+                    "ascii": "HCI Poppy"
+                  },
+                  "bold": true,
+                  "size_pt": 15.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "\\t ○",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "both",
+              "indent": {
+                "left": 1808,
+                "hanging": 1808
+              }
+            },
+            "runs": [
+              {
+                "text": " ",
+                "style": {
+                  "size_half_pt": 22,
+                  "size_pt": 11.0
+                }
+              },
+              {
+                "text": "○",
+                "style": {
+                  "size_half_pt": 22,
+                  "size_pt": 11.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "\\t ○ ",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "both",
+              "indent": {
+                "left": 1809,
+                "hanging": 1809
+              }
+            },
+            "runs": [
+              {
+                "text": " ",
+                "style": {
+                  "size_half_pt": 22,
+                  "size_pt": 11.0
+                }
+              },
+              {
+                "text": "○",
+                "style": {
+                  "size_half_pt": 22,
+                  "size_pt": 11.0
+                }
+              },
+              {
+                "text": " ",
+                "style": {
+                  "size_half_pt": 22,
+                  "size_pt": 11.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "\\t",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "both",
+              "indent": {
+                "left": 1809,
+                "hanging": 1809
+              }
+            },
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "\\t□ ",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "both"
+            },
+            "runs": [
+              {
+                "text": "□",
+                "style": {
+                  "size_half_pt": 34,
+                  "font": {
+                    "ascii": "HY헤드라인M"
+                  },
+                  "size_pt": 17.0
+                }
+              },
+              {
+                "text": " ",
+                "style": {
+                  "size_half_pt": 34,
+                  "font": {
+                    "ascii": "HY헤드라인M"
+                  },
+                  "size_pt": 17.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t ○ ",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "left",
+              "indent": {
+                "left": 1808,
+                "hanging": 1808
+              }
+            },
+            "runs": [
+              {
+                "text": " ",
+                "style": {
+                  "size_half_pt": 30,
+                  "font": {
+                    "ascii": "HCI Poppy"
+                  },
+                  "bold": true,
+                  "size_pt": 15.0
+                }
+              },
+              {
+                "text": "○",
+                "style": {
+                  "size_half_pt": 30,
+                  "font": {
+                    "ascii": "한양신명조"
+                  },
+                  "bold": true,
+                  "size_pt": 15.0
+                }
+              },
+              {
+                "text": " ",
+                "style": {
+                  "size_half_pt": 30,
+                  "font": {
+                    "ascii": "HCI Poppy"
+                  },
+                  "bold": true,
+                  "size_pt": 15.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t ○ ",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "left",
+              "indent": {
+                "left": 1579,
+                "hanging": 1579
+              }
+            },
+            "runs": [
+              {
+                "text": " ",
+                "style": {
+                  "size_half_pt": 30,
+                  "font": {
+                    "ascii": "HCI Poppy"
+                  },
+                  "bold": true,
+                  "size_pt": 15.0
+                }
+              },
+              {
+                "text": "○",
+                "style": {
+                  "size_half_pt": 30,
+                  "font": {
+                    "ascii": "한양신명조"
+                  },
+                  "bold": true,
+                  "size_pt": 15.0
+                }
+              },
+              {
+                "text": " ",
+                "style": {
+                  "size_half_pt": 30,
+                  "font": {
+                    "ascii": "HCI Poppy"
+                  },
+                  "bold": true,
+                  "size_pt": 15.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "\\t ○",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "both",
+              "indent": {
+                "left": 1808,
+                "hanging": 1808
+              }
+            },
+            "runs": [
+              {
+                "text": " ",
+                "style": {
+                  "size_half_pt": 22,
+                  "size_pt": 11.0
+                }
+              },
+              {
+                "text": "○",
+                "style": {
+                  "size_half_pt": 22,
+                  "size_pt": 11.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "\\t ○ ",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "both",
+              "indent": {
+                "left": 1809,
+                "hanging": 1809
+              }
+            },
+            "runs": [
+              {
+                "text": " ",
+                "style": {
+                  "size_half_pt": 22,
+                  "size_pt": 11.0
+                }
+              },
+              {
+                "text": "○",
+                "style": {
+                  "size_half_pt": 22,
+                  "size_pt": 11.0
+                }
+              },
+              {
+                "text": " ",
+                "style": {
+                  "size_half_pt": 22,
+                  "size_pt": 11.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "\\t",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "both",
+              "indent": {
+                "left": 1809,
+                "hanging": 1809
+              }
+            },
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "\\t□ ",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "both"
+            },
+            "runs": [
+              {
+                "text": "□",
+                "style": {
+                  "size_half_pt": 34,
+                  "font": {
+                    "ascii": "HY헤드라인M"
+                  },
+                  "size_pt": 17.0
+                }
+              },
+              {
+                "text": " ",
+                "style": {
+                  "size_half_pt": 34,
+                  "font": {
+                    "ascii": "HY헤드라인M"
+                  },
+                  "size_pt": 17.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t ○ ",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "left",
+              "indent": {
+                "left": 1808,
+                "hanging": 1808
+              }
+            },
+            "runs": [
+              {
+                "text": " ",
+                "style": {
+                  "size_half_pt": 30,
+                  "font": {
+                    "ascii": "HCI Poppy"
+                  },
+                  "bold": true,
+                  "size_pt": 15.0
+                }
+              },
+              {
+                "text": "○",
+                "style": {
+                  "size_half_pt": 30,
+                  "font": {
+                    "ascii": "한양신명조"
+                  },
+                  "bold": true,
+                  "size_pt": 15.0
+                }
+              },
+              {
+                "text": " ",
+                "style": {
+                  "size_half_pt": 30,
+                  "font": {
+                    "ascii": "HCI Poppy"
+                  },
+                  "bold": true,
+                  "size_pt": 15.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t ○ ",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "left",
+              "indent": {
+                "left": 1579,
+                "hanging": 1579
+              }
+            },
+            "runs": [
+              {
+                "text": " ",
+                "style": {
+                  "size_half_pt": 30,
+                  "font": {
+                    "ascii": "HCI Poppy"
+                  },
+                  "bold": true,
+                  "size_pt": 15.0
+                }
+              },
+              {
+                "text": "○",
+                "style": {
+                  "size_half_pt": 30,
+                  "font": {
+                    "ascii": "한양신명조"
+                  },
+                  "bold": true,
+                  "size_pt": 15.0
+                }
+              },
+              {
+                "text": " ",
+                "style": {
+                  "size_half_pt": 30,
+                  "font": {
+                    "ascii": "HCI Poppy"
+                  },
+                  "bold": true,
+                  "size_pt": 15.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "\\t ○",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "both",
+              "indent": {
+                "left": 1808,
+                "hanging": 1808
+              }
+            },
+            "runs": [
+              {
+                "text": " ",
+                "style": {
+                  "size_half_pt": 22,
+                  "size_pt": 11.0
+                }
+              },
+              {
+                "text": "○",
+                "style": {
+                  "size_half_pt": 22,
+                  "size_pt": 11.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "\\t ○ ",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "both",
+              "indent": {
+                "left": 1809,
+                "hanging": 1809
+              }
+            },
+            "runs": [
+              {
+                "text": " ",
+                "style": {
+                  "size_half_pt": 22,
+                  "size_pt": 11.0
+                }
+              },
+              {
+                "text": "○",
+                "style": {
+                  "size_half_pt": 22,
+                  "size_pt": 11.0
+                }
+              },
+              {
+                "text": " ",
+                "style": {
+                  "size_half_pt": 22,
+                  "size_pt": 11.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "\\t",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "both",
+              "indent": {
+                "left": 1809,
+                "hanging": 1809
+              }
+            },
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "\\t□ ",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "both"
+            },
+            "runs": [
+              {
+                "text": "□",
+                "style": {
+                  "size_half_pt": 34,
+                  "font": {
+                    "ascii": "HY헤드라인M"
+                  },
+                  "size_pt": 17.0
+                }
+              },
+              {
+                "text": " ",
+                "style": {
+                  "size_half_pt": 34,
+                  "font": {
+                    "ascii": "HY헤드라인M"
+                  },
+                  "size_pt": 17.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t ○ ",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "left",
+              "indent": {
+                "left": 1808,
+                "hanging": 1808
+              }
+            },
+            "runs": [
+              {
+                "text": " ",
+                "style": {
+                  "size_half_pt": 30,
+                  "font": {
+                    "ascii": "HCI Poppy"
+                  },
+                  "bold": true,
+                  "size_pt": 15.0
+                }
+              },
+              {
+                "text": "○",
+                "style": {
+                  "size_half_pt": 30,
+                  "font": {
+                    "ascii": "한양신명조"
+                  },
+                  "bold": true,
+                  "size_pt": 15.0
+                }
+              },
+              {
+                "text": " ",
+                "style": {
+                  "size_half_pt": 30,
+                  "font": {
+                    "ascii": "HCI Poppy"
+                  },
+                  "bold": true,
+                  "size_pt": 15.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t\\t ○ ",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "left",
+              "indent": {
+                "left": 1579,
+                "hanging": 1579
+              }
+            },
+            "runs": [
+              {
+                "text": " ",
+                "style": {
+                  "size_half_pt": 30,
+                  "font": {
+                    "ascii": "HCI Poppy"
+                  },
+                  "bold": true,
+                  "size_pt": 15.0
+                }
+              },
+              {
+                "text": "○",
+                "style": {
+                  "size_half_pt": 30,
+                  "font": {
+                    "ascii": "한양신명조"
+                  },
+                  "bold": true,
+                  "size_pt": 15.0
+                }
+              },
+              {
+                "text": " ",
+                "style": {
+                  "size_half_pt": 30,
+                  "font": {
+                    "ascii": "HCI Poppy"
+                  },
+                  "bold": true,
+                  "size_pt": 15.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "center"
+            },
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "center"
+            },
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "작성과",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "center"
+            },
+            "runs": [
+              {
+                "text": "작성과",
+                "style": {
+                  "size_half_pt": 28,
+                  "size_pt": 14.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "center"
+            },
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "center"
+            },
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "center"
+            },
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "담당자",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "center"
+            },
+            "runs": [
+              {
+                "text": "담당자",
+                "style": {
+                  "size_half_pt": 28,
+                  "size_pt": 14.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "center"
+            },
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "both"
+            },
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "both"
+            },
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "연락처",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "center"
+            },
+            "runs": [
+              {
+                "text": "연락처",
+                "style": {
+                  "size_half_pt": 28,
+                  "size_pt": 14.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "center"
+            },
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "center"
+            },
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "center",
+              "indent": {
+                "left": 220,
+                "hanging": 220
+              }
+            },
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "▸ ",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "both",
+              "indent": {
+                "left": 382,
+                "hanging": 382
+              }
+            },
+            "runs": [
+              {
+                "text": "▸ ",
+                "style": {
+                  "size_half_pt": 26,
+                  "font": {
+                    "ascii": "맑은 고딕"
+                  },
+                  "size_pt": 13.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": " ",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "both",
+              "indent": {
+                "left": 382,
+                "hanging": 382
+              }
+            },
+            "runs": [
+              {
+                "text": " ",
+                "style": {
+                  "size_half_pt": 26,
+                  "font": {
+                    "ascii": "맑은 고딕"
+                  },
+                  "size_pt": 13.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "both",
+              "indent": {
+                "left": 358,
+                "hanging": 358
+              }
+            },
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "▸",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "both",
+              "indent": {
+                "left": 382,
+                "hanging": 382
+              }
+            },
+            "runs": [
+              {
+                "text": "▸",
+                "style": {
+                  "size_half_pt": 26,
+                  "font": {
+                    "ascii": "맑은 고딕"
+                  },
+                  "size_pt": 13.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": " ",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "both",
+              "indent": {
+                "left": 512,
+                "hanging": 512
+              }
+            },
+            "runs": [
+              {
+                "text": " ",
+                "style": {
+                  "size_half_pt": 24,
+                  "size_pt": 12.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "center",
+              "indent": {
+                "left": 512,
+                "hanging": 512
+              }
+            },
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "차    관 :             (인)",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "center",
+              "indent": {
+                "left": 512,
+                "hanging": 512
+              }
+            },
+            "runs": [
+              {
+                "text": "차",
+                "style": {
+                  "size_half_pt": 24,
+                  "size_pt": 12.0
+                }
+              },
+              {
+                "text": "    ",
+                "style": {
+                  "size_half_pt": 24,
+                  "size_pt": 12.0
+                }
+              },
+              {
+                "text": "관",
+                "style": {
+                  "size_half_pt": 24,
+                  "size_pt": 12.0
+                }
+              },
+              {
+                "text": " :",
+                "style": {
+                  "size_half_pt": 24,
+                  "size_pt": 12.0
+                }
+              },
+              {
+                "text": "             ",
+                "style": {
+                  "size_half_pt": 24,
+                  "size_pt": 12.0
+                }
+              },
+              {
+                "text": "(",
+                "style": {
+                  "size_half_pt": 24,
+                  "color": "B2B2B2",
+                  "size_pt": 12.0
+                }
+              },
+              {
+                "text": "인",
+                "style": {
+                  "size_half_pt": 24,
+                  "color": "B2B2B2",
+                  "size_pt": 12.0
+                }
+              },
+              {
+                "text": ")",
+                "style": {
+                  "size_half_pt": 24,
+                  "color": "B2B2B2",
+                  "size_pt": 12.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "both"
+            },
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "center",
+              "indent": {
+                "left": 512,
+                "hanging": 512
+              }
+            },
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "   ",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "both",
+              "indent": {
+                "left": 512,
+                "hanging": 512
+              }
+            },
+            "runs": [
+              {
+                "text": "   ",
+                "style": {
+                  "size_half_pt": 24,
+                  "size_pt": 12.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "center",
+              "indent": {
+                "left": 1260,
+                "hanging": 1260
+              }
+            },
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": " 대표이사 :              (인)",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "center",
+              "indent": {
+                "left": 511,
+                "hanging": 511
+              }
+            },
+            "runs": [
+              {
+                "text": " ",
+                "style": {
+                  "size_half_pt": 24,
+                  "size_pt": 12.0
+                }
+              },
+              {
+                "text": "대표이사",
+                "style": {
+                  "size_half_pt": 24,
+                  "size_pt": 12.0
+                }
+              },
+              {
+                "text": " :",
+                "style": {
+                  "size_half_pt": 24,
+                  "size_pt": 12.0
+                }
+              },
+              {
+                "text": "              ",
+                "style": {
+                  "size_half_pt": 24,
+                  "size_pt": 12.0
+                }
+              },
+              {
+                "text": "(",
+                "style": {
+                  "size_half_pt": 24,
+                  "color": "B2B2B2",
+                  "size_pt": 12.0
+                }
+              },
+              {
+                "text": "인",
+                "style": {
+                  "size_half_pt": 24,
+                  "color": "B2B2B2",
+                  "size_pt": 12.0
+                }
+              },
+              {
+                "text": ")",
+                "style": {
+                  "size_half_pt": 24,
+                  "color": "B2B2B2",
+                  "size_pt": 12.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "center",
+              "indent": {
+                "left": 511,
+                "hanging": 511
+              }
+            },
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "붙임1",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "center",
+              "indent": {
+                "left": 336,
+                "hanging": 336
+              }
+            },
+            "runs": [
+              {
+                "text": "붙임1",
+                "style": {
+                  "size_half_pt": 32,
+                  "font": {
+                    "ascii": "HY헤드라인M",
+                    "eastAsia": "HY헤드라인M"
+                  },
+                  "color": "FFFFFF",
+                  "size_pt": 16.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "center"
+            },
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "",
+            "para": {
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto",
+                "before": "100"
+              },
+              "align": "both"
+            },
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "page": {
+    "margins": {
+      "top": 1417,
+      "bottom": 1417,
+      "left": 1134,
+      "right": 1134,
+      "header": 567,
+      "footer": 567,
+      "gutter": 0
+    },
+    "page_size": {
+      "w": 11906,
+      "h": 16838
+    }
+  }
+}

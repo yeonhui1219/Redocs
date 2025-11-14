@@ -14,6 +14,7 @@ import time
 import logging
 import traceback
 import hashlib
+import requests
 from pathlib import Path
 from datetime import datetime, timezone
 from typing import Optional, Tuple, Dict, List
@@ -45,6 +46,7 @@ WAIT_SECONDS     = int(os.environ.get("WAIT_SECONDS", "20"))   # 롱폴링
 VISIBILITY_SECS  = int(os.environ.get("VISIBILITY_SECS", "300"))
 MAX_SIZE_MB      = float(os.environ.get("MAX_SIZE_MB", "100")) # 너무 큰 파일 스킵 (옵션)
 ALLOWED_EXTS     = set((os.environ.get("ALLOWED_EXTS", "docx,hwpx")).split(","))
+JOBS_READY_BASE  = os.environ.get("JOBS_READY_BASE", "https://redocs.co.kr/api/jobs")
 
 # ──────────────────────────────────────────────────────────────────────────────
 # 로깅 (AWS 클라이언트 생성 전에 설정 필요)
@@ -326,8 +328,22 @@ def handle_type_company_job_batch(bucket: str, file_type: str, company: str, job
                 log.warning(f"Failed to set object tags: {tag_error}")
         
         log.info(f"Successfully uploaded review.json: s3://{bucket}/{s3_key}")
+
+        # 5) 콜백 호출 (API 서버에 "이 job은 준비 완료" 알리기)
+        try:
+            callback_url = f"{JOBS_READY_BASE}/{job_id}/ready"
+            payload = {
+                "company": company,     # 백엔드에서 기대하는 키에 맞춰 수정
+                "docType": file_type,   # 필요하면 report_format 등으로 변경
+            }
+            r = requests.post(callback_url, json=payload, timeout=(5, 15))
+            log.info(f"[CALLBACK] {callback_url} -> {r.status_code} {r.text[:160]}")
+        except Exception as e:
+            # 콜백 실패해도 워커 자체 성공은 유지 (SQS 삭제는 그대로 진행)
+            log.warning(f"[CALLBACK] ERROR: {e}")
+
         
-        # 4) 업로드 성공 시 메시지 삭제
+        # 6) 업로드 + 콜백까지 시도 후 메시지 삭제
         delete_batch(QUEUE_URL, receipt_handles)
         return True
         
@@ -493,4 +509,3 @@ def main():
 # ──────────────────────────────────────────────────────────────────────────────
 if __name__ == "__main__":
     main()
-   

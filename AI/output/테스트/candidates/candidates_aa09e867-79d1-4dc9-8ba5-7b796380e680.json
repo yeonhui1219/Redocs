@@ -1,0 +1,165 @@
+{
+  "metadata": {
+    "source_file": "input\\report\\테스트\\7c29fa66-65ba-41e7-9606-5a70f8de58f6\\aa09e867-79d1-4dc9-8ba5-7b796380e680",
+    "file_index": 6,
+    "total_files": 10
+  },
+  "font": {
+    "name": "휴먼명조",
+    "size": 15,
+    "bold": false,
+    "italic": false,
+    "underline": false
+  },
+  "spacing": {
+    "word_spacing": 1.0,
+    "character_spacing": 0.0,
+    "line_spacing": 103.8
+  },
+  "indentation": {
+    "first_line_indent": 0,
+    "left_indent": 544,
+    "right_indent": 0
+  },
+  "date_format": {
+    "format": "YYYY. MM. DD",
+    "patterns": [
+      "2025년 8월 13일",
+      "8월 13일",
+      "2025년 8월",
+      "2025. 8. 13",
+      "2025. 8"
+    ]
+  },
+  "punctuation": {
+    "comma": ",",
+    "period": ".",
+    "question": "?",
+    "exclamation": "!"
+  },
+  "layout": {
+    "page_size": "A4",
+    "margin_top": 24.99,
+    "margin_bottom": 24.99,
+    "margin_left": 19.98,
+    "margin_right": 19.98,
+    "paragraph_spacing_before": 0,
+    "paragraph_spacing_after": 6,
+    "line_spacing": 160.0
+  },
+  "styles": {
+    "heading1": {
+      "font_size": 21,
+      "bold": true,
+      "align": "center",
+      "page_break": false
+    },
+    "heading2": {
+      "font_size": 15,
+      "bold": true,
+      "align": "left",
+      "page_break": false
+    },
+    "heading3": {
+      "font_size": 14,
+      "bold": true,
+      "align": "left",
+      "page_break": false
+    },
+    "body_text": null,
+    "heading_number_style": "hangul"
+  },
+  "number_format": {
+    "thousand_separator": ",",
+    "decimal_places": 2,
+    "percent_format": "%",
+    "currency_format": "₩ ",
+    "time_format": "24h",
+    "range_dash": "~",
+    "number_patterns": [],
+    "time_patterns": [],
+    "currency_patterns": []
+  },
+  "replacements": {
+    "replacements": [
+      {
+        "pattern": "\\s{2,}",
+        "replacement": " "
+      },
+      {
+        "pattern": "\\.{2,}",
+        "replacement": "."
+      },
+      {
+        "pattern": "!+",
+        "replacement": "!"
+      },
+      {
+        "pattern": "([가-힣])([A-Za-z0-9])",
+        "replacement": "\\1 \\2"
+      },
+      {
+        "pattern": "([A-Za-z0-9])([가-힣])",
+        "replacement": "\\1 \\2"
+      }
+    ],
+    "forbidden_words": [
+      "최대한",
+      "기여드리다",
+      "의의"
+    ],
+    "recommended_words": [
+      "가능한",
+      "기여하다",
+      "의"
+    ]
+  },
+  "fonts_by_style": {
+    "BodyText": {
+      "name": "맑은 고딕",
+      "size": 11,
+      "bold": false
+    },
+    "Heading1": {
+      "name": "휴먼명조",
+      "size": 16,
+      "bold": true
+    },
+    "Heading2": {
+      "name": "휴먼명조",
+      "size": 14,
+      "bold": true
+    },
+    "Heading3": {
+      "name": "휴먼명조",
+      "size": 12,
+      "bold": true
+    },
+    "TableHeader": {
+      "name": "맑은 고딕",
+      "size": 10.5,
+      "bold": true
+    },
+    "TableBody": {
+      "name": "맑은 고딕",
+      "size": 10.0,
+      "bold": false
+    },
+    "Caption": {
+      "name": "맑은 고딕",
+      "size": 10,
+      "bold": false
+    }
+  },
+  "fonts_by_script": {
+    "KR": {
+      "name": "맑은 고딕"
+    },
+    "LATIN": {
+      "name": "Times New Roman"
+    }
+  },
+  "fonts_by_region": null,
+  "images": null,
+  "template_elements": []
+}

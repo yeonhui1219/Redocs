@@ -1,0 +1,1124 @@
+{
+  "sections": [
+    {
+      "name": "word/document.xml",
+      "content": {
+        "paragraphs": [
+          {
+            "text": "",
+            "para": {
+              "align": "both",
+              "spacing": {
+                "line": "276",
+                "lineRule": "auto"
+              }
+            },
+            "derived": {
+              "line_spacing_percent": 115
+            }
+          },
+          {
+            "text": "",
+            "para": {
+              "align": "both",
+              "spacing": {
+                "after": "0",
+                "line": "384",
+                "lineRule": "auto"
+              }
+            },
+            "derived": {
+              "line_spacing_percent": 160
+            }
+          },
+          {
+            "text": "K-Heritage International Center at the Korea National University of Heritage (KNUH, President Kang Gyeong-hwan) under the Korea Heritage Service will host the 2025 K-Heritage Leadership Program, a five-week educational and cultural experience designed for global leaders residing in Korea. The program will take place every Saturday from October 25 to November 22, 2025, at the University’s Seoul Education Center (Myeong-dong UNESCO Hall) and other locations.",
+            "para": {
+              "align": "both",
+              "spacing": {
+                "after": "0",
+                "line": "276",
+                "lineRule": "auto"
+              }
+            },
+            "runs": [
+              {
+                "text": "K-Heritage International Center at the Korea National University of Heritage (KNUH, President Kang ",
+                "style": {
+                  "font": {
+                    "ascii": "Times New Roman",
+                    "hAnsi": "Times New Roman",
+                    "eastAsia": "휴먼명조",
+                    "cs": "Times New Roman"
+                  },
+                  "size_half_pt": 24,
+                  "color": "auto",
+                  "size_pt": 12.0
+                }
+              },
+              {
+                "text": "Gyeong-hwan",
+                "style": {
+                  "font": {
+                    "ascii": "Times New Roman",
+                    "hAnsi": "Times New Roman",
+                    "eastAsia": "휴먼명조",
+                    "cs": "Times New Roman"
+                  },
+                  "size_half_pt": 24,
+                  "color": "auto",
+                  "size_pt": 12.0
+                }
+              },
+              {
+                "text": ") under the Korea Heritage Service will host the 2025 K-Heritage Leadership Program, a five-week educational and cultural experience designed for global leaders residing in Korea. The program will take place every Saturday from October 25 to November 22, 2025, at the ",
+                "style": {
+                  "font": {
+                    "ascii": "Times New Roman",
+                    "hAnsi": "Times New Roman",
+                    "eastAsia": "휴먼명조",
+                    "cs": "Times New Roman"
+                  },
+                  "size_half_pt": 24,
+                  "color": "auto",
+                  "size_pt": 12.0
+                }
+              },
+              {
+                "text": "University’s ",
+                "style": {
+                  "font": {
+                    "ascii": "Times New Roman",
+                    "hAnsi": "Times New Roman",
+                    "eastAsia": "휴먼명조",
+                    "cs": "Times New Roman"
+                  },
+                  "size_half_pt": 24,
+                  "color": "auto",
+                  "size_pt": 12.0
+                }
+              },
+              {
+                "text": "Seoul Education Center (",
+                "style": {
+                  "font": {
+                    "ascii": "Times New Roman",
+                    "hAnsi": "Times New Roman",
+                    "eastAsia": "휴먼명조",
+                    "cs": "Times New Roman"
+                  },
+                  "size_half_pt": 24,
+                  "color": "auto",
+                  "size_pt": 12.0
+                }
+              },
+              {
+                "text": "Myeong",
+                "style": {
+                  "font": {
+                    "ascii": "Times New Roman",
+                    "hAnsi": "Times New Roman",
+                    "eastAsia": "휴먼명조",
+                    "cs": "Times New Roman"
+                  },
+                  "size_half_pt": 24,
+                  "color": "auto",
+                  "size_pt": 12.0
+                }
+              },
+              {
+                "text": "-dong ",
+                "style": {
+                  "font": {
+                    "ascii": "Times New Roman",
+                    "hAnsi": "Times New Roman",
+                    "eastAsia": "휴먼명조",
+                    "cs": "Times New Roman"
+                  },
+                  "size_half_pt": 24,
+                  "color": "auto",
+                  "size_pt": 12.0
+                }
+              },
+              {
+                "text": "UNESCO Hall) and other locations.",
+                "style": {
+                  "font": {
+                    "ascii": "Times New Roman",
+                    "hAnsi": "Times New Roman",
+                    "eastAsia": "휴먼명조",
+                    "cs": "Times New Roman"
+                  },
+                  "size_half_pt": 24,
+                  "color": "auto",
+                  "size_pt": 12.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 115
+            }
+          },
+          {
+            "text": "",
+            "para": {
+              "align": "both",
+              "spacing": {
+                "after": "0",
+                "line": "276",
+                "lineRule": "auto"
+              }
+            },
+            "derived": {
+              "line_spacing_percent": 115
+            }
+          },
+          {
+            "text": "The K-Heritage Leadership Program is part of the K-Heritage Academy, a cultural heritage education initiative operated by KNUH since 2023. The Academy offers international participants from diverse professional, academic, and educational backgrounds a structured opportunity to explore and experience Korea’s cultural heritage. ",
+            "para": {
+              "align": "both",
+              "spacing": {
+                "after": "0",
+                "line": "276",
+                "lineRule": "auto"
+              }
+            },
+            "runs": [
+              {
+                "text": "The K-Heritage Leadership Program is part of the K-Heritage Academy, a cultural heritage education initiative operated by KNUH since 2023. The Academy offers international participants from diverse professional, academic, and educational backgrounds a structured opportunity to explore and experience Korea’s cultural heritage. ",
+                "style": {
+                  "font": {
+                    "ascii": "Times New Roman",
+                    "hAnsi": "Times New Roman",
+                    "eastAsia": "휴먼명조",
+                    "cs": "Times New Roman"
+                  },
+                  "size_half_pt": 24,
+                  "color": "auto",
+                  "size_pt": 12.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 115
+            }
+          },
+          {
+            "text": "",
+            "para": {
+              "align": "both",
+              "spacing": {
+                "after": "0",
+                "line": "276",
+                "lineRule": "auto"
+              }
+            },
+            "derived": {
+              "line_spacing_percent": 115
+            }
+          },
+          {
+            "text": "Launched in October 2024, the Leadership Program received enthusiastic feedback for offering participants a unique opportunity to discover the depth and beauty of Korea’s heritage.",
+            "para": {
+              "align": "both",
+              "spacing": {
+                "after": "0",
+                "line": "276",
+                "lineRule": "auto"
+              }
+            },
+            "runs": [
+              {
+                "text": "Launched in October 2024, the Leadership Program received enthusiastic feedback for offering participants a unique opportunity to discover the depth and beauty of Korea’s heritage.",
+                "style": {
+                  "font": {
+                    "ascii": "Times New Roman",
+                    "hAnsi": "Times New Roman",
+                    "eastAsia": "휴먼명조",
+                    "cs": "Times New Roman"
+                  },
+                  "size_half_pt": 24,
+                  "color": "auto",
+                  "size_pt": 12.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 115
+            }
+          },
+          {
+            "text": "",
+            "para": {
+              "align": "both",
+              "spacing": {
+                "after": "0",
+                "line": "276",
+                "lineRule": "auto"
+              }
+            },
+            "derived": {
+              "line_spacing_percent": 115
+            }
+          },
+          {
+            "text": "The 2025 program will feature an expanded curriculum of lectures, workshops, and field experiences. Highlights of the 2025 program include:",
+            "para": {
+              "align": "both",
+              "spacing": {
+                "after": "0",
+                "line": "276",
+                "lineRule": "auto"
+              }
+            },
+            "runs": [
+              {
+                "text": "The 2025 program will feature an expanded curriculum of lectures, workshops, and field experiences. Highlights of the 2025 program include:",
+                "style": {
+                  "font": {
+                    "ascii": "Times New Roman",
+                    "hAnsi": "Times New Roman",
+                    "eastAsia": "휴먼명조",
+                    "cs": "Times New Roman"
+                  },
+                  "size_half_pt": 24,
+                  "color": "auto",
+                  "size_pt": 12.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 115
+            }
+          },
+          {
+            "text": "",
+            "para": {
+              "align": "both",
+              "spacing": {
+                "after": "0",
+                "line": "276",
+                "lineRule": "auto"
+              }
+            },
+            "derived": {
+              "line_spacing_percent": 115
+            }
+          },
+          {
+            "text": "An Introduction to Korea’s Intangible Cultural Heritage & Mask Dance Workshop",
+            "para": {
+              "align": "both",
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto"
+              },
+              "indent": {
+                "left": 1200,
+                "hanging": 400
+              }
+            },
+            "list": {
+              "numId": "1",
+              "ilvl": "0",
+              "format": "decimal",
+              "text": ""
+            },
+            "runs": [
+              {
+                "text": "An Introduction to Korea’s Intangible Cultural Heritage & Mask Dance Workshop",
+                "style": {
+                  "font": {
+                    "ascii": "Times New Roman",
+                    "hAnsi": "Times New Roman",
+                    "eastAsia": "휴먼명조",
+                    "cs": "Times New Roman"
+                  },
+                  "size_half_pt": 24,
+                  "color": "auto",
+                  "size_pt": 12.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "",
+            "para": {
+              "align": "both",
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto"
+              }
+            },
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "Exploration of Jongmyo Shrine and Royal Ancestral Rituals",
+            "para": {
+              "align": "both",
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto"
+              },
+              "indent": {
+                "left": 1200,
+                "hanging": 400
+              }
+            },
+            "list": {
+              "numId": "1",
+              "ilvl": "0",
+              "format": "decimal",
+              "text": ""
+            },
+            "runs": [
+              {
+                "text": "Exploration of Jongmyo Shrine and Royal Ancestral Rituals",
+                "style": {
+                  "font": {
+                    "ascii": "Times New Roman",
+                    "hAnsi": "Times New Roman",
+                    "eastAsia": "휴먼명조",
+                    "cs": "Times New Roman"
+                  },
+                  "size_half_pt": 24,
+                  "color": "auto",
+                  "size_pt": 12.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "",
+            "para": {
+              "align": "both",
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto"
+              }
+            },
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "Hands-On Experience in Traditional Gat (hat) Making",
+            "para": {
+              "align": "both",
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto"
+              },
+              "indent": {
+                "left": 1200,
+                "hanging": 400
+              }
+            },
+            "list": {
+              "numId": "1",
+              "ilvl": "0",
+              "format": "decimal",
+              "text": ""
+            },
+            "runs": [
+              {
+                "text": "Hands-On Experience in Traditional Gat (hat) Making",
+                "style": {
+                  "font": {
+                    "ascii": "Times New Roman",
+                    "hAnsi": "Times New Roman",
+                    "eastAsia": "휴먼명조",
+                    "cs": "Times New Roman"
+                  },
+                  "size_half_pt": 24,
+                  "color": "auto",
+                  "size_pt": 12.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "",
+            "para": {
+              "align": "both",
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto"
+              }
+            },
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "Insights into the Restoration of Buddhist Scroll Paintings and Other Paper-Based Artworks",
+            "para": {
+              "align": "both",
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto"
+              },
+              "indent": {
+                "left": 1200,
+                "hanging": 400
+              }
+            },
+            "list": {
+              "numId": "1",
+              "ilvl": "0",
+              "format": "decimal",
+              "text": ""
+            },
+            "runs": [
+              {
+                "text": "Insights into the Restoration of Buddhist Scroll Paintings and Other Paper-Based Artworks",
+                "style": {
+                  "font": {
+                    "ascii": "Times New Roman",
+                    "hAnsi": "Times New Roman",
+                    "eastAsia": "휴먼명조",
+                    "cs": "Times New Roman"
+                  },
+                  "size_half_pt": 24,
+                  "color": "auto",
+                  "size_pt": 12.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "",
+            "para": {
+              "align": "both",
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto"
+              }
+            },
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "Workshops on Traditional Korean Decorative Knotting Techniques",
+            "para": {
+              "align": "both",
+              "spacing": {
+                "after": "0",
+                "line": "240",
+                "lineRule": "auto"
+              },
+              "indent": {
+                "left": 1200,
+                "hanging": 400
+              }
+            },
+            "list": {
+              "numId": "1",
+              "ilvl": "0",
+              "format": "decimal",
+              "text": ""
+            },
+            "runs": [
+              {
+                "text": "Workshops on Traditional Korean Decorative Knotting Techniques",
+                "style": {
+                  "font": {
+                    "ascii": "Times New Roman",
+                    "hAnsi": "Times New Roman",
+                    "eastAsia": "휴먼명조",
+                    "cs": "Times New Roman"
+                  },
+                  "size_half_pt": 24,
+                  "color": "auto",
+                  "size_pt": 12.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 100
+            }
+          },
+          {
+            "text": "",
+            "para": {
+              "align": "both",
+              "spacing": {
+                "after": "0",
+                "line": "276",
+                "lineRule": "auto"
+              }
+            },
+            "derived": {
+              "line_spacing_percent": 115
+            }
+          },
+          {
+            "text": "The program is open to international professionals in Korea working across diverse fields such as cultural diplomacy and education. The program aims not only to strengthen participants’ individual cultural awareness but also to enhance Korea’s capacity for cultural diplomacy and broaden opportunities for global exchange.",
+            "para": {
+              "align": "both",
+              "spacing": {
+                "after": "0",
+                "line": "276",
+                "lineRule": "auto"
+              }
+            },
+            "runs": [
+              {
+                "text": "The program is open to international professionals in Korea working across diverse fields such as cultural diplomacy and education. The program aims not only to strengthen participants’ individual cultural awareness but also to enhance Korea’s capacity for cultural diplomacy and broaden opportunities for global exchange.",
+                "style": {
+                  "font": {
+                    "ascii": "Times New Roman",
+                    "hAnsi": "Times New Roman",
+                    "eastAsia": "휴먼명조",
+                    "cs": "Times New Roman"
+                  },
+                  "size_half_pt": 24,
+                  "color": "auto",
+                  "size_pt": 12.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 115
+            }
+          },
+          {
+            "text": "",
+            "para": {
+              "align": "both",
+              "spacing": {
+                "after": "0",
+                "line": "276",
+                "lineRule": "auto"
+              }
+            },
+            "derived": {
+              "line_spacing_percent": 115
+            }
+          },
+          {
+            "text": "KNUH, under the Korea Heritage Service, will continue its commitment to the success of the 'K-Heritage Academy'. We will spare no effort to enhance global appreciation and understanding of Korea's culture and National Heritage, thereby strengthening Korea’s capacity for cultural diplomacy and broadening the foundation for global exchange.",
+            "para": {
+              "align": "both",
+              "spacing": {
+                "after": "0",
+                "line": "276",
+                "lineRule": "auto"
+              }
+            },
+            "runs": [
+              {
+                "text": "KNUH, under the Korea Heritage Service, will continue its commitment to the success of the ",
+                "style": {
+                  "font": {
+                    "ascii": "Times New Roman",
+                    "hAnsi": "Times New Roman",
+                    "eastAsia": "휴먼명조",
+                    "cs": "Times New Roman"
+                  },
+                  "size_half_pt": 24,
+                  "color": "auto",
+                  "size_pt": 12.0
+                }
+              },
+              {
+                "text": "'K-Heritage Academy'. We will spare no effort to enhance global appreciation and understanding of Korea's culture and National Heritage, thereby strengthening Korea’s capacity for cultural diplomacy and broadening the foundation for global exchange.",
+                "style": {
+                  "font": {
+                    "ascii": "Times New Roman",
+                    "hAnsi": "Times New Roman",
+                    "eastAsia": "휴먼명조",
+                    "cs": "Times New Roman"
+                  },
+                  "size_half_pt": 24,
+                  "color": "auto",
+                  "size_pt": 12.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 115
+            }
+          },
+          {
+            "text": "",
+            "para": {
+              "align": "both",
+              "spacing": {
+                "after": "200",
+                "line": "276",
+                "lineRule": "auto"
+              }
+            },
+            "derived": {
+              "line_spacing_percent": 115
+            }
+          },
+          {
+            "text": "",
+            "para": {
+              "align": "center",
+              "spacing": {
+                "after": "0",
+                "line": "312",
+                "lineRule": "auto"
+              }
+            },
+            "runs": [
+              {
+                "text": "",
+                "style": {
+                  "font": {
+                    "ascii": "함초롬바탕",
+                    "hAnsi": "함초롬바탕",
+                    "eastAsia": "함초롬바탕",
+                    "cs": "굴림"
+                  },
+                  "size_half_pt": 24,
+                  "bold": true,
+                  "color": "000000",
+                  "size_pt": 12.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 130
+            }
+          },
+          {
+            "text": "",
+            "para": {
+              "align": "center",
+              "spacing": {
+                "after": "0",
+                "line": "384",
+                "lineRule": "auto"
+              },
+              "indent": {
+                "left": 120,
+                "right": 120
+              }
+            },
+            "runs": [
+              {
+                "text": "",
+                "style": {
+                  "font": {
+                    "ascii": "함초롬바탕",
+                    "hAnsi": "함초롬바탕",
+                    "eastAsia": "함초롬바탕",
+                    "cs": "굴림"
+                  },
+                  "size_half_pt": 24,
+                  "bold": true,
+                  "color": "000000",
+                  "size_pt": 12.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 160
+            }
+          },
+          {
+            "text": "Korea",
+            "para": {
+              "align": "both",
+              "spacing": {
+                "after": "0",
+                "line": "384",
+                "lineRule": "auto"
+              },
+              "indent": {
+                "left": 120,
+                "right": 120
+              }
+            },
+            "runs": [
+              {
+                "text": "Korea",
+                "style": {
+                  "font": {
+                    "ascii": "HY견고딕",
+                    "hAnsi": "Times New Roman",
+                    "eastAsia": "HY견고딕"
+                  },
+                  "size_half_pt": 18,
+                  "size_pt": 9.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 160
+            }
+          },
+          {
+            "text": "Heritage",
+            "para": {
+              "align": "both",
+              "spacing": {
+                "after": "0",
+                "line": "384",
+                "lineRule": "auto"
+              },
+              "indent": {
+                "left": 120,
+                "right": 120
+              }
+            },
+            "runs": [
+              {
+                "text": "Heritage",
+                "style": {
+                  "font": {
+                    "ascii": "HY견고딕",
+                    "hAnsi": "Times New Roman",
+                    "eastAsia": "HY견고딕"
+                  },
+                  "size_half_pt": 18,
+                  "size_pt": 9.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 160
+            }
+          },
+          {
+            "text": "Service",
+            "para": {
+              "align": "both",
+              "spacing": {
+                "after": "0",
+                "line": "384",
+                "lineRule": "auto"
+              },
+              "indent": {
+                "left": 120,
+                "right": 120
+              }
+            },
+            "runs": [
+              {
+                "text": "Service",
+                "style": {
+                  "font": {
+                    "ascii": "HY견고딕",
+                    "hAnsi": "Times New Roman",
+                    "eastAsia": "HY견고딕"
+                  },
+                  "size_half_pt": 18,
+                  "size_pt": 9.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 160
+            }
+          },
+          {
+            "text": "NEWS ",
+            "para": {
+              "align": "both",
+              "spacing": {
+                "after": "0",
+                "line": "384",
+                "lineRule": "auto"
+              },
+              "indent": {
+                "left": 120,
+                "right": 120
+              }
+            },
+            "runs": [
+              {
+                "text": "NEWS",
+                "style": {
+                  "font": {
+                    "ascii": "HY견고딕",
+                    "hAnsi": "Times New Roman",
+                    "eastAsia": "HY견고딕"
+                  },
+                  "size_half_pt": 18,
+                  "size_pt": 9.0
+                }
+              },
+              {
+                "text": " ",
+                "style": {
+                  "font": {
+                    "ascii": "Times New Roman",
+                    "hAnsi": "Times New Roman",
+                    "eastAsia": "휴먼명조"
+                  },
+                  "size_half_pt": 24,
+                  "size_pt": 12.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 160
+            }
+          },
+          {
+            "text": "Division: K-Heritage International Center, Korea National University of Heritage",
+            "para": {
+              "align": "left",
+              "spacing": {
+                "after": "0",
+                "line": "384",
+                "lineRule": "auto"
+              },
+              "indent": {
+                "right": 120
+              }
+            },
+            "runs": [
+              {
+                "text": "Division: K-Heritage International Center, Korea National University of Heritage",
+                "style": {
+                  "font": {
+                    "ascii": "HY견고딕",
+                    "hAnsi": "굴림",
+                    "eastAsia": "HY견고딕",
+                    "cs": "굴림"
+                  },
+                  "color": "000000"
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 160
+            }
+          },
+          {
+            "text": "Contact person: Shin Suk (02-730-9420), ",
+            "para": {
+              "align": "left",
+              "spacing": {
+                "after": "0",
+                "line": "384",
+                "lineRule": "auto"
+              },
+              "indent": {
+                "right": 120
+              }
+            },
+            "runs": [
+              {
+                "text": "Contact person: Shin Suk (02-730-9420), ",
+                "style": {
+                  "font": {
+                    "ascii": "HY견고딕",
+                    "hAnsi": "굴림",
+                    "eastAsia": "HY견고딕",
+                    "cs": "굴림"
+                  },
+                  "color": "000000"
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 160
+            }
+          },
+          {
+            "text": "Oh Jinhee (02-730-9419)",
+            "para": {
+              "align": "left",
+              "spacing": {
+                "after": "0",
+                "line": "384",
+                "lineRule": "auto"
+              },
+              "indent": {
+                "right": 120,
+                "firstLine": 1800
+              }
+            },
+            "runs": [
+              {
+                "text": "Oh ",
+                "style": {
+                  "font": {
+                    "ascii": "HY견고딕",
+                    "hAnsi": "굴림",
+                    "eastAsia": "HY견고딕",
+                    "cs": "굴림"
+                  },
+                  "color": "000000"
+                }
+              },
+              {
+                "text": "Jinhee",
+                "style": {
+                  "font": {
+                    "ascii": "HY견고딕",
+                    "hAnsi": "굴림",
+                    "eastAsia": "HY견고딕",
+                    "cs": "굴림"
+                  },
+                  "color": "000000"
+                }
+              },
+              {
+                "text": " (02-730-9419)",
+                "style": {
+                  "font": {
+                    "ascii": "HY견고딕",
+                    "hAnsi": "굴림",
+                    "eastAsia": "HY견고딕",
+                    "cs": "굴림"
+                  },
+                  "color": "000000"
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 160
+            }
+          },
+          {
+            "text": "",
+            "para": {
+              "align": "left",
+              "spacing": {
+                "after": "0",
+                "line": "384",
+                "lineRule": "auto"
+              },
+              "indent": {
+                "left": 120,
+                "right": 120
+              }
+            },
+            "derived": {
+              "line_spacing_percent": 160
+            }
+          },
+          {
+            "text": "",
+            "para": {
+              "align": "left",
+              "spacing": {
+                "after": "0",
+                "line": "384",
+                "lineRule": "auto"
+              },
+              "indent": {
+                "left": 120,
+                "right": 120
+              }
+            },
+            "derived": {
+              "line_spacing_percent": 160
+            }
+          },
+          {
+            "text": "K-Heritage Leadership Program Open to International Professionals in Korea",
+            "para": {
+              "align": "center",
+              "spacing": {
+                "after": "0",
+                "line": "288",
+                "lineRule": "auto"
+              },
+              "indent": {
+                "right": 46
+              }
+            },
+            "runs": [
+              {
+                "text": "K-Heritage Leadership Program Open to International Professionals in Korea",
+                "style": {
+                  "font": {
+                    "ascii": "Times New Roman",
+                    "hAnsi": "Times New Roman",
+                    "eastAsia": "함초롬돋움"
+                  },
+                  "size_half_pt": 36,
+                  "bold": true,
+                  "color": "000000",
+                  "size_pt": 18.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 120
+            }
+          },
+          {
+            "text": "- a five-week educational and cultural experience designed for global leader every Saturday from October 25 to November 22, 2025.-",
+            "para": {
+              "align": "center",
+              "spacing": {
+                "after": "0",
+                "line": "288",
+                "lineRule": "auto"
+              },
+              "indent": {
+                "right": 46
+              }
+            },
+            "runs": [
+              {
+                "text": "- a five-week educational and cultural experience designed for global leader every Saturday from October 25 to November 22, 2025.-",
+                "style": {
+                  "font": {
+                    "ascii": "Times New Roman",
+                    "hAnsi": "Times New Roman",
+                    "eastAsia": "굴림"
+                  },
+                  "size_half_pt": 28,
+                  "color": "000000",
+                  "size_pt": 14.0
+                }
+              }
+            ],
+            "derived": {
+              "line_spacing_percent": 120
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "page": {
+    "margins": {
+      "top": 1020,
+      "bottom": 1587,
+      "left": 1134,
+      "right": 1134,
+      "header": 1020,
+      "footer": 567,
+      "gutter": 0
+    },
+    "page_size": {
+      "w": 11906,
+      "h": 16838
+    }
+  }
+}

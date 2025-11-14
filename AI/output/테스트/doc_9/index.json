@@ -1,0 +1,16 @@
+{
+  "sections": [
+    "word/document.xml"
+  ],
+  "images": [
+    {
+      "rId": "rId7",
+      "target": "word/media/image1.jpeg"
+    },
+    {
+      "rId": "rId8",
+      "target": "word/media/image2.png"
+    }
+  ],
+  "images_count": 2
+}

@@ -1,0 +1,172 @@
+[
+  {
+    "title": "공문서 작성법",
+    "section": "context-organization",
+    "content": "테스트"
+  },
+  {
+    "title": "공문서 작성법",
+    "section": "context-document_types",
+    "content": "official\nreport\npress"
+  },
+  {
+    "title": "공문서 작성법",
+    "section": "typography-body-name",
+    "content": "맑은 고딕"
+  },
+  {
+    "title": "공문서 작성법",
+    "section": "typography-body-size",
+    "content": "11.0"
+  },
+  {
+    "title": "공문서 작성법",
+    "section": "typography-body-line_spacing",
+    "content": "160"
+  },
+  {
+    "title": "공문서 작성법",
+    "section": "typography-heading-h1-name",
+    "content": "맑은 고딕"
+  },
+  {
+    "title": "공문서 작성법",
+    "section": "typography-heading-h1-size",
+    "content": "16.0"
+  },
+  {
+    "title": "공문서 작성법",
+    "section": "typography-heading-h1-bold",
+    "content": "True"
+  },
+  {
+    "title": "공문서 작성법",
+    "section": "format-date-primary",
+    "content": "YYYY. M. D."
+  },
+  {
+    "title": "공문서 작성법",
+    "section": "format-date-alternates",
+    "content": "2025. 10"
+  },
+  {
+    "title": "공문서 작성법",
+    "section": "format-number-percent-space",
+    "content": "False"
+  },
+  {
+    "title": "공문서 작성법",
+    "section": "format-currency-symbol",
+    "content": "원"
+  },
+  {
+    "title": "공문서 작성법",
+    "section": "format-currency-position",
+    "content": "suffix"
+  },
+  {
+    "title": "공문서 작성법",
+    "section": "format-currency-space",
+    "content": "False"
+  },
+  {
+    "title": "공문서 작성법",
+    "section": "writing-tone",
+    "content": "격식체"
+  },
+  {
+    "title": "공문서 작성법",
+    "section": "font_policy-mode",
+    "content": "single_with_exceptions"
+  },
+  {
+    "title": "공문서 작성법",
+    "section": "font_policy-allowed_secondary_roles",
+    "content": "heading\ntables.header\ncaption"
+  },
+  {
+    "title": "공문서 작성법",
+    "section": "font_policy-normalize_misc_to_body",
+    "content": "True"
+  },
+  {
+    "title": "공문서 작성법",
+    "section": "font_policy-secondary_threshold_pct",
+    "content": "0.15"
+  },
+  {
+    "title": "공문서 작성법",
+    "section": "report-confidence",
+    "content": "0.27"
+  },
+  {
+    "title": "공문서 작성법",
+    "section": "report-evidence_samples",
+    "content": "날짜: YYYY. M. D."
+  },
+  {
+    "title": "공문서 작성법",
+    "section": "styles-heading1-font_size",
+    "content": "15"
+  },
+  {
+    "title": "공문서 작성법",
+    "section": "styles-heading1-bold",
+    "content": "True"
+  },
+  {
+    "title": "공문서 작성법",
+    "section": "styles-heading1-align",
+    "content": "left"
+  },
+  {
+    "title": "공문서 작성법",
+    "section": "styles-heading1-page_break",
+    "content": "False"
+  },
+  {
+    "title": "공문서 작성법",
+    "section": "styles-heading2-font_size",
+    "content": "12"
+  },
+  {
+    "title": "공문서 작성법",
+    "section": "styles-heading2-bold",
+    "content": "True"
+  },
+  {
+    "title": "공문서 작성법",
+    "section": "styles-heading2-align",
+    "content": "left"
+  },
+  {
+    "title": "공문서 작성법",
+    "section": "styles-heading2-page_break",
+    "content": "False"
+  },
+  {
+    "title": "공문서 작성법",
+    "section": "styles-heading3-font_size",
+    "content": "11"
+  },
+  {
+    "title": "공문서 작성법",
+    "section": "styles-heading3-bold",
+    "content": "True"
+  },
+  {
+    "title": "공문서 작성법",
+    "section": "styles-heading3-align",
+    "content": "left"
+  },
+  {
+    "title": "공문서 작성법",
+    "section": "styles-heading3-page_break",
+    "content": "False"
+  },
+  {
+    "title": "공문서 작성법",
+    "section": "styles-heading_number_style",
+    "content": "hangul"
+  }
+]
