@@ -6,7 +6,6 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.Instant;
-import java.util.UUID;
 
 @Getter @Setter
 @Builder
@@ -17,23 +16,22 @@ import java.util.UUID;
 })
 public class Company {
 
+    /** ✅ 이제 PK는 외부에서 전달되는 jobId를 그대로 사용 */
     @Id
     @Column(length = 36, nullable = false, updatable = false)
-    private String id;
+    private String id;  // = jobId
 
-    /** 화면 표시용(Optional). 미지정 시 slug와 동일하게 둘 수 있음 */
-    @Column(name = "display_name", length = 128)
+    /** 화면 표시용 (한글 허용) */
+    @Column(name = "display_name", length = 128, nullable = false)
     private String displayName;
 
-    /** 회사 식별 슬러그(고유) */
+    /** 회사 식별 슬러그(한글 허용, 고유) */
     @Column(name = "slug", length = 128, nullable = false, unique = true)
     private String slug;
 
-    /** 보고서 규칙 파일 존재 여부 */
     @Column(name = "has_report_rule", nullable = false)
     private boolean hasReportRule;
 
-    /** 규칙 파일 경로(S3 key) */
     @Column(name = "report_rule_file_key", length = 255)
     private String reportRuleFileKey;
 
@@ -44,9 +42,4 @@ public class Company {
     @UpdateTimestamp
     @Column(name = "updated_at")
     private Instant updatedAt;
-
-    @PrePersist
-    void onCreate() {
-        if (id == null) id = UUID.randomUUID().toString();
-    }
 }

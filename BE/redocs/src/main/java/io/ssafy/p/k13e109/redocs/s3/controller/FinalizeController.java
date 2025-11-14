@@ -60,7 +60,9 @@ public class FinalizeController {
 
         // ✅ Company 테이블에 finalKey를 report_rule_file_key 로 저장(보고서일 때만)
         Company company = companyService.syncReportRuleFromFinalKey(
-                job.getDocType(), job.getCompanySlug(), job.getId()
+                job.getId(),           // ✅ 회사 PK로 사용
+                job.getDocType(),
+                job.getCompanySlug()
         );
 
         // presign 발급
