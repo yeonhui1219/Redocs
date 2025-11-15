@@ -875,8 +875,11 @@ def _plan_with_rules(ast: dict, spec: dict, rules: dict) -> list[EditOp]:
             style_name = "bullet"
         elif kind == "bullet_subitem":
             style_name = "sub_bullet"
-        elif kind in ("body", "header_date", "header_department", "subject_label", "receiver_label", "sender_label", "attachment_label", "footer_label"):
-            style_name = "body"  # 모든 헤더 라벨도 body 스타일 사용
+        elif kind in ("body", "header_date", "header_department", "subject_label", "receiver_label", "sender_label", "attachment_label", "footer_label", "summary", "meta_key_value"):
+            style_name = "body"  # 모든 헤더 라벨, 요약, 메타도 body 스타일 사용
+        elif kind == "table":
+            # 테이블은 스타일 적용 생략 (렌더링에서 처리)
+            continue
         
         # 스타일 사전 기반으로 EditOp 생성
         if style_name and style_name in styles:
@@ -961,6 +964,219 @@ def _plan_with_rules(ast: dict, spec: dict, rules: dict) -> list[EditOp]:
     return ops
 
 # ──────────────────────────────────────────────────────────────────────────────
+# 6-1) 구조화 dict → AST 변환
+# ──────────────────────────────────────────────────────────────────────────────
+def format_section_label(sec_id: str, sec_index_within_parent: int, rules: dict) -> str:
+    """
+    섹션 ID를 공문서 규칙에 맞는 라벨로 변환
+    
+    Args:
+        sec_id: 섹션 ID (예: "3", "3.1", "3.2")
+        sec_index_within_parent: 부모 섹션 내에서의 인덱스 (0부터 시작)
+        rules: 규칙 dict
+    
+    Returns:
+        변환된 라벨 (예: "3.", "가.", "나.")
+    """
+    # top-level: 그냥 숫자 유지
+    if "." not in sec_id:
+        return f"{sec_id}."
+    
+    # 2단계 이상부터는 공문서 규칙 사용 (가., 나., 다., ...)
+    numbering_levels = rules.get("numbering", {}).get("levels", ["1.", "가.", "1)", "가)", "⑴", "㈎"])
+    
+    # level 2는 두 번째 항목(인덱스 1) 사용: "가."
+    if len(numbering_levels) > 1:
+        level2_label = numbering_levels[1]  # "가."
+        # 인덱스를 한글 번호로 변환
+        hangul_labels = ["가", "나", "다", "라", "마", "바", "사", "아", "자", "차", "카", "타", "파", "하"]
+        if sec_index_within_parent < len(hangul_labels):
+            hangul_char = hangul_labels[sec_index_within_parent]
+            # "가." 형식에서 "가" 부분만 추출하고 새 문자로 교체
+            if "." in level2_label:
+                return f"{hangul_char}."
+            elif ")" in level2_label:
+                return f"{hangul_char})"
+            else:
+                return f"{hangul_char}."
+    
+    # 폴백: 원래 ID 사용
+    return f"{sec_id}."
+
+
+def convert_structured_to_ast(struct: dict, rules: dict = None) -> dict:
+    """
+    구조화된 dict를 AST 형식으로 변환
+    
+    Args:
+        struct: {
+            "title": "...",
+            "summary": "...",
+            "sections": [
+                {
+                    "id": "1",
+                    "title": "...",
+                    "type": "overview",
+                    "meta": {...},
+                    "blocks": [...]
+                },
+                ...
+            ]
+        }
+    
+    Returns:
+        {"sections": [...]} 형식의 AST (to_ast_from_text()와 호환)
+    """
+    ast = []
+    index = 0
+    
+    # title
+    if struct.get("title"):
+        ast.append({
+            "type": "paragraph",
+            "kind": "title",
+            "text": struct["title"],
+            "index": index,
+            "locked": True,
+            "needs_classification": False
+        })
+        index += 1
+    
+    # summary
+    if struct.get("summary"):
+        ast.append({
+            "type": "paragraph",
+            "kind": "summary",
+            "text": struct["summary"],
+            "index": index,
+            "locked": True,
+            "needs_classification": False
+        })
+        index += 1
+    
+    # sections
+    # 부모 섹션별로 하위 섹션 인덱스 추적
+    parent_sections = {}  # {parent_id: [child_secs]}
+    for sec in struct.get("sections", []):
+        sec_id = sec["id"]
+        if "." not in sec_id:
+            # 최상위 섹션
+            parent_sections[sec_id] = []
+        else:
+            # 하위 섹션
+            parent_id = sec_id.rsplit(".", 1)[0]
+            if parent_id not in parent_sections:
+                parent_sections[parent_id] = []
+            parent_sections[parent_id].append(sec)
+    
+    for sec in struct.get("sections", []):
+        # 섹션 헤더
+        sec_id = sec["id"]
+        level = sec_id.count(".") + 1
+        kind = "section_title" if level == 1 else "subsection_title"
+        
+        # 라벨 변환
+        if level == 1:
+            # level 1: 숫자 유지
+            label = f"{sec_id}."
+        else:
+            # level 2 이상: 공문서 규칙 적용
+            parent_id = sec_id.rsplit(".", 1)[0]
+            child_index = 0
+            if parent_id in parent_sections:
+                # 같은 부모의 하위 섹션들 중에서 현재 섹션의 인덱스 찾기
+                for i, child_sec in enumerate(parent_sections[parent_id]):
+                    if child_sec["id"] == sec_id:
+                        child_index = i
+                        break
+            label = format_section_label(sec_id, child_index, rules or {})
+        
+        ast.append({
+            "type": "paragraph",
+            "kind": kind,
+            "text": f"{label} {sec['title']}",
+            "index": index,
+            "level": level,
+            "locked": True,
+            "needs_classification": False
+        })
+        index += 1
+        
+        # meta (overview만)
+        if sec.get("type") == "overview" and sec.get("meta"):
+            for k, v in sec["meta"].items():
+                ast.append({
+                    "type": "paragraph",
+                    "kind": "meta_key_value",
+                    "key": k,
+                    "value": v,
+                    "text": f"{k}: {v}",  # 렌더링용
+                    "index": index,
+                    "locked": True,
+                    "needs_classification": False
+                })
+                index += 1
+        
+        # blocks
+        for blk in sec.get("blocks", []):
+            if blk["type"] == "paragraph":
+                ast.append({
+                    "type": "paragraph",
+                    "kind": "body",
+                    "text": blk["text"],
+                    "index": index,
+                    "locked": True,
+                    "needs_classification": False
+                })
+                index += 1
+            elif blk["type"] == "bullet":
+                ast.append({
+                    "type": "paragraph",
+                    "kind": "bullet_item",
+                    "text": blk["text"],
+                    "index": index,
+                    "locked": True,
+                    "needs_classification": False
+                })
+                index += 1
+            elif blk["type"] == "table":
+                ast.append({
+                    "type": "table",
+                    "kind": "table",
+                    "header": blk["data"].get("header", []),
+                    "rows": blk["data"].get("rows", []),
+                    "index": index,
+                    "locked": True,
+                    "needs_classification": False
+                })
+                index += 1
+            elif blk["type"] == "labeled":
+                ast.append({
+                    "type": "paragraph",
+                    "kind": "labeled",   # ★ 헤딩 아님
+                    "label": blk.get("label", ""),
+                    "text": blk.get("text", ""),
+                    "role": blk.get("role"),  # "summary", "direction", "request" 등
+                    "index": index,
+                    "locked": True,
+                    "needs_classification": False
+                })
+                index += 1
+            elif blk["type"] == "unknown":
+                # 구조화 파서가 인식 못한 줄
+                ast.append({
+                    "type": "paragraph",
+                    "kind": "body",  # 임시
+                    "text": blk["text"],
+                    "index": index,
+                    "locked": False,
+                    "needs_classification": True  # GPT 분류 필요
+                })
+                index += 1
+    
+    return {"sections": ast}
+
+# ──────────────────────────────────────────────────────────────────────────────
 # 7) 메인: Edit Plan 생성 (순수 규칙 기반)
 # ──────────────────────────────────────────────────────────────────────────────
 def make_edit_plan(
@@ -1000,7 +1216,30 @@ def make_edit_plan(
     if llm_complete is None:
         llm_complete = default_llm_complete if (os.getenv("GMS_URL") or os.getenv("OPENAI_API_KEY")) else None
     
-    ast = text_or_ast if isinstance(text_or_ast, dict) else to_ast_from_text(text_or_ast, llm_complete)
+    # AST 타입 체크 (dict 또는 list)
+    if isinstance(text_or_ast, (dict, list)):
+        # dict인 경우: {"sections": [...]} 형식
+        if isinstance(text_or_ast, dict):
+            ast = text_or_ast
+        else:
+            # list인 경우: [{"kind": "...", ...}, ...] 형식
+            ast = {"sections": text_or_ast}
+        
+        # needs_classification 노드만 GPT에 넘기기 (2차 개선 시 구현)
+        # uncertain_nodes = [
+        #     n for n in ast.get("sections", [])
+        #     if n.get("needs_classification", False) and not n.get("locked", False)
+        # ]
+        # if uncertain_nodes and llm_complete:
+        #     try:
+        #         gpt_results = classify_uncertain_nodes(uncertain_nodes, llm_complete)
+        #         ast = update_ast_with_gpt_results(ast, gpt_results)
+        #     except Exception as e:
+        #         print(f"[WARN] GPT 분류 실패: {e}, 기존 kind 유지")
+    else:
+        # 기존 텍스트 경로
+        ast = to_ast_from_text(text_or_ast, llm_complete=llm_complete)
+    
     spec = build_target_spec(rules, meta or {})
     
     # ✅ LLM 없이 순수 규칙 기반으로만 ops 생성
@@ -1015,12 +1254,18 @@ def make_edit_plan(
         op.target = tgt
     
     # EditPlan 감싸기
-    plan = EditPlan(
+        plan = EditPlan(
         plan_version="1.0",
-        ops=ops,
+                ops=ops,
         constraints={"idempotent": True, "allowed_actions": ALLOWED_ACTIONS},
     )
     plan_dict = plan.to_dict()
+    
+    # plan에 AST 포함
+    plan_dict["ast"] = ast
+    
+    # plan에 rules 포함 (formatter에서 사용)
+    plan_dict["rules"] = rules
     
     # 요약 로그
     action_counts = {}

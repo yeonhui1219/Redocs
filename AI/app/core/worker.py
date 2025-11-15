@@ -1,4 +1,4 @@
-# app/worker.py
+# app/core/worker.py
 from pathlib import Path
 from typing import Optional
 import os, sys, subprocess

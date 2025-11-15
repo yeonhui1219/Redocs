@@ -6,6 +6,7 @@ from docx import Document
 from docx.shared import Pt, Mm, RGBColor
 from docx.enum.text import WD_PARAGRAPH_ALIGNMENT
 from docx.oxml.ns import qn
+from docx.oxml import OxmlElement
 
 # ──────────────────────────────────────────────────────────────────────────────
 # 1) 정규화 상수 및 정규화 함수
@@ -157,11 +158,408 @@ def _normalize_margins(raw: dict) -> dict:
     }
 
 # ──────────────────────────────────────────────────────────────────────────────
-# 2) Plan 적용 메인 함수
+# 2) AST 기반 렌더링 함수들
+# ──────────────────────────────────────────────────────────────────────────────
+
+def _set_cell_border(cell, **borders):
+    """
+    셀 테두리 설정
+    
+    Args:
+        cell: 테이블 셀 객체
+        borders: 테두리 설정 dict
+            예: top={"sz": 8, "val": "single", "color": "000000"}
+    """
+    tc = cell._tc
+    tcPr = tc.get_or_add_tcPr()
+    tcBorders = tcPr.first_child_found_in("w:tcBorders")
+    if tcBorders is None:
+        tcBorders = OxmlElement('w:tcBorders')
+        tcPr.append(tcBorders)
+    
+    for edge in ("top", "bottom", "left", "right"):
+        edge_data = borders.get(edge)
+        if not edge_data:
+            continue
+        
+        tag = qn(f"w:{edge}")
+        element = tcBorders.find(tag)
+        if element is None:
+            element = OxmlElement(f"w:{edge}")
+            tcBorders.append(element)
+        
+        for key, value in edge_data.items():
+            element.set(qn(f"w:{key}"), str(value))
+
+
+def render_table(
+    doc: Document,
+    header: list[str],
+    rows: list[dict],
+    rules: Dict[str, Any] = None,
+    caption_title: str | None = None,
+    table_index: int | None = None
+):
+    """
+    마크다운 테이블을 DOCX 테이블로 변환 (공문서 스타일 적용)
+    
+    Args:
+        doc: Document 객체
+        header: 테이블 헤더 리스트
+        rows: 데이터 행 리스트 (dict 형태)
+        rules: 규칙 dict (table 설정 포함)
+        caption_title: 캡션 제목 (선택)
+        table_index: 표 번호 (선택)
+    """
+    if not header:
+        return
+    
+    table_rules = (rules or {}).get("table", {})
+    
+    # 1) 표 캡션 (공문서 스타일: "표 1. 제목" 위에 붙이기)
+    caption_cfg = table_rules.get("caption", {})
+    if caption_cfg.get("enabled") and caption_title and table_index is not None:
+        fmt = caption_cfg.get("format", "표 {index}. {title}")
+        caption_text = fmt.format(index=table_index, title=caption_title)
+        p = doc.add_paragraph(caption_text)
+        # 캡션 스타일을 따로 두고 싶으면 여기서 p.style 지정
+    
+    # 2) 테이블 생성
+    table = doc.add_table(rows=len(rows) + 1, cols=len(header))
+    
+    # 기본 격자 스타일 (공문서도 보통 전체 테두리 있음)
+    try:
+        table.style = "Table Grid"
+    except Exception:
+        # 스타일 없으면 그냥 넘어가고 직접 테두리 세팅에만 의존
+        pass
+    
+    # 3) 테두리 규칙 적용
+    border_cfg_outer = table_rules.get("border", {}).get("outer", {})
+    border_cfg_inner = table_rules.get("border", {}).get("inner", {})
+    
+    # python-docx는 행/열 개념만 있으니까, 간단히 전체 셀에 같은 테두리 적용해도 무방
+    if border_cfg_outer or border_cfg_inner:
+        # 외부 테두리 설정 (기본값 사용)
+        border_style = {
+            "sz": int((border_cfg_outer.get("size_pt", 0.5) * 8)),  # Word 단위 보정용 (1/8pt 단위)
+            "val": border_cfg_outer.get("style", "single"),
+            "color": border_cfg_outer.get("color", "000000"),
+        }
+        
+        for row in table.rows:
+            for cell in row.cells:
+                _set_cell_border(
+                    cell,
+                    top=border_style,
+                    bottom=border_style,
+                    left=border_style,
+                    right=border_style,
+                )
+    
+    # 4) 헤더 스타일 (공문서 느낌)
+    header_cfg = table_rules.get("header", {})
+    hdr_cells = table.rows[0].cells
+    for j, col in enumerate(header):
+        cell = hdr_cells[j]
+        cell.text = col
+        
+        # 정렬
+        if header_cfg.get("align") == "center":
+            for paragraph in cell.paragraphs:
+                paragraph.alignment = WD_PARAGRAPH_ALIGNMENT.CENTER
+        elif header_cfg.get("align") == "left":
+            for paragraph in cell.paragraphs:
+                paragraph.alignment = WD_PARAGRAPH_ALIGNMENT.LEFT
+        elif header_cfg.get("align") == "right":
+            for paragraph in cell.paragraphs:
+                paragraph.alignment = WD_PARAGRAPH_ALIGNMENT.RIGHT
+        
+        # 굵기
+        if header_cfg.get("bold", True):
+            for paragraph in cell.paragraphs:
+                for run in paragraph.runs:
+                    run.bold = True
+        
+        # 배경색
+        bg = header_cfg.get("bg_color")
+        if bg:
+            tc = cell._tc
+            tcPr = tc.get_or_add_tcPr()
+            shd = tcPr.first_child_found_in("w:shd")
+            if shd is None:
+                shd = OxmlElement('w:shd')
+                tcPr.append(shd)
+            shd.set(qn('w:fill'), bg)
+    
+    # 5) 본문 행
+    body_cfg = table_rules.get("body", {})
+    for i, row_data in enumerate(rows, start=1):
+        cells = table.rows[i].cells
+        for j, col in enumerate(header):
+            cell = cells[j]
+            cell.text = str(row_data.get(col, ""))
+            
+            for paragraph in cell.paragraphs:
+                # 정렬
+                if body_cfg.get("align") == "center":
+                    paragraph.alignment = WD_PARAGRAPH_ALIGNMENT.CENTER
+                elif body_cfg.get("align") == "left":
+                    paragraph.alignment = WD_PARAGRAPH_ALIGNMENT.LEFT
+                elif body_cfg.get("align") == "right":
+                    paragraph.alignment = WD_PARAGRAPH_ALIGNMENT.RIGHT
+                
+                # 폰트 / 크기
+                for run in paragraph.runs:
+                    if body_cfg.get("font"):
+                        run.font.name = body_cfg["font"]
+                        # 한글 폰트 설정
+                        try:
+                            rPr = run.element.rPr
+                            if rPr is None:
+                                rPr = run.element._add_rPr()  # type: ignore
+                            rFonts = rPr.rFonts
+                            if rFonts is None:
+                                rFonts = rPr._add_rPr().rFonts  # type: ignore
+                            rFonts.set(qn("w:eastAsia"), body_cfg["font"])
+                        except Exception:
+                            pass
+                    
+                    if body_cfg.get("size_pt"):
+                        size_pt = _normalize_font_size(body_cfg["size_pt"])
+                        run.font.size = Pt(size_pt)
+
+
+def render_meta(doc: Document, key: str, value: str):
+    """
+    메타데이터 렌더링 (key: value 형식, key만 bold)
+    
+    Args:
+        doc: Document 객체
+        key: 메타 키
+        value: 메타 값
+    """
+    p = doc.add_paragraph()
+    run_key = p.add_run(f"{key}: ")
+    run_key.bold = True
+    p.add_run(value)
+
+
+def render_summary(doc: Document, text: str):
+    """
+    요약 렌더링
+    
+    Args:
+        doc: Document 객체
+        text: 요약 텍스트
+    """
+    p = doc.add_paragraph(f"요약: {text}")
+    # 필요시 스타일 적용 가능
+
+
+def render_labeled_paragraph(doc: Document, node: Dict[str, Any], rules: Dict[str, Any] = None):
+    """
+    라벨+본문 형식 문단 렌더링 (예: "핵심 요약: ...")
+    
+    ★ 6번 결론 섹션의 "핵심 요약:", "향후 추진 방향:", "요청 사항:" 전용 렌더러
+    - Normal 스타일 강제 (Heading 스타일 상속 절대 방지)
+    - typography.body.size_pt / font 기준으로 완전히 고정
+    - 레이블만 Bold, 나머지는 일반 텍스트
+    
+    Args:
+        doc: Document 객체
+        node: AST 노드 (label, text 필드 포함)
+        rules: 규칙 dict (typography.body 설정 포함)
+    """
+    body_font_cfg = (rules or {}).get("typography", {}).get("body", {})
+    size_pt = body_font_cfg.get("size_pt", 11)
+    font_name = body_font_cfg.get("font", "맑은 고딕")
+    
+    label = node.get("label", "")
+    text = node.get("text", "")
+    
+    # ★ Heading 말고 Normal 스타일로 강제 (스타일 상속을 믿지 않고 직접 강제)
+    p = doc.add_paragraph(style="Normal")
+    
+    # 1) 레이블: Bold + 본문 크기 (직접 강제)
+    if label:
+        r_label = p.add_run(f"{label}: ")
+        r_label.bold = True
+        if font_name:
+            r_label.font.name = font_name
+            # 한글 폰트 설정
+            try:
+                rPr = r_label.element.rPr
+                if rPr is None:
+                    rPr = r_label.element._add_rPr()  # type: ignore
+                rFonts = rPr.rFonts
+                if rFonts is None:
+                    rFonts = rPr._add_rPr().rFonts  # type: ignore
+                rFonts.set(qn("w:eastAsia"), font_name)
+            except Exception:
+                pass
+        if size_pt:
+            size_pt_normalized = _normalize_font_size(size_pt)
+            r_label.font.size = Pt(size_pt_normalized)
+    
+    # 2) 내용: Bold X + 본문 크기 (직접 강제)
+    if text:
+        r_body = p.add_run(text)
+        if font_name:
+            r_body.font.name = font_name
+            # 한글 폰트 설정
+            try:
+                rPr = r_body.element.rPr
+                if rPr is None:
+                    rPr = r_body.element._add_rPr()  # type: ignore
+                rFonts = rPr.rFonts
+                if rFonts is None:
+                    rFonts = rPr._add_rPr().rFonts  # type: ignore
+                rFonts.set(qn("w:eastAsia"), font_name)
+            except Exception:
+                pass
+        if size_pt:
+            size_pt_normalized = _normalize_font_size(size_pt)
+            r_body.font.size = Pt(size_pt_normalized)
+
+
+def render_section_header(doc: Document, level: int, text: str, rules: Dict[str, Any] = None):
+    """
+    섹션 헤더 렌더링
+    
+    Args:
+        doc: Document 객체
+        level: 헤더 레벨 (1, 2, 3)
+        text: 헤더 텍스트
+        rules: 규칙 dict (typography.heading 설정 포함)
+    """
+    p = doc.add_paragraph(text)
+    
+    # Word 기본 스타일 적용
+    if level == 1:
+        p.style = "Heading 1"
+    elif level == 2:
+        p.style = "Heading 2"
+    else:
+        p.style = "Heading 3"
+    
+    # rules.json의 typography.heading 설정 적용
+    if rules:
+        heading_rules = rules.get("typography", {}).get("heading", {})
+        h_key = f"h{level}"
+        h_config = heading_rules.get(h_key, {})
+        
+        # 폰트
+        if h_config.get("font"):
+            for run in p.runs:
+                run.font.name = h_config["font"]
+                # 한글 폰트 설정
+                try:
+                    rPr = run.element.rPr
+                    if rPr is None:
+                        rPr = run.element._add_rPr()  # type: ignore
+                    rFonts = rPr.rFonts
+                    if rFonts is None:
+                        rFonts = rPr._add_rPr().rFonts  # type: ignore
+                    rFonts.set(qn("w:eastAsia"), h_config["font"])
+                except Exception:
+                    pass
+        
+        # 크기
+        if h_config.get("size_pt"):
+            size_pt = _normalize_font_size(h_config["size_pt"])
+            for run in p.runs:
+                run.font.size = Pt(size_pt)
+        
+        # 굵기 - 기본값 True로 강제
+        if "bold" in h_config:
+            for run in p.runs:
+                run.bold = bool(h_config["bold"])
+        else:
+            # rules에 안 써 있으면 기본은 굵게
+            for run in p.runs:
+                run.bold = True
+
+
+def render_from_ast(doc: Document, ast: list[dict], rules: Dict[str, Any] = None):
+    """
+    AST 노드 리스트를 기반으로 DOCX 문단 생성
+    
+    Args:
+        doc: Document 객체
+        ast: AST 노드 리스트
+        rules: 규칙 dict (typography.heading 설정 포함)
+    """
+    heading_rules = rules.get("typography", {}).get("heading", {}) if rules else {}
+    
+    for node in ast:
+        kind = node.get("kind")
+        
+        if kind == "title":
+            p = doc.add_paragraph(node["text"])
+            p.style = "Title"  # 또는 커스텀 스타일
+        elif kind == "summary":
+            render_summary(doc, node["text"])
+        elif kind == "meta_key_value":
+            render_meta(doc, node.get("key", ""), node.get("value", ""))
+        elif kind == "section_title":
+            level = node.get("level", 1)
+            render_section_header(doc, level, node["text"], rules=rules)
+        elif kind == "subsection_title":
+            level = node.get("level", 2)
+            render_section_header(doc, level, node["text"], rules=rules)
+        elif kind == "labeled":
+            render_labeled_paragraph(doc, node, rules=rules)
+        elif kind == "paragraph" or kind == "body":
+            doc.add_paragraph(node["text"])
+        elif kind == "bullet_item":
+            p = doc.add_paragraph(node["text"], style="List Bullet")
+        elif kind == "table":
+            render_table(
+                doc,
+                header=node.get("header", []),
+                rows=node.get("rows", []),
+                rules=rules,
+                caption_title=node.get("title"),      # 있다면
+                table_index=node.get("index_in_doc"), # 없다면 None
+            )
+
+
+def doc_to_bytes(doc: Document) -> bytes:
+    """
+    Document를 bytes로 변환
+    
+    Args:
+        doc: Document 객체
+    
+    Returns:
+        DOCX 파일 바이트
+    """
+    bio = BytesIO()
+    doc.save(bio)
+    bio.seek(0)
+    return bio.getvalue()
+
+# ──────────────────────────────────────────────────────────────────────────────
+# 2-1) Plan 적용 메인 함수
 # ──────────────────────────────────────────────────────────────────────────────
 
 def apply_plan_to_docx(input_docx: bytes, plan: Dict[str, Any]) -> bytes:
-    doc = Document(BytesIO(input_docx))
+    # plan에서 rules 가져오기
+    rules = plan.get("rules", {})
+    
+    # AST 기반 렌더링이 있으면 새 DOCX 생성
+    if "ast" in plan and plan.get("ast") and plan["ast"].get("sections"):
+        # AST 기반으로 새 DOCX 생성
+        doc = Document()
+        render_from_ast(doc, plan["ast"]["sections"], rules=rules)
+        # 새 DOCX를 input으로 사용
+        input_docx = doc_to_bytes(doc)
+        doc = Document(BytesIO(input_docx))
+    else:
+        # 기존 로직: input_docx 사용
+        doc = Document(BytesIO(input_docx))
+    
     applied = 0
     skipped = []
     action_counts = {}  # action별 적용/스킵 카운트

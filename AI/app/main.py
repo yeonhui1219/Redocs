@@ -9,20 +9,21 @@ from fastapi import FastAPI, UploadFile, File, Form, HTTPException
 from pydantic import BaseModel
 
 # ===== Local modules =====
-from .config import (
+from .core.config import (
     API_PREFIX, AIDC_HOME, RULE_DIR, OUTPUT_DIR, WS_RULE_DIR, WS_INDEX,
     S3_BUCKET, RENDERED_PREFIX, FINAL_BASE_KEY_DEFAULT, LOCAL_MODE, s3, AWS_REGION
 )
-from .text_utils import (
+from .core.text_utils import (
     coerce_utf8_from_latin1, _read_as_text_from_upload,
     normalize_input_text, txt_to_docx_bytes
 )
-from .worker import run_auto_fix, build_index
-from .rules_service import (
+from .core.worker import run_auto_fix
+from .core.rules_service import (
     deep_merge, sections_to_tree, coerce_to_indexable_rules,
-    dump_compiled_markdown, write_rules_for_org, compile_sections_markdown
+    dump_compiled_markdown, write_rules_for_org, compile_sections_markdown,
+    build_index
 )
-from .s3_service import (
+from .core.s3_service import (
     s3_read_text_optional, s3_put_bytes,
     list_company_json_items
 )

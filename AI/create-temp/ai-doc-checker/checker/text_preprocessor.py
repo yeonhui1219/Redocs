@@ -18,6 +18,35 @@ HEADER_LABELS: List[str] = [
 # AI 마크다운 초안 전처리용 헤더 키
 HEADER_KEYS = ["수신", "발신", "참조", "경유", "제목", "붙임", "끝."]
 
+def is_table_like_line(line: str) -> bool:
+    """
+    표 후보 줄인지 확인 (| 3개 이상)
+    
+    Args:
+        line: 확인할 줄
+        
+    Returns:
+        표 후보 줄이면 True
+    """
+    stripped = line.strip()
+    # | 기호가 3개 이상이면 표로 간주
+    return stripped.count("|") >= 3
+
+def is_section_header_line(line: str) -> bool:
+    """
+    섹션 헤더 줄인지 확인 (번호 패턴: 1., 1.1., 3.1 등)
+    
+    Args:
+        line: 확인할 줄
+        
+    Returns:
+        섹션 헤더 줄이면 True
+    """
+    stripped = line.strip()
+    # 섹션 번호 패턴: "1.", "1.1.", "3.1", "3.2" 등
+    section_header_pattern = re.compile(r"^\s*(\d+(?:\.\d+)*)([.)])?\s+(.+)$")
+    return bool(section_header_pattern.match(stripped))
+
 def split_inline_paragraphs(text: str) -> str:
     """
     한 문단에 다 붙어 있는 공문/보고서 텍스트를
@@ -28,33 +57,82 @@ def split_inline_paragraphs(text: str) -> str:
     """
     t = text
     
+    # 줄 단위로 처리하여 표/섹션 헤더 줄은 병합하지 않도록 함
+    lines = t.splitlines()
+    result_lines = []
+    
+    for i, line in enumerate(lines):
+        # 표 후보 줄이면 절대 병합하지 않음
+        if is_table_like_line(line):
+            result_lines.append(line)
+            continue
+        
+        # 섹션 헤더 줄이면 절대 병합하지 않음
+        if is_section_header_line(line):
+            result_lines.append(line)
+            continue
+        
+        # 일반 줄은 기존 로직 적용
+        result_lines.append(line)
+    
+    t = "\n".join(result_lines)
+    
     # ---------- 1. 헤더(수신/제목/붙임/끝.) 계열 분리 ----------
     # 예: "   수신: 관계자"  → "\n\n수신: 관계자"
-    for label in HEADER_LABELS:
-        # 끝. 은 뒤에 콜론이 안 붙으니 따로 처리
-        if label == "끝.":
-            pattern = r"\s+({label})".format(label=re.escape(label))
-        else:
-            pattern = r"\s+({label}\s*[:\-–—])".format(label=re.escape(label))
-        t = re.sub(pattern, r"\n\n\1", t)
+    # 단, 표/섹션 헤더 줄은 제외
+    lines = t.splitlines()
+    result_lines = []
+    for i, line in enumerate(lines):
+        if is_table_like_line(line) or is_section_header_line(line):
+            result_lines.append(line)
+            continue
+        
+        modified = line
+        for label in HEADER_LABELS:
+            # 끝. 은 뒤에 콜론이 안 붙으니 따로 처리
+            if label == "끝.":
+                pattern = r"\s+({label})".format(label=re.escape(label))
+            else:
+                pattern = r"\s+({label}\s*[:\-–—])".format(label=re.escape(label))
+            modified = re.sub(pattern, r"\n\n\1", modified)
+        result_lines.append(modified)
+    t = "\n".join(result_lines)
     
     # ---------- 2. 섹션 번호 (1. 개요 / 2. 위원회 개요 등) ----------
     # 예: "  1. 개요" → "\n\n1. 개요"
     # - 숫자 + 점 + 공백 + 한글/영문으로 시작하는 경우
-    t = re.sub(
-        r"\s+((?:\d{1,2}|[IVX]+)\.\s+[가-힣A-Za-z\(])",
-        r"\n\n\1",
-        t,
-    )
+    # 단, 이미 섹션 헤더로 인식된 줄은 제외
+    lines = t.splitlines()
+    result_lines = []
+    for line in lines:
+        if is_table_like_line(line) or is_section_header_line(line):
+            result_lines.append(line)
+            continue
+        modified = re.sub(
+            r"\s+((?:\d{1,2}|[IVX]+)\.\s+[가-힣A-Za-z\(])",
+            r"\n\n\1",
+            line,
+        )
+        result_lines.append(modified)
+    t = "\n".join(result_lines)
     
     # ---------- 3. 리스트/불릿 계열 ----------
     # "- 항목", "· 항목", "• 항목", "○ 항목", "● 항목" 등
     # 예: "   - 인도양:" → "\n- 인도양:"
-    t = re.sub(
-        r"\s+([\-·•●○]\s+)",
-        r"\n\1",
-        t,
-    )
+    # 단, 표/섹션 헤더 줄은 제외
+    lines = t.splitlines()
+    result_lines = []
+    for line in lines:
+        if is_table_like_line(line) or is_section_header_line(line):
+            result_lines.append(line)
+            continue
+        modified = re.sub(
+            r"\s+([\-·•●○]\s+)",
+            r"\n\1",
+            line,
+        )
+        result_lines.append(modified)
+    t = "\n".join(result_lines)
     
     # ---------- 4. 너무 많은 연속 공백 정리 (줄 안에서만) ----------
     # 줄 단위로 나눈 뒤, 각 줄 안의 연속 공백을 1~2칸 정도로만 줄임
@@ -115,6 +193,7 @@ def preprocess_markdown_input(raw: str) -> str:
     - 수신/발신/제목/붙임/끝 라벨 인식
     - 1., 1.1., 1.2. 섹션 번호 인식
     - bullet(-) 정리
+    - 표/섹션 헤더 줄은 병합하지 않음
     """
     text = raw
     
@@ -131,20 +210,42 @@ def preprocess_markdown_input(raw: str) -> str:
     # 3) 줄 끝의 마크다운 강제줄바꿈 제거 (두 칸)
     text = re.sub(r" {2,}\n", "\n", text)
     
-    # 4) 수신/발신/제목/붙임/끝 같은 header 라벨 앞에 줄바꿈 삽입
-    for label in HEADER_KEYS:
-        pattern = r"\s*(" + re.escape(label) + r"\s*:)"
-        text = re.sub(pattern, r"\n\1", text)
+    # 줄 단위로 처리하여 표/섹션 헤더 줄은 병합하지 않도록 함
+    lines = text.splitlines()
+    result_lines = []
     
-    # 5) 섹션 번호 (1., 1.1., 2.1. 등) 줄 맨 앞으로 끌어내기
-    text = re.sub(
-        r"\s*((?:\d+\.){1,3}\s+[가-힣A-Za-z])",
-        r"\n\1",
-        text
-    )
+    for line in lines:
+        # 표 후보 줄이면 절대 병합하지 않음
+        if is_table_like_line(line):
+            result_lines.append(line)
+            continue
+        
+        # 섹션 헤더 줄이면 절대 병합하지 않음
+        if is_section_header_line(line):
+            result_lines.append(line)
+            continue
+        
+        # 일반 줄만 처리
+        modified = line
+        
+        # 4) 수신/발신/제목/붙임/끝 같은 header 라벨 앞에 줄바꿈 삽입
+        for label in HEADER_KEYS:
+            pattern = r"\s*(" + re.escape(label) + r"\s*:)"
+            modified = re.sub(pattern, r"\n\1", modified)
+        
+        # 5) 섹션 번호 (1., 1.1., 2.1. 등) 줄 맨 앞으로 끌어내기
+        modified = re.sub(
+            r"\s*((?:\d+\.){1,3}\s+[가-힣A-Za-z])",
+            r"\n\1",
+            modified
+        )
+        
+        # 6) bullet (-) 앞에 줄바꿈 삽입
+        modified = re.sub(r"\s+(-\s+)", r"\n\1", modified)
+        
+        result_lines.append(modified)
     
-    # 6) bullet (-) 앞에 줄바꿈 삽입
-    text = re.sub(r"\s+(-\s+)", r"\n\1", text)
+    text = "\n".join(result_lines)
     
     # 7) 중복 줄바꿈 정리
     text = re.sub(r"\n{3,}", "\n\n", text)

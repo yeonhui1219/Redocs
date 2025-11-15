@@ -894,20 +894,88 @@ def main():
         # meta = {"doc_type": args.doc_type if hasattr(args, "doc_type") else "default", "company": args.org}
         meta = {"doc_type": args.mode, "company": args.org}
         
+        # 구조화 파서 시도
+        ast = None
+        try:
+            # light 모드로 전처리
+            from checker.text_preprocessor import pre_normalize_text
+            normalized_text = pre_normalize_text(ftext)
+            
+            # normalize_input_text(light=True) 호출
+            # app.text_utils의 normalize_input_text를 사용하려면 import 필요
+            # 일단 간단하게 처리
+            text = normalized_text.replace("\r\n", "\n").strip()
+            
+            # 구조화 파싱
+            from checker.structured_parser import parse_report
+            from checker.planner import convert_structured_to_ast
+            
+            structured = parse_report(text)
+            
+            if structured:
+                ast = convert_structured_to_ast(structured, rules=rules_normalized)
+                print("[Parser] 구조화 파서 성공, AST 경로 사용")
+            else:
+                print("[Parser] 구조화 파서 실패 (섹션 없음), 기존 경로 사용")
+        except Exception as e:
+            print(f"[WARN] 구조화 파서 예외: {e}, 기존 경로 사용")
+            import traceback
+            traceback.print_exc()
+        
         print(f"[DEBUG] make_edit_plan 입력 텍스트 앞 300자:\n{ftext[:300]}")
         t0 = time.time()
-        plan = make_edit_plan(
-            text_or_ast=ftext,  # 교정된 텍스트 사용
-            rules=rules_normalized,
-            meta=meta
-        )
+        
+        # plan 생성
+        if ast is not None:
+            plan = make_edit_plan(
+                text_or_ast=ast,  # AST 전달
+                rules=rules_normalized,
+                meta=meta
+            )
+        else:
+            plan = make_edit_plan(
+                text_or_ast=ftext,  # 기존 텍스트 전달
+                rules=rules_normalized,
+                meta=meta
+            )
+        
         planner_ms = int((time.time() - t0) * 1000)
         
         write_json(outdir / "plan.json", plan)
         print("[Planner] plan.json 생성 완료")
 
         t1 = time.time()
-        docx_bytes = txt_to_docx_bytes(ftext)  # 교정된 텍스트로 DOCX 생성
+        
+        # DOCX 생성
+        # AST 기반이면 새 DOCX 생성, 아니면 기존 방식
+        if ast is not None and plan.get("ast"):
+            # AST 기반 DOCX 생성은 apply_plan_to_docx 내부에서 처리
+            # 빈 DOCX를 넘기면 됨
+            from docx import Document
+            from docx.oxml.ns import qn
+            from docx.shared import Pt
+            doc = Document()
+            # 한글 서체 설정
+            style = doc.styles["Normal"]
+            style.font.name = "맑은 고딕"
+            style.font.size = Pt(11)
+            r = style.element.rPr
+            if r is None:
+                r = style.element._add_rPr()  # type: ignore
+            rFonts = r.rFonts
+            if rFonts is None:
+                rFonts = r._add_rPr().rFonts  # type: ignore
+            rFonts.set(qn("w:eastAsia"), "맑은 고딕")
+            
+            import tempfile
+            with tempfile.TemporaryDirectory() as td:
+                out = Path(td) / "empty.docx"
+                doc.save(str(out))
+                docx_bytes = out.read_bytes()
+        else:
+            # 기존 방식: 텍스트 기반 DOCX 생성
+            docx_bytes = txt_to_docx_bytes(ftext)
+        
         result_docx = apply_plan_to_docx(docx_bytes, plan)
         formatter_ms = int((time.time() - t1) * 1000)
         

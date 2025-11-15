@@ -1,4 +1,4 @@
-# app/config.py
+# app/core/config.py
 import os, sys
 from pathlib import Path
 from dotenv import load_dotenv
@@ -8,9 +8,9 @@ from botocore.config import Config
 API_PREFIX = "/fastapi"
 
 # env 로드
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]  # core 폴더 추가로 한 단계 더 올라감
 load_dotenv(ROOT / ".env")
-load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=True)
+load_dotenv(Path(__file__).resolve().parents[2] / ".env", override=True)  # core 폴더 추가로 한 단계 더 올라감
 
 AWS_REGION = os.getenv("AWS_REGION", "ap-northeast-2")
 S3_BUCKET  = os.getenv("S3_BUCKET", "e109-redocs")
@@ -24,7 +24,7 @@ def detect_aidc_home() -> Path:
     env = os.getenv("AIDC_HOME")
     if env and Path(env).exists():
         return Path(env).resolve()
-    here = Path(__file__).resolve().parents[1]
+    here = Path(__file__).resolve().parents[2]  # core 폴더 추가로 한 단계 더 올라감
     for c in [
         here / "create-temp" / "ai-doc-checker",
         here / "ai-doc-checker",

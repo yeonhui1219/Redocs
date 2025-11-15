@@ -1,4 +1,4 @@
-# app/text_utils.py
+# app/core/text_utils.py
 import re, tempfile
 from pathlib import Path
 from typing import Optional
@@ -132,29 +132,43 @@ def remove_markdown(text: str) -> str:
     # splitlines()는 빈 줄도 보존하므로, join()으로 원본 구조 복원
     return "\n".join(cleaned)
 
-def normalize_input_text(raw_text: str) -> str:
+def normalize_input_text(raw_text: str, light: bool = False) -> str:
     """
     run_auto_fix.py에 넘길 초안 텍스트를
     공문/보고서 규칙 엔진이 먹기 좋은 형태로 정규화한다.
 
-    레이어 2: 공문/보고서 구조 생성
-    - 개행 정리 (문단 기준으로 줄 나누기)
-    - preprocess_markdown_input() → 수신/제목/번호/불릿 구조화
-    - 제목 추출 + 상단 배치
-    - remove_markdown() → 남은 마크다운 장식 정리
-    - "수신: ... 제목: ..." 줄 분리
-    → 이 레이어가 "2단계: 마크다운 양식 제거 + 구조화"의 핵심임.
-
-    공통으로 하는 일:
-    1) 개행 정리 (윈도우 \r\n → \n, 단일 개행을 문단 기준으로 변환)
-    2) 마크다운 보고서 → 공문형 구조화 (preprocess_markdown_input)
-       - ## 수신, **제목:**, **1. 개요** 같은 패턴 정리
-    3) 제목 추출 및 맨 위에 배치
-    4) 마크다운 장식 제거 (remove_markdown)
-    5) "수신: ... 제목: ..." 한 줄 → 두 줄로 분리
+    Args:
+        raw_text: 입력 텍스트
+        light: True면 최소한의 정리만 (인코딩/화이트스페이스), False면 기존 로직
+    
+    Returns:
+        정규화된 텍스트
     """
+    # 공통: 기본 정리
+    text = raw_text.replace("\r\n", "\n").strip()
+    
+    if light:
+        # light 모드: 인코딩/화이트스페이스만 정리
+        return text
+    
+    # 기존 모드: 하위 호환성 유지
+    # 레이어 2: 공문/보고서 구조 생성
+    # - 개행 정리 (문단 기준으로 줄 나누기)
+    # - preprocess_markdown_input() → 수신/제목/번호/불릿 구조화
+    # - 제목 추출 + 상단 배치
+    # - remove_markdown() → 남은 마크다운 장식 정리
+    # - "수신: ... 제목: ..." 줄 분리
+    # → 이 레이어가 "2단계: 마크다운 양식 제거 + 구조화"의 핵심임.
+
+    # 공통으로 하는 일:
+    # 1) 개행 정리 (윈도우 \r\n → \n, 단일 개행을 문단 기준으로 변환)
+    # 2) 마크다운 보고서 → 공문형 구조화 (preprocess_markdown_input)
+    #    - ## 수신, **제목:**, **1. 개요** 같은 패턴 정리
+    # 3) 제목 추출 및 맨 위에 배치
+    # 4) 마크다운 장식 제거 (remove_markdown)
+    # 5) "수신: ... 제목: ..." 한 줄 → 두 줄로 분리
+    
     # 1) 개행 정리
-    text = raw_text.replace("\r\n", "\n")
     # 단일 개행을 문단 간 공백 두 줄로 (이미 두 줄인 경우는 건드리지 않음)
     text = re.sub(r"(?<!\n)\n(?!\n)", "\n\n", text)
 
