@@ -48,6 +48,9 @@ from .official_doc_mapper import (
     render_official_docx,
 )
 
+# 초안 형식화(draft_formatter) 모듈
+from .draft_formatter import router as draft_router
+
 # ===== FastAPI & prefix =====
 app = FastAPI(
     title="redocs-fastapi-worker",
@@ -58,6 +61,7 @@ app = FastAPI(
 )
 app.include_router(news_router)
 app.include_router(official_doc_router, prefix=API_PREFIX)
+app.include_router(draft_router, prefix=API_PREFIX) 
 
 # ===== models =====
 class ProcessS3Response(BaseModel):
