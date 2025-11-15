@@ -33,7 +33,8 @@ def ask_llm_with_rules(paragraph: str):
     r = requests.post(
         GMS_URL,
         headers={"Authorization": f"Bearer {GMS_KEY}", "Content-Type": "application/json"},
-        json={"model": "gpt-5", "messages": messages, "max_completion_tokens": 512}
+        json={"model": "gpt-5", "messages": messages, "max_completion_tokens": 512},
+        timeout=180,
     )
     data = r.json()
     return data["choices"][0]["message"]["content"]

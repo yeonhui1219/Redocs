@@ -341,7 +341,7 @@ True
 
 ## typography-body-size_pt
 
-11
+16
 
 
 ## typography-body-note

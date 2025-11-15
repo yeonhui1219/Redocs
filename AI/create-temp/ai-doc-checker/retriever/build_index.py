@@ -4,8 +4,15 @@ from pathlib import Path
 
 from retriever import Retriever, chunk_text
 
-# ▷ RAG에 넣지 않을 섹션 prefix (번호/레이아웃/타이포 등은 제외)
-SKIP_PREFIXES = ("numbering", "layout", "typography")
+# ▷ RAG에 넣지 않을 섹션 prefix
+# 주의: coerce_to_indexable_rules()로 변환된 규칙은 모두 인덱싱 대상
+# 원본 섹션 리스트 형식에서만 제외 적용
+# 기술적 세부사항만 제외하고, 실제 규칙 내용은 모두 인덱싱
+SKIP_PREFIXES = (
+    "numbering-tab_unit_definition",  # 기술적 세부사항
+    "numbering-indent_unit_rule-char_width_ta",  # 기술적 세부사항
+    "numbering-line_spacing_between_items",  # 기술적 세부사항 (실제 규칙은 포함)
+)
 
 # ▷ 규칙 폴더
 # RULE_DIR = Path("/workspace/ai-doc-checker/data/rules")
