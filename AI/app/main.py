@@ -1,17 +1,27 @@
  # AI/app/main.py
-import os, sys, json, tempfile, datetime
+import os, sys, json, tempfile, datetime, re
 from pathlib import Path
-from typing import Optional, List
+from typing import Optional, List, Tuple
+from dataclasses import dataclass
+from base64 import b64decode
+from collections import defaultdict
 from uuid import uuid4
+from .news import router as news_router
 
 # ===== 3rd-party =====
-from fastapi import FastAPI, UploadFile, File, Form, HTTPException
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Request
 from pydantic import BaseModel
+from dotenv import load_dotenv
+import boto3
+from botocore.config import Config
+from botocore.exceptions import ClientError
+import requests  # 콜백용
 
 # ===== Local modules =====
 from .core.config import (
     API_PREFIX, AIDC_HOME, RULE_DIR, OUTPUT_DIR, WS_RULE_DIR, WS_INDEX,
-    S3_BUCKET, RENDERED_PREFIX, FINAL_BASE_KEY_DEFAULT, LOCAL_MODE, s3, AWS_REGION
+    S3_BUCKET, RENDERED_PREFIX, FINAL_BASE_KEY_DEFAULT, LOCAL_MODE, s3, AWS_REGION,
+    JOBS_READY_BASE
 )
 from .core.text_utils import (
     coerce_utf8_from_latin1, _read_as_text_from_upload,
@@ -28,6 +38,16 @@ from .core.s3_service import (
     list_company_json_items
 )
 
+# python-docx
+from docx import Document
+from docx.oxml.ns import qn
+from docx.shared import Pt
+from .official_doc_mapper import (
+    router as official_doc_router,
+    OfficialDocContext,
+    render_official_docx,
+)
+
 # ===== FastAPI & prefix =====
 app = FastAPI(
     title="redocs-fastapi-worker",
@@ -36,6 +56,8 @@ app = FastAPI(
     redoc_url=f"{API_PREFIX}/redoc",
     openapi_url=f"{API_PREFIX}/openapi.json",
 )
+app.include_router(news_router)
+app.include_router(official_doc_router, prefix=API_PREFIX)
 
 # ===== models =====
 class ProcessS3Response(BaseModel):
@@ -64,11 +86,26 @@ def health():
         "time": datetime.datetime.now().isoformat(),
     }
 
+# ===== jobId helper =====
+def _normalize_job_id(v: Optional[str]) -> str:
+    if v is None:
+        raise HTTPException(status_code=400, detail="jobId 가 필요합니다.")
+    v = str(v).strip()  # 숫자도 문자열로 안전 변환
+    # 영문/숫자/대시/언더스코어만 허용, 길이 1~128 (경로 주입 방지)
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", v):
+        raise HTTPException(status_code=400, detail="jobId 형식이 올바르지 않습니다.")
+    return v
+
 # ===== main endpoint =====
 @app.post(f"{API_PREFIX}/quick-process", response_model=ProcessS3Response)
 async def quick_process(
-    doc_type: Optional[str] = Form(None),
-    companySlug: Optional[str] = Form(None),
+    request: Request,
+    # --- 필수 form ---
+    jobId: str = Form(..., description="프론트가 생성한 jobId (문자/숫자 허용)"),
+    doc_type: str = Form(...),
+    companySlug: str = Form(...),
+
+    # --- 선택 form ---
     subject: Optional[str] = Form(None),
     receiver: Optional[str] = Form(None),
     sender: Optional[str] = Form(None),
@@ -77,15 +114,15 @@ async def quick_process(
     final_base_key: Optional[str] = Form(FINAL_BASE_KEY_DEFAULT),
     want_presigned: Optional[bool] = Form(False),
 ):
-    if not doc_type:
-        raise HTTPException(status_code=400, detail="doc_type 이 비어 있습니다.")
-    if not companySlug:
-        raise HTTPException(status_code=400, detail="companySlug 가 비어 있습니다.")
+    
     if not (body or draft_file):
         raise HTTPException(status_code=400, detail="초안이 없습니다.")
 
-    jobId = datetime.datetime.now().strftime("%Y%m%d%H%M%S")
-    fileId = uuid4().hex[:8]
+    # jobId 확정
+    jobId = _normalize_job_id(jobId)
+
+    # fileId 고정
+    fileId = "rendered"
 
     # === 1) Base 규칙 로드
     merged_rules: dict | list = {}
@@ -99,7 +136,7 @@ async def quick_process(
         except Exception as e:
             print(f"[quick-process] base rule load fail ({final_base_key}): {e}", file=sys.stderr)
 
-    # === 2) 회사별 override 병합 (rules 없어도 deep_merge)
+    # === 2) 회사별 override 병합
     try:
         items = list_company_json_items(doc_type, companySlug)
         for it in items:
@@ -108,12 +145,14 @@ async def quick_process(
                 if not over_txt:
                     continue
                 over_rules = json.loads(over_txt or "{}")
-                # base/override가 리스트(섹션)면 먼저 트리로 변환
                 if isinstance(merged_rules, list):
                     merged_rules = sections_to_tree(merged_rules)
                 if isinstance(over_rules, list):
                     over_rules = sections_to_tree(over_rules)
-                merged_rules = deep_merge(merged_rules if isinstance(merged_rules, dict) else {}, over_rules if isinstance(over_rules, dict) else {})
+                merged_rules = deep_merge(
+                    merged_rules if isinstance(merged_rules, dict) else {},
+                    over_rules if isinstance(over_rules, dict) else {}
+                )
             except Exception as e:
                 print(f"[quick-process] rule merge fail ({it.json_key}): {e}", file=sys.stderr)
     except Exception as e:
@@ -121,23 +160,23 @@ async def quick_process(
 
     # === 3) 인덱싱 가능 형태로 강제 변환 → 파일(JSON+MD)로 기록
     org = "default"
-    if isinstance(merged_rules, list):  # 섹션 리스트 포맷
+    if isinstance(merged_rules, list):
         rules_tree = sections_to_tree(merged_rules)
         indexed_rules = coerce_to_indexable_rules(rules_tree or {})
         # 원본 구조 보존: indexed_rules에 원본 트리 구조도 포함
         if isinstance(indexed_rules, dict) and isinstance(rules_tree, dict):
             indexed_rules["_original_structure"] = rules_tree  # 원본 구조 보존
-        # 섹션 텍스트도 참고용 MD로 저장(선택)
+        # 섹션 텍스트도 참고용 MD로 저장(선택)    
         compile_sections_markdown(merged_rules, RULE_DIR)
         compile_sections_markdown(merged_rules, WS_RULE_DIR)
-    else:  # dict 포맷
+    else:
         indexed_rules = coerce_to_indexable_rules(merged_rules or {})
         # 원본 구조 보존
         if isinstance(indexed_rules, dict) and isinstance(merged_rules, dict):
             indexed_rules["_original_structure"] = merged_rules  # 원본 구조 보존
 
     write_rules_for_org(org, indexed_rules)
-    dump_compiled_markdown(indexed_rules, org)  # ← md 생성 (RAG 인덱서가 먹게)
+    dump_compiled_markdown(indexed_rules, org)
 
     # 워크 디렉토리 보장
     for p in (RULE_DIR, OUTPUT_DIR, WS_RULE_DIR, WS_INDEX):
@@ -216,10 +255,8 @@ async def quick_process(
         }
         json_bytes = json.dumps(result_json, ensure_ascii=False, indent=2).encode("utf-8")
 
-        # # === 8) DOCX 변환
-        # docx_bytes = txt_to_docx_bytes(fixed_text)
 
-        # run_auto_fix.py에서 생성하는 파일명 패턴과 맞춰야 함
+        # 1순위: checker/run_auto_fix.py가 만든 DOCX 사용
         fixed_docx_path = next(out_dir.glob("문서_포맷적용*.docx"), None)
         if fixed_docx_path and fixed_docx_path.exists():
             print(f"[DEBUG] using fixed DOCX from checker: {fixed_docx_path}")
@@ -247,7 +284,7 @@ async def quick_process(
             S3_BUCKET, rendered_key, docx_bytes,
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         )
-        # 결과 JSON 저장이 필요하면 주석 해제
+        # 결과 JSON 저장 필요 시 활성화
         # s3_put_bytes(S3_BUCKET, result_json_key, json_bytes, "application/json")
 
         if want_presigned:
@@ -256,6 +293,18 @@ async def quick_process(
                 Params={"Bucket": S3_BUCKET, "Key": rendered_key},
                 ExpiresIn=3600,
             )
+
+    # === 콜백: /api/jobs/{jobId}/ready ===
+    try:
+        callback_url = f"{JOBS_READY_BASE}/{jobId}/ready"
+        payload = {"company": companySlug, "docType": doc_type}
+
+
+        r = requests.post(callback_url, json=payload, timeout=(5, 15))
+        print(f"[CALLBACK] {callback_url} -> {r.status_code} {r.text[:160]}")
+    except Exception as e:
+        # 콜백 실패해도 본 응답은 성공시키기
+        print(f"[CALLBACK] ERROR: {e}")
 
     preview = paragraphs[:5] if (paragraphs := result_json.get("paragraphs")) else None
 

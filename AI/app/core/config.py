@@ -19,6 +19,7 @@ RENDERED_PREFIX = os.getenv("S3_PREFIX_RENDERED", "rendered")
 FINAL_BASE_KEY_DEFAULT = os.getenv("FINAL_BASE_RULE_KEY", "final/base_public_v5.json")
 
 LOCAL_MODE = os.getenv("LOCAL_MODE", "false").lower() == "true"
+JOBS_READY_BASE = os.getenv("JOBS_READY_BASE", "https://redocs.co.kr/api/jobs")
 
 def detect_aidc_home() -> Path:
     env = os.getenv("AIDC_HOME")
