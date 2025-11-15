@@ -1,3 +1,5 @@
+# AI/report_api.py
+
 import os
 from pathlib import Path
 from typing import Optional, Dict
@@ -5,8 +7,9 @@ from typing import Optional, Dict
 from dotenv import load_dotenv
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
 from openai import OpenAI, APIError, APIConnectionError, RateLimitError
-from pathlib import Path
 
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel
 
 # === 환경 로드 ===
 BASE_DIR = Path(__file__).resolve().parent
@@ -16,9 +19,12 @@ GMS_URL = os.getenv("GMS_URL")  # e.g., https://gms.ssafy.io/gmsapi/api.openai.c
 GMS_KEY = os.getenv("GMS_KEY")
 REPORT_MODEL = os.getenv("REPORT_MODEL", "gpt-4o-mini")
 
-PROMPT_PATH = BASE_DIR / "prompts" / "report.prompt.md"
+PROMPT_PATH = (BASE_DIR / ".." / "prompts" / "draft.md").resolve()
+
+router = APIRouter()  # FastAPI 라우터
 
 
+# ===== 내부 유틸 =====
 def load_prompt(path: Path) -> str:
     if not path.exists():
         raise FileNotFoundError(f"Prompt file not found: {path}")
@@ -36,7 +42,6 @@ def build_messages(system_prompt: str, user_text: str, meta: Optional[Dict] = No
     # 필요 시 메타 정보도 user 메시지에 추가 (선택)
     meta_note = ""
     if meta:
-        # 간단한 키:값만 붙여줌 (길어지면 요약해서 넣거나 tool-calls로 분리)
         pairs = "; ".join(f"{k}={v}" for k, v in meta.items())
         meta_note = f"\n\n[메타정보] {pairs}"
 
@@ -78,6 +83,7 @@ def generate_report(user_text: str, meta: Optional[Dict] = None) -> str:
     msgs = build_messages(system_prompt, user_text, meta)
     return call_model(msgs)
 
+
 def save_report(text: str, base_dir: Path, rel_path: str = "outputs/input.txt") -> Path:
     out_path = base_dir / rel_path
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -85,30 +91,43 @@ def save_report(text: str, base_dir: Path, rel_path: str = "outputs/input.txt") 
     return out_path
 
 
-# ===== CLI 사용 예시 =====
-if __name__ == "__main__":
-    import argparse
-    ap = argparse.ArgumentParser(description="Draft → Report generator (GMS + gpt-4o-mini)")
-    ap.add_argument("--in", dest="infile", type=str, help="입력 텍스트 파일 경로", required=False)
-    ap.add_argument("--text", dest="text", type=str, help="직접 입력 텍스트(파일 대신)", required=False)
-    ap.add_argument("--title", dest="title", type=str, help="메타: 문서 제목(선택)", required=False)
-    ap.add_argument("--author", dest="author", type=str, help="메타: 작성자(선택)", required=False)
-    args = ap.parse_args()
+# ===== FastAPI용 스키마 =====
+class ReportRequest(BaseModel):
+    text: str
+    meta: Optional[Dict[str, str]] = None
+    save: bool = True  # True면 /outputs/input.txt 에 저장
 
-    if not args.text and not args.infile:
-        raise SystemExit("입력 필요: --text 또는 --in <파일경로>")
 
-    if args.infile:
-        content = Path(args.infile).read_text(encoding="utf-8")
-    else:
-        content = args.text
+class ReportResponse(BaseModel):
+    report: str
+    saved_path: Optional[str] = None
 
-    meta = {}
-    if args.title:  meta["title"]  = args.title
-    if args.author: meta["author"] = args.author
 
-    report = generate_report(content, meta)
-    print(report)
+# ===== 엔드포인트 =====
+@router.post("/report", response_model=ReportResponse)
+async def create_report(payload: ReportRequest):
+    """
+    텍스트 초안을 받아서 보고서를 생성하고, 옵션에 따라 파일로 저장.
+    """
+    try:
+        report = generate_report(payload.text, payload.meta)
+    except FileNotFoundError as e:
+        raise HTTPException(status_code=500, detail=str(e))
+    except RuntimeError as e:
+        # GMS_URL / GMS_KEY 누락 등
+        raise HTTPException(status_code=500, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"모델 호출 에러: {e}")
 
-    saved = save_report(report, BASE_DIR, "outputs/input.txt")
-    print(f"\n[Saved] {saved}")
+    saved_path: Optional[str] = None
+    if payload.save:
+        saved = save_report(report, BASE_DIR, "outputs/input.txt")
+        saved_path = str(saved)
+
+    return ReportResponse(report=report, saved_path=saved_path)
+
+
+# 테스트용 간단 health 체크
+@router.get("/report/health")
+async def report_health():
+    return {"status": "ok"}

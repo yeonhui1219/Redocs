@@ -25,6 +25,9 @@ from .official_doc_mapper import (
     render_official_docx,
 )
 
+from api.endpoints import router as endpoints_router
+from api.draft_formatter import router as report_router
+
 # ===== FastAPI & prefix =====
 API_PREFIX = "/fastapi"
 app = FastAPI(
@@ -35,6 +38,7 @@ app = FastAPI(
     openapi_url=f"{API_PREFIX}/openapi.json",
 )
 app.include_router(official_doc_router, prefix=API_PREFIX)
+app.include_router(report_router, prefix=API_PREFIX)
 
 
 # ===== env loader =====
