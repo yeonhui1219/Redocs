@@ -1,0 +1,8 @@
+cd report-input
+python -m venv .venv && source .venv/bin/activate  # (Windows는 .venv\Scripts\activate)
+pip install -r requirements.txt
+
+python3 -m venv .venv && source .venv/bin/activate
+python3 -m pip install -r requirements.txt
+
+python3 draft_formatter.py --in draft_org.txt --title "redocs" --author "김민수"
