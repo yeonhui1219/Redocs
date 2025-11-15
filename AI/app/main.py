@@ -25,6 +25,8 @@ from .official_doc_mapper import (
     render_official_docx,
 )
 
+from api.draft_formatter import router as draft_router
+
 # ===== FastAPI & prefix =====
 API_PREFIX = "/fastapi"
 app = FastAPI(
@@ -37,7 +39,7 @@ app = FastAPI(
 app.include_router(news_router)
 
 app.include_router(official_doc_router, prefix=API_PREFIX)
-
+app.include_router(draft_router, prefix=API_PREFIX)
 
 # ===== env loader =====
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
