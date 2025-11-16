@@ -59,37 +59,38 @@ export default function EditorPanel() {
 
     // 4. API 응답으로 받은 정보로 config 객체 생성하는 로직을 함수로 추출
     const handleReady = (data: OnlyOfficeReadyData) => {
-      if (!jobId) {
-        console.error("jobId is null in handleReady");
+      // data 객체에 userId와 userName이 포함되어 있다고 가정합니다.
+      // OnlyOfficeReadyData 타입 정의도 업데이트해야 합니다.
+      const { docKey, s3Url, token, userId, userName } = data;
+
+      if (!userId || !userName) {
+        console.error("User ID or User Name is missing in the ready data", data);
+        setError("서버 응답에 사용자 정보가 누락되었습니다.");
         return;
       }
+
       console.log("[EditorPanel] ✅ onReady data received:", data);
       setStatusMessage("문서 로딩 중...");
-      const { docKey, s3Url, token } = data;
 
-      // 1. 님의 함수로 S3 URL에서 title과 fileType을 파싱합니다.
       let parsedInfo = extractTitleAndFileType(s3Url);
-
       if (!parsedInfo) {
         console.error("S3 URL에서 파일 정보를 파싱할 수 없습니다.");
-        // 파싱 실패 시 기본값으로 실행 (오류 방지)
         parsedInfo = { title: "document.docx", fileType: "docx" };
       }
 
-      // 2. config 객체를 완성합니다.
-      const newConfig = {
+      const newConfig: OnlyOfficeConfig = {
         document: {
-          fileType: parsedInfo.fileType, // "docx"
+          fileType: parsedInfo.fileType,
           key: docKey,
-          title: parsedInfo.title,       // "rendered.docx"
+          title: parsedInfo.title,
           url: s3Url,
         },
         documentType: "word",
         editorConfig: {
-          mode: "edit" as "edit" | "view",
+          mode: "edit",
           user: {
-            id: jobId,
-            name: `${jobId.substring(0, 4)} User`,
+            id: userId,   // 백엔드에서 받은 userId 사용
+            name: userName, // 백엔드에서 받은 userName 사용
           },
         },
         token: token,
