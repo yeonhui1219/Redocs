@@ -48,7 +48,17 @@ public class JwtService {
     public String signForViewer(String docKey, String s3Key) {
         var now = Instant.now();
         var exp = now.plusSeconds(expiresSec);
-        Map<String,Object> claims = Map.of("docKey", docKey, "s3Key", s3Key, "role", "viewer");
+
+        // OnlyOffice가 기대하는 중첩된 'document' 클레임 구조 생성
+        Map<String, Object> documentClaims = Map.of(
+                "key", docKey,
+                "url", s3Key // s3Key를 document URL로 사용하거나, 필요에 따라 다른 필드명 사용
+        );
+
+        Map<String,Object> claims = Map.of(
+                "document", documentClaims, // 'document' 객체 아래에 중첩
+                "role", "viewer"
+        );
 
         return Jwts.builder()
                 .subject("anonymous")
