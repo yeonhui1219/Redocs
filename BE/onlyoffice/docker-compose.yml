@@ -11,10 +11,8 @@ volumes:
 services:
   onlyoffice:
     build: .
-    container_name: redocs-onlyoffice-engine # <-- 이 이름은 유지
+    container_name: redocs-onlyoffice-engine
     restart: always
-    # 'depends_on'은 'e109-be'가 이 파일에 없으므로 삭제합니다.
-    # 대신 'restart: always'로 의존성을 대체합니다.
     environment:
       - JWT_ENABLED=true
       - JWT_SECRET=${JWT_SECRET}
@@ -23,18 +21,8 @@ services:
       - onlyoffice_data:/var/www/onlyoffice/Data
       - onlyoffice_logs:/var/log/onlyoffice
     networks:
-      - redocs-net # <-- 'redocs-net' 네트워크 사용
+      - redocs-net # ◀◀◀ 'onlyoffice' 컨테이너를 이 네트워크에 연결
     ports:
       - "8082:80"
 
-  # mysql-container를 'redocs-net'에 연결하기 위해 선언
-  mysql-container:
-    external: true
-    networks:
-      - redocs-net
-      
-  # 🌟 'e109-be'를 'redocs-net'에 연결하기 위해 선언
-  e109-be:
-    external: true
-    networks:
-      - redocs-net
+# (e109-be와 mysql-container 서비스 정의는 여기서 모두 삭제합니다)
