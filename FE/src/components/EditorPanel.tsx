@@ -93,7 +93,7 @@ export default function EditorPanel() {
             id: userId,   // 백엔드에서 받은 userId 사용
             name: userName, // 백엔드에서 받은 userName 사용
           },
-          callbackUrl: "https://api.redocs.co.kr/api/onlyoffice/callback"
+          callbackUrl: "http://backend:8080/api/onlyoffice/callback"
         },
         token: token,
       };
