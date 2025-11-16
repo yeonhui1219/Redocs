@@ -1,6 +1,7 @@
 package io.ssafy.p.k13e109.redocs.s3.domain;
 
 import io.ssafy.p.k13e109.redocs.s3.model.JobStatus;
+import io.ssafy.p.k13e109.redocs.s3.model.ReviewStatus;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -27,6 +28,13 @@ public class Job {
 
     private Integer expectedCount;
     private Integer uploadedCount;
+
+    @Column(name = "review_s3_key")
+    private String reviewS3Key;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "review_status", length = 16)
+    private ReviewStatus reviewStatus;
 
     @Enumerated(EnumType.STRING)
     private JobStatus status;

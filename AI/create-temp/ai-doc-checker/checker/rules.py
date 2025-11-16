@@ -62,20 +62,35 @@ def looks_safe(original: str, fixed: str) -> bool:
     return True
 
 # === 종결어미 위반 탐지 ===
-END_FORMS_FORMAL = ("습니다", "입니다")
+END_FORMS_FORMAL = ("습니다", "입니다", "바랍니다")
 FORBIDDEN_IMPER = ("하시오", "하여야 한다", "하라")
 FORBIDDEN_ASSERT = ("함이 옳다", "일 것이다")
+# 비공식 어미 패턴 (정규식)
+INFORMAL_ENDINGS = [
+    r"음[\.\)]?$",  # "음", "음.", "음)"
+    r"슴[\.\)]?$",  # "슴", "슴.", "슴)"
+    r"어[\.\)]?$",  # "어", "어.", "어)"
+    r"아[\.\)]?$",  # "아", "아.", "아)"
+    r"지[\.\)]?$",  # "지", "지.", "지)"
+    r"네[\.\)]?$",  # "네", "네.", "네)"
+    r"게[\.\)]?$",  # "게", "게.", "게)"
+]
 
 def is_title_or_bullet(line: str) -> bool:
     # 제목/불릿/라벨은 종결어미 강제 금지
     return bool(re.match(r"^(\d+\.|[가-힣]\.|\(\d+\)|\([가-힣]\)|[□○•-])\s", line)) \
-           or bool(re.match(r"^[\[\(〈<『“\"'].*[〉>』”\"']\s*$", line))
+           or bool(re.match(r"^[\[\(〈<『\"'].*[〉>』\"']\s*$", line))
 
 def endings_violation(line: str) -> bool:
     if is_title_or_bullet(line):
         return False
     if any(x in line for x in FORBIDDEN_IMPER + FORBIDDEN_ASSERT):
         return True
+    # 비공식 어미 탐지 ("음", "슴" 등)
+    for pattern in INFORMAL_ENDINGS:
+        if re.search(pattern, line):
+            return True
+    # "다"로 끝나는 문장이면서 "습니다/입니다"가 없는 경우
     has_da = bool(re.search(r"[가-힣\w]\s*다[.\)]?$", line))
     has_sum = any(line.strip().endswith(f) for f in END_FORMS_FORMAL)
-    return has_da and has_sum
+    return has_da and not has_sum  # "다"로 끝나는데 "습니다/입니다"가 없으면 위반
