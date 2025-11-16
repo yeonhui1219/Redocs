@@ -64,7 +64,8 @@ public class JwtService {
         // 프론트가 전달하는 config와 동일한 구조를 만들어줍니다.
         Map<String, Object> editorConfigClaims = Map.of(
                 "mode", "edit", // "edit" 또는 "view"
-                "user", Map.of("id", userId, "name", userName) // 생성된 랜덤 유저 정보 사용
+                "user", Map.of("id", userId, "name", userName), // 생성된 랜덤 유저 정보 사용
+                "callbackUrl", "http://e109-be:8080/api/onlyoffice/callback"
         );
 
         Map<String,Object> claims = Map.of(
