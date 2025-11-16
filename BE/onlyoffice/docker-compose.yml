@@ -13,7 +13,7 @@ volumes:
 
 services:
   frontend:
-    image: your-frontend-image:latest # TODO: Replace with your actual frontend image
+    image: e109-fe:latest
     restart: always
     networks:
       - redocs-net
@@ -22,7 +22,7 @@ services:
       - "80:80"
 
   backend:
-    image: your-backend-image:latest # TODO: Replace with your actual backend image
+    image: e109-be:latest
     restart: always
     networks:
       - redocs-net
@@ -31,7 +31,7 @@ services:
       - "8081:8081"
 
   ai:
-    image: your-ai-image:latest # TODO: Replace with your actual AI image
+    image: e109-ai:latest
     restart: always
     networks:
       - redocs-net
