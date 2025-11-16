@@ -1,7 +1,6 @@
-// src/app/upload/page.tsx
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { toast } from "sonner";
 import FileUploadCard from "@/components/file-upload/FileUploadCard";
 import UploadList from "@/components/file-upload/UploadList";
@@ -15,9 +14,78 @@ import type {
 import type { StyleCheckFormProps } from "@/types/stylecheck";
 import type { PresignItem, PresignResponse } from "@/types/upload";
 
+// ───────────────────────────────── 타입 & 기본 규칙 정의
+
+type ReviewRow = {
+  title: string;
+  section: string;
+  content: string;
+};
+
+const DEFAULT_STYLE: StyleCheckFormProps = {
+  company: "",
+  titleFont: "맑은 고딕 Bold",
+  bodyFont: "맑은 고딕",
+  titleSizePt: [13, 14],
+  bodySizePt: 11,
+  indent: 2,
+  lineHeight: 160,
+  listStyle: "1. 가. 1)",
+  dateFormat: "YYYY. M. D.",
+};
+
+/**
+ * review.json (배열) → StyleCheckFormProps 로 매핑
+ */
+function buildStyleFromReview(
+  rows: ReviewRow[],
+  base: StyleCheckFormProps
+): StyleCheckFormProps {
+  const next: StyleCheckFormProps = { ...base };
+
+  for (const item of rows) {
+    switch (item.section) {
+      case "styles-heading1-font_size": {
+        const size = Number(item.content);
+        if (!Number.isNaN(size)) {
+          next.titleSizePt = [size, size];
+        }
+        break;
+      }
+
+      case "styles-body_text-font_name": {
+        next.bodyFont = item.content;
+        break;
+      }
+
+      case "styles-body_text-font_size": {
+        const size = Number(item.content);
+        if (!Number.isNaN(size)) {
+          next.bodySizePt = size;
+        }
+        break;
+      }
+
+      case "format-date-primary": {
+        next.dateFormat = item.content;
+        break;
+      }
+
+      // 필요하면 여기서 더 매핑 추가 (indent, lineHeight, listStyle 등)
+      // case "some-section-name":
+      //   next.indent = ...;
+      //   break;
+    }
+  }
+
+  return next;
+}
+
+// ───────────────────────────────── 페이지 컴포넌트
+
 export default function UploadPage() {
   const [docs, setDocs] = useState<UploadItem[]>([]);
-  const [fileBlobs, setFileBlobs] = useState<Record<string, File>>({}); // id -> File
+  const [fileBlobs, setFileBlobs] = useState<Record<string, File>>({});
   const [company, setCompany] = useState<string>("우리회사");
   const [log, setLog] = useState("");
   const [showStylePreview, setShowStylePreview] = useState(false);
@@ -26,15 +94,8 @@ export default function UploadPage() {
   const appendLog = (m: string) => setLog((prev) => prev + m + "\n");
 
   const [styleData, setStyleData] = useState<StyleCheckFormProps>({
+    ...DEFAULT_STYLE,
     company,
-    titleFont: "맑은 고딕 Bold",
-    bodyFont: "맑은 고딕",
-    titleSizePt: [13, 14],
-    bodySizePt: 11,
-    indent: 2,
-    lineHeight: 160,
-    listStyle: "1. 가. 1)",
-    dateFormat: "YYYY. M. D.",
   });
 
   const handleCompanyChange = (name: string) => {
@@ -43,12 +104,110 @@ export default function UploadPage() {
   };
 
   // ───────────────────────────────── Presign API
-  // 환경변수로 Presign 서버 Base URL을 받음
   const PRESIGN_BASE =
     process.env.NEXT_PUBLIC_PRESIGN_BASE ?? "http://localhost:8081";
 
-  const FASTAPI_BASE =
-    process.env.NEXT_PUBLIC_FASTAPI_BASE ?? "http://localhost:8001";
+  // ───────────────────────────────── SSE: /stream/jobs 구독
+  useEffect(() => {
+    if (!styleJobId) return;
+
+    const url = `/api/stream/jobs?jobId=${encodeURIComponent(styleJobId)}`;
+    const es = new EventSource(url);
+
+    appendLog(`[SSE] connect ${url}`);
+
+    es.onopen = () => {
+      appendLog("[SSE] connected");
+    };
+
+    es.onerror = (err) => {
+      console.error("[SSE] error", err);
+      appendLog(`[SSE] error 발생 (readyState=${es.readyState})`);
+      // 여기서는 close() 안 함 → 브라우저가 자동 재접속 시도
+    };
+
+    // 서버에서 기본 message로 뭐 보내면 여기로 들어옴 (지금은 로깅만)
+    es.onmessage = (event) => {
+      appendLog(`[SSE] default message: ${event.data}`);
+    };
+
+    es.addEventListener("ping", (event) => {
+      const e = event as MessageEvent;
+      appendLog(`[SSE] ping: ${e.data}`);
+    });
+
+    es.addEventListener("review_ready", async (event) => {
+      try {
+        const e = event as MessageEvent;
+        appendLog(`[SSE] review_ready: ${e.data}`);
+
+        const data = JSON.parse(e.data) as {
+          type?: string;
+          companySlug?: string;
+          jobId?: string;
+          objectKey?: string;
+          downloadUrl?: string;
+        };
+
+        if (data.jobId && data.jobId !== styleJobId) {
+          appendLog(
+            `[SSE] 다른 jobId 이벤트 무시: ${data.jobId} (현재 ${styleJobId})`
+          );
+          return;
+        }
+
+        if (!data.objectKey?.endsWith("review.json")) {
+          appendLog(
+            `[SSE] review.json 아님, 스킵 (objectKey=${data.objectKey})`
+          );
+          return;
+        }
+
+        if (!data.downloadUrl) {
+          appendLog("[SSE] downloadUrl 없음, 무시");
+          return;
+        }
+
+        appendLog(`[SSE] review.json 다운로드 시작: ${data.downloadUrl}`);
+
+        const res = await fetch(data.downloadUrl);
+        if (!res.ok) {
+          const text = await res.text().catch(() => "");
+          appendLog(`[SSE] review.json 다운로드 실패: ${res.status} ${text}`);
+          return;
+        }
+
+        const rows = (await res.json()) as ReviewRow[];
+
+        // 🔥 review.json → StyleCheckFormProps 로 변환
+        setStyleData((prev) => {
+          const base = prev ?? { ...DEFAULT_STYLE, company };
+          const merged = buildStyleFromReview(rows, base);
+          appendLog(`[SSE] styleData 업데이트 완료: ${JSON.stringify(merged)}`);
+          return merged;
+        });
+
+        toast.success("규칙 추출 성공", {
+          id: "style-rules-loading",
+          description: "규칙 추출이 완료되었습니다. 확인 후 등록해주세요.",
+          duration: 2000,
+        });
+
+        setShowStylePreview(true);
+
+        appendLog("[SSE] review.json 처리 완료, SSE 연결 종료");
+        es.close();
+      } catch (e: any) {
+        console.error("[SSE] review_ready 처리 오류", e);
+        appendLog(`[SSE] review_ready 처리 오류: ${e?.message || e}`);
+      }
+    });
+
+    return () => {
+      appendLog("[SSE] cleanup: close()");
+      es.close();
+    };
+  }, [styleJobId, company]);
 
   async function requestPresignBatch(
     files: File[],
@@ -83,13 +242,11 @@ export default function UploadPage() {
     requiredHeaders: Record<string, string>,
     file: File
   ) {
-    // 1) presign이 준 헤더만 사용 (대소문자 보정)
     const headers = new Headers();
     Object.entries(requiredHeaders || {}).forEach(([k, v]) =>
       headers.set(k, v)
     );
 
-    // 2) 디버깅 로그: 실제 보낼 헤더를 눈으로 확인
     console.log("[S3 PUT] url=", putUrl);
     console.log(
       "[S3 PUT] headers to send=",
@@ -102,7 +259,6 @@ export default function UploadPage() {
       file.type
     );
 
-    // 3) PUT 요청
     const res = await fetch(putUrl, { method: "PUT", headers, body: file });
 
     if (!res.ok) {
@@ -115,7 +271,6 @@ export default function UploadPage() {
     setDocs((prev) => prev.map((d) => (d.id === id ? { ...d, status } : d)));
   };
 
-  // 파일 추가: 목록엔 그냥 쌓고, 파일 원본은 fileBlobs에 저장
   const handleFilesUpload = async (files: File[], meta: UploadFileInfo) => {
     if (!files?.length) return;
 
@@ -125,21 +280,19 @@ export default function UploadPage() {
         id,
         name: f.name,
         size: f.size,
-        type: meta.docType, // '공문서' | '보고서' | '기타'
+        type: meta.docType,
         uploadedAt: new Date().toISOString(),
         status: "READY",
         autoAnalyze: meta.autoAnalyze,
       };
     });
 
-    // 파일 원본 저장
     setFileBlobs((prev) => {
       const next = { ...prev };
       newDocs.forEach((d, idx) => (next[d.id] = files[idx]));
       return next;
     });
 
-    // 목록 갱신(최신이 위로 오게)
     setDocs((prev) => [...newDocs, ...prev]);
   };
 
@@ -158,9 +311,8 @@ export default function UploadPage() {
         return;
       }
 
-      // 1) final용 presign 발급
       const presignRes = await fetch(
-        `${FASTAPI_BASE}/final/presign?jobId=${encodeURIComponent(styleJobId)}`,
+        `/api/final/presign?jobId=${encodeURIComponent(styleJobId)}`,
         { method: "POST" }
       );
 
@@ -171,7 +323,6 @@ export default function UploadPage() {
 
       const { putUrl } = await presignRes.json();
 
-      // 2) 최종 규칙 JSON
       const finalRulesPayload = {
         jobId: styleJobId,
         company: data.company,
@@ -182,7 +333,6 @@ export default function UploadPage() {
         type: "application/json",
       });
 
-      // 3) PUT 업로드
       const putRes = await fetch(putUrl, {
         method: "PUT",
         body: blob,
@@ -201,18 +351,16 @@ export default function UploadPage() {
     }
   };
 
-  // 업로드 대기중(READY) 개수/유형 카운트
   const readyCounts = useMemo(() => {
     const counts: Record<DocType, number> = { 공문서: 0, 보고서: 0, 기타: 0 };
     docs.forEach((d) => d.status === "READY" && (counts[d.type] += 1));
     return counts;
   }, [docs]);
 
-  // 업로드 실행 버튼: 유형별로 그룹핑해서 배치 업로드
   const handleUploadAll = async () => {
     toast.dismiss();
     setShowStylePreview(false);
-    // 보고서/공문서 유형별로만 업로드(기타는 스킵 또는 정책 정의)
+
     const groups: { label: DocType; apiType: "report" }[] = [
       { label: "보고서", apiType: "report" },
     ];
@@ -225,7 +373,6 @@ export default function UploadPage() {
       );
       if (batch.length === 0) continue;
 
-      // 정책: 최소 10개 미만이면 알림만 띄우고 건너뜀
       if (batch.length < 10) {
         alert(
           `"${g.label}" 유형은 최소 10개 이상부터 업로드됩니다. (현재 ${batch.length}개)`
@@ -233,7 +380,6 @@ export default function UploadPage() {
         continue;
       }
 
-      // 원본 File 배열 만들기(목록 순서 유지)
       const files: File[] = [];
       const idOrder: string[] = [];
       for (const d of batch) {
@@ -253,8 +399,11 @@ export default function UploadPage() {
 
       try {
         const presign = await requestPresignBatch(files, g.apiType);
+        console.log("[FE] presign jobId =", presign.jobId);
         let doneCount = 0;
+
         setStyleJobId(presign.jobId);
+
         await Promise.all(
           presign.items.map(async (it: PresignItem, idx: number) => {
             const file = files[idx];
@@ -276,37 +425,21 @@ export default function UploadPage() {
         );
 
         appendLog(`배치 업로드 종료 (${g.label})`);
-        if (doneCount === files.length) {
-          // 1) 짧은 완료 토스트 (자동 사라짐)
-          const SUCCESS_MS = 1200;
 
+        if (doneCount === files.length) {
           toast.success("파일 등록 완료", {
             description: `${g.label} ${doneCount}개 업로드가 완료되었습니다.`,
-            duration: SUCCESS_MS,
+            duration: 1200,
           });
 
-          setTimeout(() => {
-            const loadingId = `${g.apiType}-rules-loading`;
-            toast.loading("AI 형식 추출 중…", {
-              id: loadingId,
-              description: "문서 형식을 분석하고 있어요.",
-              duration: Infinity,
-            });
-
-            setTimeout(() => {
-              setShowStylePreview(true);
-              toast.success("규칙 추출 성공", {
-                id: loadingId, // 로딩 → 성공으로 업데이트
-                description:
-                  "규칙 추출이 완료되었습니다. 확인 후 등록해주세요.",
-                duration: 2000,
-              });
-            }, 4000);
-          }, SUCCESS_MS + 100);
+          toast.loading("AI 형식 추출 중…", {
+            id: "style-rules-loading",
+            description: "문서 형식을 분석하고 있어요.",
+            duration: Infinity,
+          });
         }
       } catch (e: any) {
         appendLog(`❌ Presign 실패 (${g.label}): ${e?.message || e}`);
-        // 이 그룹에 포함된 READY 항목들을 ERROR로
         setDocs((prev) =>
           prev.map((d) =>
             idOrder.includes(d.id) && d.status === "READY"
@@ -360,6 +493,11 @@ export default function UploadPage() {
           )}
         </aside>
       </div>
+
+      {/* SSE 로그 확인용 */}
+      <pre className="mt-4 whitespace-pre-wrap text-xs text-gray-500">
+        {log}
+      </pre>
     </div>
   );
 }
