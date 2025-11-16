@@ -5,5 +5,7 @@ public record OpenDocResponse(
         String s3Url,
         String token,
         int    expiresInSec,
-        int    tokenExpiresInSec
+        int    tokenExpiresInSec,
+        String userId,      // ✅ 추가
+        String userName     // ✅ 추가
 ) {}
