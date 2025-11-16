@@ -17,27 +17,18 @@ services:
     restart: always
     networks:
       - redocs-net
-    ports:
-      # FE: 80 (FE 컨테이너가 80에서 실행된다고 가정)
-      - "80:80"
 
   backend:
     image: e109-be:latest
     restart: always
     networks:
       - redocs-net
-    ports:
-      # BE: 8081 (BE 컨테이너가 8081에서 실행된다고 가정)
-      - "8081:8081"
 
   ai:
     image: e109-ai:latest
     restart: always
     networks:
       - redocs-net
-    ports:
-      # AI: 8000 (AI 컨테이너가 8000에서 실행된다고 가정)
-      - "8000:8000"
 
   onlyoffice:
     build: .
