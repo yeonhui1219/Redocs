@@ -15,7 +15,7 @@ try:
 except ImportError:
     DOCX_AVAILABLE = False
 
-from converter.text_normalizer import TextNormalizer
+from .text_normalizer import TextNormalizer
 
 
 def apply_paragraph_style(p, style: Dict[str, Any]):

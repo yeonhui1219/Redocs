@@ -3,8 +3,8 @@ import json
 import re
 import requests
 from typing import Dict, Any, Optional
-from analyzer.rules import StyleRule, ReplacementRule, HeadingStyle
-from analyzer.rule_extractor import extract_text_from_content
+from .rules import StyleRule, ReplacementRule, HeadingStyle
+from .rule_extractor import extract_text_from_content
 
 
 class AIRuleExtractor:
@@ -65,7 +65,7 @@ class AIRuleExtractor:
             검증된 스타일 규칙
         """
         # code_result가 딕셔너리인 경우 StyleRule 객체로 변환
-        from analyzer.rules import StyleRule, HeadingStyle, FontRule
+        from .rules import StyleRule, HeadingStyle, FontRule
         
         if isinstance(code_result, dict):
             # heading1, heading2, heading3이 딕셔너리인 경우 HeadingStyle 객체로 변환
@@ -282,7 +282,7 @@ class AIRuleExtractor:
         style_rule.heading_number_style = ai_result.get('heading_number_style', 'dot')
         
         if body_text_data:
-            from analyzer.rules import FontRule
+            from .rules import FontRule
             style_rule.body_text = FontRule(
                 name=body_text_data.get('font_name', 'Malgun Gothic'),
                 size=body_text_data.get('font_size', 11),
@@ -296,7 +296,7 @@ class AIRuleExtractor:
     
     def _parse_replacement_rule(self, ai_result: Dict) -> ReplacementRule:
         """AI 결과를 ReplacementRule 객체로 변환"""
-        from analyzer.rules import ReplacementRule
+        from .rules import ReplacementRule
         
         rule = ReplacementRule()
         
@@ -333,7 +333,7 @@ class AIRuleExtractor:
                 "font_sizes": [...]
             }
         """
-        from analyzer.rule_extractor import paragraph_text, iter_paragraph_like_nodes
+        from .rule_extractor import paragraph_text, iter_paragraph_like_nodes
         
         heading_candidates = []
         body_paragraphs = []
@@ -594,7 +594,7 @@ class AIRuleExtractor:
         문단별 문맥 정보 추출 (치환 규칙 추출용)
         - 문단 위치, 유형, 구조 정보 제공
         """
-        from analyzer.rule_extractor import paragraph_text, iter_paragraph_like_nodes
+        from .rule_extractor import paragraph_text, iter_paragraph_like_nodes
         
         paragraph_contexts = []
         sections = json_data.get('sections', [])

@@ -5,10 +5,10 @@ B 단계: 문서별 규칙 추출
 import json
 from pathlib import Path
 
-from converter.docx_to_json import convert_docx_to_json
-from converter.hwpx_to_json import convert_hwpx_to_json
-from analyzer.rule_extractor import extract_rules
-from utils.file_handler import ensure_dir
+from ..converter.docx_to_json import convert_docx_to_json
+from ..converter.hwpx_to_json import convert_hwpx_to_json
+from ..analyzer.rule_extractor import extract_rules
+from ..utils.file_handler import ensure_dir
 
 
 def mode_batch(input_dir: str, output_dir: str, base_rules_path: str = "base_public_v5.json", company_name: str = None):

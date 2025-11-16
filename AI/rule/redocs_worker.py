@@ -24,7 +24,7 @@ from botocore.exceptions import ClientError
 from urllib.parse import unquote_plus
 
 # pipeline 모듈에서 mode_pipeline 함수 import
-from pipeline.pipeline_runner import mode_pipeline
+from .pipeline.pipeline_runner import mode_pipeline
 
 # ──────────────────────────────────────────────────────────────────────────────
 # 설정 (환경변수로 덮어쓰기 가능)
