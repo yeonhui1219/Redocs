@@ -9,6 +9,14 @@ import requests
 from retriever.rag_llm import check_chunk, GMS_URL, GMS_KEY
 from checker.rules import load_rules, mask_protect, unmask, looks_safe, endings_violation
 
+try:
+    # 패키지 형태로 사용할 때 (workspace 구조 등)
+    from checker.convert_txt_to_word import txt_to_docx
+except ImportError:
+    # 현재 파일과 같은 폴더에서 직접 실행할 때
+    from convert_txt_to_word import txt_to_docx
+
+
 # BASE_DIR = Path("/workspace/ai-doc-checker")
 # NUMBERING_DIR = BASE_DIR / "data" / "numbering"
 BASE_DIR = Path(os.getenv("AIDC_HOME", Path(__file__).resolve().parents[1]))
@@ -414,8 +422,20 @@ def main():
     if args.mode in ("fix", "all"):
         ftext, flog = fix_style(ntext, args.org, schema)
         write_json(outdir / f"{args.output_prefix}_검사결과_{args.org}.json", flog)
-        write_text(outdir / f"{args.output_prefix}_수정본_{args.org}.txt", ftext)
+
+        # 최종 txt 경로
+        fixed_txt_path = outdir / f"{args.output_prefix}_수정본_{args.org}.txt"
+        write_text(fixed_txt_path, ftext)
         print("✅ 문체 교정 완료")
+
+        # 🔥 여기서 규칙 기반 Word 변환 실행
+        try:
+            fixed_docx_path = outdir / f"{args.output_prefix}_수정본_{args.org}.docx"
+            txt_to_docx(fixed_txt_path, fixed_docx_path)
+            print(f"✅ Word 변환 완료: {fixed_docx_path}")
+        except Exception as e:
+            print("[DOCX 변환 오류]", e)
+
 
 if __name__ == "__main__":
     main()

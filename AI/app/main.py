@@ -427,8 +427,13 @@ def dump_compiled_markdown(rules_json: dict, org: str = "default"):
     RULE_DIR.mkdir(parents=True, exist_ok=True)
     WS_RULE_DIR.mkdir(parents=True, exist_ok=True)
     md = _md_from_rules_json(rules_json)
+
     for base in (RULE_DIR, WS_RULE_DIR):
+        # 기존 이름
         (base / f"{org}_compiled_rules.md").write_text(md, encoding="utf-8")
+        (base / "default_compiled_rules.md").write_text(md, encoding="utf-8")
+        # 인덱서가 찾는 일반 이름까지 같이 생성!
+        (base / "compiled_rules.md").write_text(md, encoding="utf-8")
 
 def write_rules_for_org(org: str, rules: dict):
     rules_json = json.dumps(rules, ensure_ascii=False, indent=2)
@@ -667,8 +672,17 @@ async def quick_process(
         }
         json_bytes = json.dumps(result_json, ensure_ascii=False, indent=2).encode("utf-8")
 
-        # === 8) DOCX 변환
-        docx_bytes = txt_to_docx_bytes(fixed_text)
+
+        # 1순위: checker/run_auto_fix.py가 만든 DOCX 사용
+        fixed_docx_path = next(out_dir.glob("문서_수정본_*.docx"), None)
+        if fixed_docx_path and fixed_docx_path.exists():
+            print(f"[DEBUG] using fixed DOCX from checker: {fixed_docx_path}")
+            docx_bytes = fixed_docx_path.read_bytes()
+        else:
+            # 혹시라도 DOCX가 없으면 예전 방식으로 fallback
+            print("[DEBUG] fixed DOCX not found, falling back to txt_to_docx_bytes")
+            docx_bytes = txt_to_docx_bytes(fixed_text)
+
 
     # ===== 저장(S3 or LOCAL) & 응답 =====
     rendered_key = f"{RENDERED_PREFIX}/{doc_type}/{companySlug}/{jobId}/{fileId}.docx"

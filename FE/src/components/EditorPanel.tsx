@@ -7,6 +7,16 @@ import { useDraftStore } from "@/store/draftStore";
 import { subscribeToOnlyOfficeStream, OnlyOfficeReadyData, StreamCallbacks } from "@/utils/onlyofficeStream";
 import { startPollingForResult } from "@/utils/polling"; // Polling 유틸리티 임포트
 
+// s3Url에서 "rendered.docx"와 "docx"를 추출하는 함수
+function extractTitleAndFileType(s3Url: string): { title: string; fileType: string } | null {
+  const match = decodeURIComponent(s3Url).match(/filename="([^"]+)"/);
+  if (!match || !match[1]) return null;
+
+  const title = match[1]; // 예: "rendered.docx"
+  const fileType = title.includes('.') ? title.split('.').pop()! : ''; // 예: "docx"
+  return { title, fileType };
+}
+
 // OnlyOffice 에디터 설정을 위한 타입 정의
 interface OnlyOfficeConfig {
   document: {
@@ -55,14 +65,23 @@ export default function EditorPanel() {
       }
       console.log("[EditorPanel] ✅ onReady data received:", data);
       setStatusMessage("문서 로딩 중...");
-      const { docKey, s3Url, token, title: apiTitle } = data;
-      const fileType = s3Url.split(".").pop()?.split("?")[0] || "docx";
+      const { docKey, s3Url, token } = data;
 
+      // 1. 님의 함수로 S3 URL에서 title과 fileType을 파싱합니다.
+      let parsedInfo = extractTitleAndFileType(s3Url);
+
+      if (!parsedInfo) {
+        console.error("S3 URL에서 파일 정보를 파싱할 수 없습니다.");
+        // 파싱 실패 시 기본값으로 실행 (오류 방지)
+        parsedInfo = { title: "document.docx", fileType: "docx" };
+      }
+
+      // 2. config 객체를 완성합니다.
       const newConfig = {
         document: {
-          fileType: fileType,
+          fileType: parsedInfo.fileType, // "docx"
           key: docKey,
-          title: apiTitle || "문서",
+          title: parsedInfo.title,       // "rendered.docx"
           url: s3Url,
         },
         documentType: "word",
@@ -77,7 +96,7 @@ export default function EditorPanel() {
       };
 
       setConfig(newConfig);
-      setDocTitle(apiTitle || "문서 보기");
+      setDocTitle(parsedInfo.title || "문서 보기");
     };
 
     const initializeEditor = () => {
@@ -146,7 +165,7 @@ export default function EditorPanel() {
         {!error && isScriptLoaded && config && (
           <AnyDocumentEditor
             id="onlyoffice-editor"
-            documentServerUrl="https://redocs.co.kr:8082"
+            documentServerUrl="http://k13e109.p.ssafy.io:8082"
             config={config}
             className="w-full h-full"
           />

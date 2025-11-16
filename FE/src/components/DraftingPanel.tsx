@@ -5,7 +5,7 @@ import React, { useRef, useState } from "react";
 import { useRouter } from "next/navigation"; // 1. useRouter 임포트
 import { useDraftStore } from "@/store/draftStore";
 
-const QUICK_URL = "/api/fastapi/quick-process";
+const QUICK_URL = "/fastapi/quick-process";
 
 export default function DraftingPanel() {
   const router = useRouter(); // 2. useRouter 인스턴스 생성
