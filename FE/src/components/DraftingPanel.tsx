@@ -2,15 +2,16 @@
 "use client";
 
 import React, { useRef, useState } from "react";
-import { useRouter } from "next/navigation"; // 1. useRouter 임포트
+import { useRouter } from "next/navigation";
 import { useDraftStore } from "@/store/draftStore";
 import { markJobReady } from "@/utils/api";
 
-const QUICK_URL = `/api/fastapi/quick-process`; // 이건 그대로, 프록시 라우트 있음
-const NEWS_URL = `/api/fastapi/news`; // ✅ Next 프록시 → FastAPI /fastapi/news
+const QUICK_URL = `/api/fastapi/quick-process`;
+const NEWS_URL = `/api/fastapi/news`;
+const OFFICIAL_URL = `/api/fastapi/official-doc-s3`; // ✅ 공문용 프록시
 
 export default function DraftingPanel() {
-  const router = useRouter(); // 2. useRouter 인스턴스 생성
+  const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [loading, setLoading] = useState(false);
   const [companyOptions, setCompanyOptions] = useState<
@@ -32,8 +33,27 @@ export default function DraftingPanel() {
     staff_sub_name: "",
     staff_sub_rank: "",
     staff_sub_number: "",
-    release_date: "", // YYYY-MM-DD
+    release_date: "",
     press_time: "",
+  });
+
+  // 🔹 공문(official)용 추가 필드 상태
+  const [officialForm, setOfficialForm] = useState({
+    docNumber: "",
+    reference: "",
+    greeting: "",
+    issueDate: "",
+    bottomDate: "",
+    attachments: "",
+    senderCompany: "",
+    senderDept: "",
+    senderName: "",
+    contact: "",
+    direct: "",
+    email: "",
+    fax: "",
+    address: "",
+    use_ai: true,
   });
 
   // Zustand 상태 불러오기
@@ -52,7 +72,7 @@ export default function DraftingPanel() {
     draft,
     setDraft,
     uploadedFileName,
-    setJobId, // 3. setJobId 추가
+    setJobId,
   } = useDraftStore();
 
   const mapDocTypeForBackend = (v: string) => {
@@ -64,7 +84,6 @@ export default function DraftingPanel() {
 
   const resolveCompanySlugForBackend = () => {
     if (docType === "보고서") {
-      // 보고서는 회사 input 쓰고, 비어 있으면 기본값
       return (company && company.trim()) || "기본회사";
     }
     if (docType === "공문") return "공문_기본";
@@ -73,10 +92,8 @@ export default function DraftingPanel() {
   };
 
   const loadCompanyList = async () => {
-    // 이미 로딩 중이면 중복 호출 방지
     if (companyListLoading) return;
 
-    // 이미 한 번 불러온 적 있으면 그냥 드롭다운만 열기
     if (companyOptions.length > 0) {
       setShowCompanyDropdown(true);
       return;
@@ -114,9 +131,8 @@ export default function DraftingPanel() {
     const companySlug = resolveCompanySlugForBackend();
 
     try {
-      // 🔹 1) 보도자료인 경우: /fastapi/news (application/x-www-form-urlencoded)
+      // 🔹 1) 보도자료 → /fastapi/news
       if (docType === "보도자료") {
-        // 필수값 검증
         if (
           !newsForm.chief_name ||
           !newsForm.chief_rank ||
@@ -153,9 +169,9 @@ export default function DraftingPanel() {
         params.append("staff_sub_rank", newsForm.staff_sub_rank || "");
         params.append("staff_sub_number", newsForm.staff_sub_number || "");
 
-        params.append("title", title); // 보도자료 제목
-        params.append("body", draft); // 초안 내용 그대로
-        params.append("release_date", newsForm.release_date); // YYYY-MM-DD
+        params.append("title", title);
+        params.append("body", draft);
+        params.append("release_date", newsForm.release_date);
         params.append("press_time", newsForm.press_time);
         params.append("want_presigned", "false");
 
@@ -186,10 +202,88 @@ export default function DraftingPanel() {
         return;
       }
 
-      // 🔹 2) 그 외(공문/보고서): 기존 quick-process 그대로 유지
+      // 🔹 2) 공문 → /fastapi/official-doc-s3
+      if (docType === "공문") {
+        if (!draft) {
+          alert("공문 본문(초안 내용)을 입력해주세요.");
+          setLoading(false);
+          return;
+        }
+
+        const params = new URLSearchParams();
+
+        params.append("jobId", jobId);
+        params.append("doc_type", "official");
+        params.append("companySlug", companySlug);
+        params.append("want_presigned", "false");
+
+        // 필수: body
+        params.append("body", draft);
+
+        // 선택값들 맵핑
+        if (title) params.append("subject", title);
+        if (recipient) params.append("receiver", recipient);
+
+        if (officialForm.docNumber)
+          params.append("docNumber", officialForm.docNumber);
+        if (officialForm.reference)
+          params.append("reference", officialForm.reference);
+        if (officialForm.greeting)
+          params.append("greeting", officialForm.greeting);
+        if (officialForm.issueDate)
+          params.append("issueDate", officialForm.issueDate);
+        if (officialForm.bottomDate)
+          params.append("bottomDate", officialForm.bottomDate);
+        if (officialForm.attachments)
+          params.append("attachments", officialForm.attachments);
+        if (officialForm.senderCompany)
+          params.append("senderCompany", officialForm.senderCompany);
+        if (officialForm.senderDept)
+          params.append("senderDept", officialForm.senderDept);
+        if (officialForm.senderName)
+          params.append("senderName", officialForm.senderName);
+        if (officialForm.contact)
+          params.append("contact", officialForm.contact);
+        if (officialForm.direct) params.append("direct", officialForm.direct);
+        if (officialForm.email) params.append("email", officialForm.email);
+        if (officialForm.fax) params.append("fax", officialForm.fax);
+        if (officialForm.address)
+          params.append("address", officialForm.address);
+
+        params.append("use_ai", officialForm.use_ai ? "true" : "false");
+
+        const res = await fetch(OFFICIAL_URL, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
+          },
+          body: params.toString(),
+        });
+
+        if (!res.ok) {
+          const errText = await res.text();
+          console.error("❌ /fastapi/official-doc-s3 응답 원문:", errText);
+          throw new Error(
+            `official-doc-s3 요청 실패 (${res.status}): ${errText}`
+          );
+        }
+
+        const data = await res.json();
+        console.log("✅ /fastapi/official-doc-s3 응답:", data);
+
+        const draftId = data.jobId || jobId;
+        setJobId(draftId);
+
+        await markJobReady(draftId, companySlug, "official");
+        console.log("✅ Job Ready (official) 완료");
+
+        router.push(`/edit/${draftId}`);
+        return;
+      }
+
+      // 🔹 3) 보고서 → 기존 quick-process
       const formData = new FormData();
 
-      // ✅ 필수
       formData.append("jobId", jobId);
       formData.append("companySlug", companySlug);
       formData.append("doc_type", backendDocType);
@@ -197,8 +291,6 @@ export default function DraftingPanel() {
       formData.append("receiver", recipient || "");
       formData.append("sender", sender || "");
       formData.append("body", draft || "");
-
-      // 선택값
       formData.append("final_base_key", "final/base_public_v5.json");
       formData.append("want_presigned", "false");
 
@@ -240,7 +332,6 @@ export default function DraftingPanel() {
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      // 파일 이름만 상태에 반영 (파일 자체는 handleStartClick에서 전송)
       useDraftStore.setState({ uploadedFileName: file.name });
       console.log("📄 선택된 파일:", file.name);
     }
@@ -283,13 +374,11 @@ export default function DraftingPanel() {
                   type="text"
                   value={company}
                   onChange={(e) => setCompany(e.target.value)}
-                  onFocus={loadCompanyList} // 클릭/포커스 시 회사 목록 로딩 + 드롭다운 오픈
+                  onFocus={loadCompanyList}
                   onClick={loadCompanyList}
                   className="w-full px-3 py-2 border border-gray-300 rounded-md"
                   placeholder="회사명"
                 />
-
-                {/* 로딩 / 에러 메시지 (선택) */}
                 {companyListLoading && (
                   <p className="text-xs text-gray-400">
                     회사 목록 불러오는 중...
@@ -299,8 +388,6 @@ export default function DraftingPanel() {
                   <p className="text-xs text-red-500">{companyListError}</p>
                 )}
               </div>
-
-              {/* 드롭다운 리스트 */}
               {showCompanyDropdown && companyOptions.length > 0 && (
                 <ul className="absolute z-20 mt-1 w-full max-h-48 overflow-auto bg-white border border-gray-200 rounded-md shadow-lg text-sm">
                   {companyOptions.map((c) => (
@@ -308,7 +395,6 @@ export default function DraftingPanel() {
                       key={c.id}
                       className="px-3 py-2 hover:bg-gray-100 cursor-pointer"
                       onMouseDown={(e) => {
-                        // onBlur 전에 선택되도록 mousedown 사용
                         e.preventDefault();
                         setCompany(c.displayName);
                         setShowCompanyDropdown(false);
@@ -321,8 +407,6 @@ export default function DraftingPanel() {
               )}
             </div>
           )}
-
-          {/* 🔹 보도자료 전용 입력 폼 */}
           {docType === "보도자료" && (
             <div className="space-y-3">
               <h3 className="text-sm font-semibold text-gray-800">
@@ -486,6 +570,210 @@ export default function DraftingPanel() {
                   />
                 </div>
               </div>
+            </div>
+          )}
+
+          {/* 🔹 공문 전용 입력 폼 */}
+          {docType === "공문" && (
+            <div className="space-y-3">
+              <h3 className="text-sm font-semibold text-gray-800">공문 정보</h3>
+
+              <input
+                className="w-full px-3 py-2 border rounded-md text-sm"
+                placeholder="문서번호"
+                value={officialForm.docNumber}
+                onChange={(e) =>
+                  setOfficialForm((prev) => ({
+                    ...prev,
+                    docNumber: e.target.value,
+                  }))
+                }
+              />
+              <input
+                className="w-full px-3 py-2 border rounded-md text-sm"
+                placeholder="참조"
+                value={officialForm.reference}
+                onChange={(e) =>
+                  setOfficialForm((prev) => ({
+                    ...prev,
+                    reference: e.target.value,
+                  }))
+                }
+              />
+              <textarea
+                className="w-full px-3 py-2 border rounded-md text-sm"
+                placeholder="인사말"
+                rows={2}
+                value={officialForm.greeting}
+                onChange={(e) =>
+                  setOfficialForm((prev) => ({
+                    ...prev,
+                    greeting: e.target.value,
+                  }))
+                }
+              />
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <span className="block text-xs text-gray-600 mb-1">
+                    시행일자 (YYYY-MM-DD)
+                  </span>
+                  <input
+                    type="date"
+                    className="w-full px-3 py-2 border rounded-md text-sm"
+                    value={officialForm.issueDate}
+                    onChange={(e) =>
+                      setOfficialForm((prev) => ({
+                        ...prev,
+                        issueDate: e.target.value,
+                      }))
+                    }
+                  />
+                </div>
+                <div>
+                  <span className="block text-xs text-gray-600 mb-1">
+                    하단 날짜 (YYYY-MM-DD)
+                  </span>
+                  <input
+                    type="date"
+                    className="w-full px-3 py-2 border rounded-md text-sm"
+                    value={officialForm.bottomDate}
+                    onChange={(e) =>
+                      setOfficialForm((prev) => ({
+                        ...prev,
+                        bottomDate: e.target.value,
+                      }))
+                    }
+                  />
+                </div>
+              </div>
+
+              <textarea
+                className="w-full px-3 py-2 border rounded-md text-sm"
+                placeholder="붙임 (줄바꿈으로 구분)"
+                rows={2}
+                value={officialForm.attachments}
+                onChange={(e) =>
+                  setOfficialForm((prev) => ({
+                    ...prev,
+                    attachments: e.target.value,
+                  }))
+                }
+              />
+
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  className="px-3 py-2 border rounded-md text-sm"
+                  placeholder="발신 회사명"
+                  value={officialForm.senderCompany}
+                  onChange={(e) =>
+                    setOfficialForm((prev) => ({
+                      ...prev,
+                      senderCompany: e.target.value,
+                    }))
+                  }
+                />
+                <input
+                  className="px-3 py-2 border rounded-md text-sm"
+                  placeholder="담당 부서"
+                  value={officialForm.senderDept}
+                  onChange={(e) =>
+                    setOfficialForm((prev) => ({
+                      ...prev,
+                      senderDept: e.target.value,
+                    }))
+                  }
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  className="px-3 py-2 border rounded-md text-sm"
+                  placeholder="담당자 이름"
+                  value={officialForm.senderName}
+                  onChange={(e) =>
+                    setOfficialForm((prev) => ({
+                      ...prev,
+                      senderName: e.target.value,
+                    }))
+                  }
+                />
+                <input
+                  className="px-3 py-2 border rounded-md text-sm"
+                  placeholder="대표 번호"
+                  value={officialForm.contact}
+                  onChange={(e) =>
+                    setOfficialForm((prev) => ({
+                      ...prev,
+                      contact: e.target.value,
+                    }))
+                  }
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  className="px-3 py-2 border rounded-md text-sm"
+                  placeholder="직통 번호"
+                  value={officialForm.direct}
+                  onChange={(e) =>
+                    setOfficialForm((prev) => ({
+                      ...prev,
+                      direct: e.target.value,
+                    }))
+                  }
+                />
+                <input
+                  className="px-3 py-2 border rounded-md text-sm"
+                  placeholder="이메일"
+                  value={officialForm.email}
+                  onChange={(e) =>
+                    setOfficialForm((prev) => ({
+                      ...prev,
+                      email: e.target.value,
+                    }))
+                  }
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  className="px-3 py-2 border rounded-md text-sm"
+                  placeholder="FAX"
+                  value={officialForm.fax}
+                  onChange={(e) =>
+                    setOfficialForm((prev) => ({
+                      ...prev,
+                      fax: e.target.value,
+                    }))
+                  }
+                />
+                <input
+                  className="px-3 py-2 border rounded-md text-sm"
+                  placeholder="주소"
+                  value={officialForm.address}
+                  onChange={(e) =>
+                    setOfficialForm((prev) => ({
+                      ...prev,
+                      address: e.target.value,
+                    }))
+                  }
+                />
+              </div>
+
+              <label className="flex items-center gap-2 text-xs text-gray-700">
+                <input
+                  type="checkbox"
+                  checked={officialForm.use_ai}
+                  onChange={(e) =>
+                    setOfficialForm((prev) => ({
+                      ...prev,
+                      use_ai: e.target.checked,
+                    }))
+                  }
+                />
+                초안을 AI로 공문 구조로 재구성 (use_ai)
+              </label>
             </div>
           )}
 
