@@ -9,6 +9,7 @@ import { markJobReady } from "@/utils/api";
 const QUICK_URL = `/api/fastapi/quick-process`;
 const NEWS_URL = `/api/fastapi/news`;
 const OFFICIAL_URL = `/api/fastapi/official-doc-s3`; // ✅ 공문용 프록시
+const DRAFT_REPORT_URL = `/api/fastapi/draft`;
 
 export default function DraftingPanel() {
   const router = useRouter();
@@ -129,6 +130,7 @@ export default function DraftingPanel() {
 
     const backendDocType = mapDocTypeForBackend(docType);
     const companySlug = resolveCompanySlugForBackend();
+    const file = fileInputRef.current?.files?.[0] ?? null;
 
     try {
       // 🔹 1) 보도자료 → /fastapi/news
@@ -282,19 +284,43 @@ export default function DraftingPanel() {
       }
 
       // 🔹 3) 보고서 → 기존 quick-process
-      const formData = new FormData();
+      let finalBody = draft || "";
 
+      if (docType === "보고서" && !file && draft) {
+        try {
+          const draftRes = await fetch(DRAFT_REPORT_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text: draft }),
+          });
+
+          if (draftRes.ok) {
+            const draftData = (await draftRes.json()) as { report?: string };
+            console.log("✅ /fastapi/draft 응답:", draftData);
+            if (draftData.report) {
+              finalBody = draftData.report;
+              setDraft(draftData.report); // 화면에도 반영
+            }
+          } else {
+            const errText = await draftRes.text();
+            console.error("❌ /fastapi/draft 응답 원문:", errText);
+            // 실패해도 그냥 원래 draft로 quick-process 진행
+          }
+        } catch (e) {
+          console.error("❌ /fastapi/draft 호출 오류:", e);
+        }
+      }
+
+      const formData = new FormData();
       formData.append("jobId", jobId);
       formData.append("companySlug", companySlug);
       formData.append("doc_type", backendDocType);
       formData.append("subject", title || "");
       formData.append("receiver", recipient || "");
       formData.append("sender", sender || "");
-      formData.append("body", draft || "");
+      formData.append("body", finalBody);
       formData.append("final_base_key", "final/base_public_v5.json");
-      formData.append("want_presigned", "false");
 
-      const file = fileInputRef.current?.files?.[0];
       if (file) formData.append("draft_file", file);
 
       const res = await fetch(QUICK_URL, { method: "POST", body: formData });
@@ -310,14 +336,11 @@ export default function DraftingPanel() {
 
       const draftId = data.jobId || jobId;
       setJobId(draftId);
-
       await markJobReady(
         draftId,
         companySlug,
         backendDocType as "official" | "news" | "report"
       );
-      console.log("✅ Job Ready API 호출 완료");
-
       router.push(`/edit/${draftId}`);
     } catch (e) {
       console.error("❌ FastAPI 오류:", e);
@@ -326,7 +349,6 @@ export default function DraftingPanel() {
       setLoading(false);
     }
   };
-
   // 파일 업로드 핸들러
   const handleFileUploadClick = () => fileInputRef.current?.click();
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
