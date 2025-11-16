@@ -96,6 +96,7 @@ export default function EditorPanel() {
       };
 
       setConfig(newConfig);
+      console.log("[EditorPanel] Final config:", newConfig);
       setDocTitle(parsedInfo.title || "문서 보기");
     };
 
