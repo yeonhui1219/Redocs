@@ -1,8 +1,5 @@
 version: '3.8'
 
-# Base docker-compose.yml
-# Contains all services without environment-specific configurations.
-
 networks:
   redocs-net:
     driver: bridge
@@ -12,30 +9,10 @@ volumes:
   onlyoffice_logs:
 
 services:
-  frontend:
-    image: e109-fe:latest
-    restart: always
-    networks:
-      - redocs-net
-
-  backend:
-    image: e109-be:latest
-    restart: always
-    networks:
-      - redocs-net
-
-  ai:
-    image: e109-ai:latest
-    restart: always
-    networks:
-      - redocs-net
-
   onlyoffice:
     build: .
     container_name: redocs-onlyoffice-engine
     restart: always
-    depends_on:
-      - backend
     environment:
       - JWT_ENABLED=true
       - JWT_SECRET=${JWT_SECRET}
@@ -44,7 +21,8 @@ services:
       - onlyoffice_data:/var/www/onlyoffice/Data
       - onlyoffice_logs:/var/log/onlyoffice
     networks:
-      - redocs-net
+      - redocs-net # ◀◀◀ 'onlyoffice' 컨테이너를 이 네트워크에 연결
     ports:
-      # OnlyOffice: 8082 (컨테이너 포트 80)
       - "8082:80"
+
+# (e109-be와 mysql-container 서비스 정의는 여기서 모두 삭제합니다)
