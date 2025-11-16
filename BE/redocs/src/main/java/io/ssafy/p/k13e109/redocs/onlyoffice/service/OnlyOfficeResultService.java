@@ -85,7 +85,7 @@ public class OnlyOfficeResultService {
 
         // OnlyOffice용 docKey(<=20자) + JWT
         String docKey = keyGen.generate(16);
-        String token  = jwtService.signForViewer(docKey, s3Key);
+        String token  = jwtService.signForViewer(docKey, signed.url().toString()); // s3Key 대신 전체 URL 전달
 
         return new OpenDocResponse(docKey, signed.url().toString(), token, s3Exp, jwtService.expiresSec());
     }
