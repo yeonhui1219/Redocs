@@ -1,18 +1,20 @@
 package io.ssafy.p.k13e109.redocs.onlyoffice.service;
 
-import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.io.Decoders;
-import io.jsonwebtoken.security.Keys;
-import io.ssafy.p.k13e109.redocs.onlyoffice.dto.JwtResult; // ◀◀◀ [추가] DTO 패키지의 JwtResult를 임포트
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Service;
-
-import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Date;
-import java.util.Map;
+import java.util.Map; // ◀◀◀ [추가] DTO 패키지의 JwtResult를 임포트
 import java.util.UUID;
+
+import javax.crypto.SecretKey;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.io.Decoders;
+import io.jsonwebtoken.security.Keys;
+import io.ssafy.p.k13e109.redocs.onlyoffice.dto.JwtResult;
 
 @Service
 public class JwtService {
@@ -64,7 +66,8 @@ public class JwtService {
         // 프론트가 전달하는 config와 동일한 구조를 만들어줍니다.
         Map<String, Object> editorConfigClaims = Map.of(
                 "mode", "edit", // "edit" 또는 "view"
-                "user", Map.of("id", userId, "name", userName) // 생성된 랜덤 유저 정보 사용
+                "user", Map.of("id", userId, "name", userName), // 생성된 랜덤 유저 정보 사용
+                "callbackUrl", "https://api.redocs.co.kr/api/onlyoffice/callback"
         );
 
         Map<String,Object> claims = Map.of(
