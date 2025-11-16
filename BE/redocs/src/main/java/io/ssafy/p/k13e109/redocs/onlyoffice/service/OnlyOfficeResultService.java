@@ -1,6 +1,7 @@
 package io.ssafy.p.k13e109.redocs.onlyoffice.service;
 
 import io.ssafy.p.k13e109.redocs.onlyoffice.dto.OpenDocResponse;
+import io.ssafy.p.k13e109.redocs.onlyoffice.dto.JwtResult; 
 import io.ssafy.p.k13e109.redocs.onlyoffice.support.DocumentKeyGenerator;
 import io.ssafy.p.k13e109.redocs.s3.domain.Job;
 import io.ssafy.p.k13e109.redocs.s3.repository.JobRepository;
@@ -85,9 +86,17 @@ public class OnlyOfficeResultService {
 
         // OnlyOffice용 docKey(<=20자) + JWT
         String docKey = keyGen.generate(16);
-        String token  = jwtService.signForViewer(docKey, signed.url().toString()); // s3Key 대신 전체 URL 전달
+        JwtResult jwtResult = jwtService.signForViewer(docKey, signed.url().toString());
 
-        return new OpenDocResponse(docKey, signed.url().toString(), token, s3Exp, jwtService.expiresSec());
+        return new OpenDocResponse(
+                docKey,
+                signed.url().toString(),
+                jwtResult.getToken(),
+                s3Exp,
+                jwtService.expiresSec(),
+                jwtResult.getUserId(),
+                jwtResult.getUserName()
+        );
     }
 
     private static void sleep(int ms) {
