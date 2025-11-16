@@ -46,12 +46,3 @@ services:
     ports:
       # OnlyOffice: 8082 (컨테이너 포트 80)
       - "8082:80"
-
-  jenkins:
-    image: jenkins/jenkins:lts # TODO: Or your custom Jenkins image
-    restart: always
-    networks:
-      - redocs-net
-    ports:
-      # Jenkins: 8080 (컨테이너 포트 8080)
-      - "8080:8080"
