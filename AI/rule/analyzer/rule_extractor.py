@@ -1,12 +1,12 @@
 """JSON에서 서식 규칙 추출"""
 import re
 from typing import Dict, Any, Optional, List
-from analyzer.rules import (
+from .rules import (
     DocumentRules, FontRule, SpacingRule, IndentationRule, DateFormatRule, PunctuationRule,
     LayoutRule, StyleRule, HeadingStyle, NumberFormatRule, ReplacementRule
 )
-from config import DATE_PATTERNS, AI_RULE_EXTRACTION
-from utils.template_extractor import TemplateExtractor
+from ..config import DATE_PATTERNS, AI_RULE_EXTRACTION
+from ..utils.template_extractor import TemplateExtractor
 
 
 def extract_rules(json_data: Dict[str, Any], base_rules: Optional[Dict[str, Any]] = None) -> DocumentRules:
@@ -43,7 +43,7 @@ def extract_rules(json_data: Dict[str, Any], base_rules: Optional[Dict[str, Any]
         AI_RULE_EXTRACTION.get("api_key") and 
         AI_RULE_EXTRACTION.get("extract_rules", {}).get("styles", False)):
         try:
-            from analyzer.ai_rule_extractor import AIRuleExtractor
+            from .ai_rule_extractor import AIRuleExtractor
             ai_extractor = AIRuleExtractor(
                 api_key=AI_RULE_EXTRACTION["api_key"],
                 base_url=AI_RULE_EXTRACTION["base_url"],
@@ -66,7 +66,7 @@ def extract_rules(json_data: Dict[str, Any], base_rules: Optional[Dict[str, Any]
         AI_RULE_EXTRACTION.get("api_key") and 
         AI_RULE_EXTRACTION.get("extract_rules", {}).get("replacements", False)):
         try:
-            from analyzer.ai_rule_extractor import AIRuleExtractor
+            from .ai_rule_extractor import AIRuleExtractor
             ai_extractor = AIRuleExtractor(
                 api_key=AI_RULE_EXTRACTION["api_key"],
                 base_url=AI_RULE_EXTRACTION["base_url"],

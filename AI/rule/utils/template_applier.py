@@ -7,8 +7,8 @@
 import math
 from typing import Dict, List, Any, Optional, Tuple
 from pathlib import Path
-from utils.template_extractor import TemplateExtractor, LayoutElement
-from utils.template_freezer import FrozenElement
+from .template_extractor import TemplateExtractor, LayoutElement
+from .template_freezer import FrozenElement
 from dataclasses import asdict
 
 

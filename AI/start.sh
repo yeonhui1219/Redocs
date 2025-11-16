@@ -23,5 +23,11 @@ if [ -z "$MODULE" ]; then
 fi
 
 PORT="${PORT:-8000}"
+
+# 👉 규칙 추출 워커를 백그라운드에서 실행
+echo "[start.sh] Launching redocs_worker in background..."
+python -m rule.redocs_worker &
+
+
 echo "[start.sh] Launching: uvicorn ${MODULE} --host 0.0.0.0 --port ${PORT}"
 exec uvicorn "${MODULE}" --host 0.0.0.0 --port "${PORT}"
