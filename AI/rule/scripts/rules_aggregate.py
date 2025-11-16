@@ -12,8 +12,8 @@ from pathlib import Path
 # 프로젝트 루트를 path에 추가
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from utils.rules_normalizer import RulesNormalizer, normalize_candidate_rules
-from utils.rules_aggregator import RulesAggregator
+from ..utils.rules_normalizer import RulesNormalizer, normalize_candidate_rules
+from ..utils.rules_aggregator import RulesAggregator
 
 
 def main():

@@ -12,14 +12,14 @@ from typing import Optional
 from datetime import datetime
 from collections import Counter
 
-from pipeline.batch_processor import mode_batch
-from utils.rule_merger import extract_differences, should_validate_with_ai, ai_validate_differences
-from utils.rules_normalizer import RulesNormalizer
-from utils.rules_aggregator import RulesAggregator
-from utils.template_aggregator import TemplateAggregator
-from utils.template_freezer import TemplateFreezer
-from utils.rule_formatter import convert_rules_to_llm_format, add_template_to_review_json
-from config import AI_RULE_EXTRACTION
+from .batch_processor import mode_batch
+from ..utils.rule_merger import extract_differences, should_validate_with_ai, ai_validate_differences
+from ..utils.rules_normalizer import RulesNormalizer
+from ..utils.rules_aggregator import RulesAggregator
+from ..utils.template_aggregator import TemplateAggregator
+from ..utils.template_freezer import TemplateFreezer
+from ..utils.rule_formatter import convert_rules_to_llm_format, add_template_to_review_json
+from ..config import AI_RULE_EXTRACTION
 
 
 def mode_pipeline(input_dir: str, output_dir: str, base_rules_path: str = "base_public_v5.json", 

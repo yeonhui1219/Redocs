@@ -5,7 +5,7 @@
 import argparse
 import sys
 
-from pipeline.pipeline_runner import mode_pipeline
+from .pipeline.pipeline_runner import mode_pipeline
 
 
 def main():
