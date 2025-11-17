@@ -104,8 +104,7 @@ export default function UploadPage() {
   };
 
   // ───────────────────────────────── Presign API
-  const PRESIGN_BASE =
-    process.env.NEXT_PUBLIC_PRESIGN_BASE ?? "http://localhost:8081";
+  const PRESIGN_API = "/api/uploads/presign-batch";
 
   // ───────────────────────────────── SSE: /stream/jobs 구독
   useEffect(() => {
@@ -221,7 +220,7 @@ export default function UploadPage() {
       files: files.map((f) => ({ filename: f.name, size: f.size })),
     };
 
-    const res = await fetch(`${PRESIGN_BASE}/api/uploads/presign-batch`, {
+    const res = await fetch("/api/uploads/presign-batch", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
