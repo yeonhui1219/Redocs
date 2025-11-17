@@ -1,0 +1,15 @@
+{
+  "services": {
+    "CoAuthoring": {
+      "token": {
+        "enable": {
+          "request": {
+            "inbox": true,
+            "outbox": false 
+          },
+          "browser": true
+        }
+      }
+    }
+  }
+}

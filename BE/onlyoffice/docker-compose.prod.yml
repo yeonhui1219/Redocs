@@ -8,6 +8,8 @@ services:
   onlyoffice:
     container_name: redocs-onlyoffice-engine-prod
     volumes:
+      # 🌟 이 줄을 추가하여, 방금 만든 파일이 컨테이너의 설정 파일이 되도록 덮어씌웁니다.
+      - ./local-production.json:/etc/onlyoffice/documentserver/local-production.json
       # 🚨 실제 서버에 폰트가 저장된 절대 경로를 사용해야 합니다.
       - /home/ubuntu/onlyoffice/fonts:/usr/share/fonts/my-fonts:ro
       - /home/ubuntu/onlyoffice/plugins:/var/www/onlyoffice/documentserver/web-apps/apps/api/documents/plugins:ro
