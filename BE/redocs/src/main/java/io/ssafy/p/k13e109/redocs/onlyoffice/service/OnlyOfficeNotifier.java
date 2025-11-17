@@ -38,7 +38,11 @@ public class OnlyOfficeNotifier {
                 r.s3Url(),
                 r.token(),
                 r.expiresInSec(),
-                r.tokenExpiresInSec()
+                r.tokenExpiresInSec(),
+                r.userId(),
+                r.userName(),
+                r.title(),
+                r.fileType()
         );
     }
 }
