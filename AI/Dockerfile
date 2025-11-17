@@ -22,6 +22,9 @@ COPY app /app/app
 # ai-doc-checker 리소스
 COPY create-temp/ai-doc-checker /app/ai-doc-checker
 
+# 규칙 생성 소스
+COPY rule /app/rule
+
 # 쓰기 경로 보장
 RUN mkdir -p /app/ai-doc-checker/data /app/ai-doc-checker/output \
  && chmod -R 775 /app/ai-doc-checker
