@@ -2,7 +2,7 @@
 import json
 from typing import Dict, Any, Optional
 from pathlib import Path
-from config import AI_RULE_EXTRACTION
+from ..config import AI_RULE_EXTRACTION
 
 
 def deep_merge(base: Dict[str, Any], overlay: Dict[str, Any]) -> Dict[str, Any]:
