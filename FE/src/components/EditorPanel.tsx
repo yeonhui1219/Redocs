@@ -7,83 +7,25 @@ import { useDraftStore } from "@/store/draftStore";
 import { subscribeToOnlyOfficeStream, OnlyOfficeReadyData, StreamCallbacks } from "@/utils/onlyofficeStream";
 import { startPollingForResult } from "@/utils/polling"; // Polling 유틸리티 임포트
 
-// s3Url에서 "rendered.docx"와 "docx"를 추출하는 함수
-function extractTitleAndFileType(s3Url: string): { title: string; fileType: string } | null {
-  const match = decodeURIComponent(s3Url).match(/filename="([^"]+)"/);
-  if (!match || !match[1]) return null;
-
-  const title = match[1]; // 예: "rendered.docx"
-  const fileType = title.includes('.') ? title.split('.').pop()! : ''; // 예: "docx"
-  return { title, fileType };
-}
-
-// OnlyOffice 에디터 설정을 위한 타입 정의
-interface OnlyOfficeConfig {
-  document: {
-    fileType: string;
-    key: string;
-    title: string;
-    url: string;
-  };
-  documentType: string;
-  editorConfig: {
-    mode: "edit" | "view";
-    user: {
-      id: string;
-      name: string;
-    };
-    callbackUrl: string;
-  };
-  token: string;
-}
-
-export default function EditorPanel() {
-  const AnyDocumentEditor = DocumentEditor as any;
-  
-  // 1. 스토어에서 필요한 상태와 액션을 가져옵니다.
-  const {
-    jobId, // 동적으로 사용할 jobId
-    draft,
-    isScriptLoaded,
-    previewDate,
-  } = useDraftStore();
-
-  // 2. 컴포넌트 내부 상태를 정의합니다.
-  const [config, setConfig] = useState<OnlyOfficeConfig | null>(null);
-  const [docTitle, setDocTitle] = useState("미리보기");
-  const [error, setError] = useState<string | null>(null);
-  const [statusMessage, setStatusMessage] = useState("문서 정보를 기다리는 중..."); // 사용자에게 보여줄 상태 메시지
-
-  useEffect(() => {
-    // 8. 연결을 관리할 클린업 함수 (SSE 또는 Polling)
-    let closeConnection: (() => void) | undefined;
-
-    // 4. API 응답으로 받은 정보로 config 객체 생성하는 로직을 함수로 추출
     const handleReady = (data: OnlyOfficeReadyData) => {
       // data 객체에 userId와 userName이 포함되어 있다고 가정합니다.
       // OnlyOfficeReadyData 타입 정의도 업데이트해야 합니다.
-      const { docKey, s3Url, token, userId, userName } = data;
+      const { docKey, s3Url, token, userId, userName, title, fileType } = data;
 
-      if (!userId || !userName) {
-        console.error("User ID or User Name is missing in the ready data", data);
-        setError("서버 응답에 사용자 정보가 누락되었습니다.");
+      if (!userId || !userName || !title || !fileType) {
+        console.error("Essential data is missing in the ready data", data);
+        setError("서버 응답에 필수 정보(사용자, 파일명 등)가 누락되었습니다.");
         return;
       }
 
       console.log("[EditorPanel] ✅ onReady data received:", data);
       setStatusMessage("문서 로딩 중...");
 
-      let parsedInfo = extractTitleAndFileType(s3Url);
-      if (!parsedInfo) {
-        console.error("S3 URL에서 파일 정보를 파싱할 수 없습니다.");
-        parsedInfo = { title: "document.docx", fileType: "docx" };
-      }
-
       const newConfig: OnlyOfficeConfig = {
         document: {
-          fileType: parsedInfo.fileType,
+          fileType: fileType,
           key: docKey,
-          title: parsedInfo.title,
+          title: title,
           url: s3Url,
         },
         documentType: "word",
@@ -100,7 +42,7 @@ export default function EditorPanel() {
 
       setConfig(newConfig);
       console.log("[EditorPanel] Final config:", newConfig);
-      setDocTitle(parsedInfo.title || "문서 보기");
+      setDocTitle(title || "문서 보기");
     };
 
     const initializeEditor = () => {

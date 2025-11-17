@@ -1,11 +1,12 @@
 package io.ssafy.p.k13e109.redocs.onlyoffice.service;
 
+import org.springframework.stereotype.Service;
+
 import io.ssafy.p.k13e109.redocs.notify.OnlyOfficeReadyEvent;
 import io.ssafy.p.k13e109.redocs.notify.OnlyOfficeStreamRegistry;
 import io.ssafy.p.k13e109.redocs.onlyoffice.dto.OpenDocResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.stereotype.Service;
 
 /** Job READY 시점에 즉시 presign/JWT를 만들고 SSE로 푸시하는 어댑터 */
 @Slf4j
@@ -38,7 +39,11 @@ public class OnlyOfficeNotifier {
                 r.s3Url(),
                 r.token(),
                 r.expiresInSec(),
-                r.tokenExpiresInSec()
+                r.tokenExpiresInSec(),
+                r.userId(),
+                r.userName(),
+                r.title(),
+                r.fileType()
         );
     }
 }
