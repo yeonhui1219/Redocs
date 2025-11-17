@@ -14,7 +14,7 @@ const LS_COMPANY_KEY = "redocs_company"; // ← 통일
 
 export default function FileUploadCard({
   company,
-  initialDocType = "공문서",
+  initialDocType = "보고서",
   defaultAutoAnalyze = true,
   onFileUpload,
   onCompanyChange,
@@ -148,11 +148,6 @@ export default function FileUploadCard({
                 list="company-suggestions"
                 className="w-64 rounded-lg border border-gray-200 bg-white px-3 py-2 text-gray-800"
               />
-              <datalist id="company-suggestions">
-                <option value="우리회사" />
-                <option value="테스트기관" />
-                <option value="샘플기업" />
-              </datalist>
             </>
           )}
         </div>
@@ -168,7 +163,6 @@ export default function FileUploadCard({
             </SelectTrigger>
             {/* 포털로 body에 붙기 때문에 클리핑 안 됨 */}
             <SelectContent side="bottom" align="start" className="z-1000">
-              <SelectItem value="공문서">공문서</SelectItem>
               <SelectItem value="보고서">보고서</SelectItem>
             </SelectContent>
           </Select>
