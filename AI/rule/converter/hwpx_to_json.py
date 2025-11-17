@@ -1,7 +1,7 @@
 """HWPX 파일을 JSON으로 변환"""
 import os, sys, json, zipfile, re, hashlib
 from typing import Any, Dict
-from config import ATTR_PREFIX, TEXT_KEY, COMMON_LIST_TAGS, REF_KEYS_SUFFIXES
+from ..config import ATTR_PREFIX, TEXT_KEY, COMMON_LIST_TAGS, REF_KEYS_SUFFIXES
 
 try:
     import xmltodict
