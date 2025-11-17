@@ -10,6 +10,7 @@ export interface OnlyOfficeReadyData {
   userId: string;
   userName: string;
   title?: string;
+  fileType: string;
 }
 
 // 이 함수에 전달할 콜백 함수들의 타입 정의

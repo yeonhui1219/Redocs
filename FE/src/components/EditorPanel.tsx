@@ -1,15 +1,58 @@
 // src/components/EditorPanel.tsx
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useMemo } from "react";
+// 1. [오류 수정] dynamic import 대신 직접 import 사용 (또는 AnyDocumentEditor를 정의해야 함)
+//    여기서는 가져온 이름인 'DocumentEditor'를 JSX에서 사용하도록 수정합니다.
 import { DocumentEditor } from "@onlyoffice/document-editor-react";
 import { useDraftStore } from "@/store/draftStore";
 import { subscribeToOnlyOfficeStream, OnlyOfficeReadyData, StreamCallbacks } from "@/utils/onlyofficeStream";
-import { startPollingForResult } from "@/utils/polling"; // Polling 유틸리티 임포트
+import { startPollingForResult } from "@/utils/polling";
 
+// OnlyOffice 설정 타입을 미리 정의 (필요에 따라 수정)
+interface OnlyOfficeConfig {
+  document: {
+    fileType: string;
+    key: string;
+    title: string;
+    url: string;
+  };
+  documentType: string;
+  editorConfig: {
+    mode: "edit" | "view";
+    user: {
+      id: string;
+      name: string;
+    };
+    callbackUrl: string;
+  };
+  token: string;
+}
+
+export default function EditorPanel() {
+  const { jobId, draft, previewDate } = useDraftStore((s) => ({
+    jobId: s.jobId,
+    draft: s.draft,
+    previewDate: s.previewDate,
+  }));
+
+  // --- 2. [오류 수정] 필수적인 state 훅들을 컴포넌트 최상단에 정의 ---
+  // (제공된 파일 조각에서 누락되었으나 로직상 반드시 필요함)
+  const [config, setConfig] = useState<OnlyOfficeConfig | null>(null);
+  const [docTitle, setDocTitle] = useState("문서 로딩 중...");
+  const [statusMessage, setStatusMessage] = useState("문서 정보 요청 중...");
+  const [error, setError] = useState<string | null>(null);
+
+  // 스크립트 로드 상태 (예시 - 실제 구현에 맞게 수정 필요)
+  // 여기서는 스크립트가 항상 로드되었다고 가정
+  const isScriptLoaded = true; 
+
+  // --- 3. [오류 수정] 모든 로직을 useEffect 훅 내부로 이동 ---
+  useEffect(() => {
+    let closeConnection: (() => void) | null = null;
+
+    // SSE 또는 Polling에서 Ready 데이터를 받았을 때의 공통 핸들러
     const handleReady = (data: OnlyOfficeReadyData) => {
-      // data 객체에 userId와 userName이 포함되어 있다고 가정합니다.
-      // OnlyOfficeReadyData 타입 정의도 업데이트해야 합니다.
       const { docKey, s3Url, token, userId, userName, title, fileType } = data;
 
       if (!userId || !userName || !title || !fileType) {
@@ -28,13 +71,17 @@ import { startPollingForResult } from "@/utils/polling"; // Polling 유틸리티
           title: title,
           url: s3Url,
         },
-        documentType: "word",
+        documentType: "word", // documentType도 data에서 받을 수 있다면 수정
         editorConfig: {
           mode: "edit",
           user: {
-            id: userId,   // 백엔드에서 받은 userId 사용
-            name: userName, // 백엔드에서 받은 userName 사용
+            id: userId,
+            name: userName,
           },
+          // 백엔드 컨테이너 주소(e109-be)는 Nginx를 통해 접근하는
+          // 실제 도메인 주소의 API 엔드포인트로 변경하는 것이 좋습니다.
+          // (예: https://redocs.co.kr/api/onlyoffice/callback)
+          // 여기서는 제공된 코드를 그대로 사용합니다.
           callbackUrl: "http://e109-be:8080/onlyoffice/callback"
         },
         token: token,
@@ -45,24 +92,23 @@ import { startPollingForResult } from "@/utils/polling"; // Polling 유틸리티
       setDocTitle(title || "문서 보기");
     };
 
+    // SSE 및 Polling 시작 로직
     const initializeEditor = () => {
       if (!jobId || !isScriptLoaded) return;
 
       setError(null);
+      setConfig(null); // jobId가 바뀌면 config 초기화
       setStatusMessage("SSE 서버에 연결하는 중...");
 
-      // --- SSE 연결 시도 ---
       const sseCallbacks: StreamCallbacks = {
         onReady: handleReady,
         onPing: () => {
-          // console.log("[EditorPanel] SSE Ping received");
           setStatusMessage("서버와 연결 유지 중...");
         },
         onError: (err: Event) => {
           console.warn("⚠️ [EditorPanel] SSE Connection failed, falling back to Polling.", err);
           setStatusMessage("SSE 연결 실패. Polling으로 전환합니다...");
 
-          // --- Polling으로 Fallback ---
           closeConnection = startPollingForResult(jobId, {
             onReady: handleReady,
             onError: (pollError) => {
@@ -84,15 +130,16 @@ import { startPollingForResult } from "@/utils/polling"; // Polling 유틸리티
 
     initializeEditor();
 
-    // 5. 컴포넌트 언마운트 시 모든 연결(SSE 또는 Polling) 종료
+    // 컴포넌트 언마운트 시 모든 연결(SSE 또는 Polling) 종료
     return () => {
       if (closeConnection) {
         console.log("[EditorPanel] Cleaning up connection...");
         closeConnection();
       }
     };
-  }, [jobId, isScriptLoaded]); // 5. jobId나 스크립트 로드 상태가 변경될 때마다 실행
+  }, [jobId, isScriptLoaded]); // jobId나 스크립트 로드 상태가 변경될 때마다 실행
 
+  // --- 4. [오류 수정] JSX 렌더링 부분 ---
   return (
     <div className="lg:col-span-8 flex flex-col h-full bg-white rounded-lg shadow-lg">
       <div className="p-5 border-b border-gray-200 flex justify-between items-center">
@@ -100,7 +147,6 @@ import { startPollingForResult } from "@/utils/polling"; // Polling 유틸리티
         <span className="text-sm text-gray-500">{previewDate}</span>
       </div>
       <div className="flex-1 relative bg-gray-200 flex items-center justify-center">
-        {/* 6. 렌더링 로직 수정 */}
         {error && (
           <div className="p-8 text-red-600 bg-red-50 h-full w-full text-center flex flex-col justify-center items-center">
             <h3 className="text-lg font-bold mb-4">오류</h3>
@@ -109,15 +155,15 @@ import { startPollingForResult } from "@/utils/polling"; // Polling 유틸리티
         )}
 
         {!error && isScriptLoaded && config && (
-          <AnyDocumentEditor
+          // 5. [오류 수정] <AnyDocumentEditor> -> <DocumentEditor>로 변경
+          <DocumentEditor
             id="onlyoffice-editor"
             documentServerUrl="http://k13e109.p.ssafy.io:8082"
             config={config}
-            className="w-full h-full"
+
           />
         )}
 
-        {/* 로딩 중 또는 초기 상태 표시 */}
         {!error && (!config || !isScriptLoaded) && (
           <div className="p-8 text-gray-800 bg-white h-full w-full flex flex-col justify-center items-center">
             <div className="text-center">
@@ -131,3 +177,5 @@ import { startPollingForResult } from "@/utils/polling"; // Polling 유틸리티
     </div>
   );
 }
+
+// 6. [오류 수정] 파일 끝의 불필요한 괄호 2개 제거 @FE\src\components\EditorPanel.tsx
