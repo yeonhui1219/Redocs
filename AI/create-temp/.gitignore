@@ -1,8 +1,0 @@
-.venv/
-.cache/
-index/
-__pycache__/
-*.pyc
-*.pyo
-.DS_Store
-notebookd3dcbeb6a6.ipynb
