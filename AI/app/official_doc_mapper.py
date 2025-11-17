@@ -31,8 +31,10 @@ HERE = Path(__file__).resolve().parent
 TEMPLATE_DOCX = HERE / "templates" / "공문양식.docx"
 
 BASE_DIR = Path(__file__).resolve().parents[1]  # .../AI
-load_dotenv(BASE_DIR.parents[1] / ".env")       # 프로젝트 루트 .env
-load_dotenv(BASE_DIR / ".env", override=True)   # AI/.env (있으면)
+# load_dotenv(BASE_DIR.parents[1] / ".env")       # 프로젝트 루트 .env
+# load_dotenv(BASE_DIR / ".env", override=True)   # AI/.env (있으면)
+load_dotenv(Path(__file__).resolve().parents[2] / ".env")
+load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=True)
 
 AWS_REGION = os.getenv("AWS_REGION", "ap-northeast-2")
 S3_BUCKET = os.getenv("S3_BUCKET", "e109-redocs")
