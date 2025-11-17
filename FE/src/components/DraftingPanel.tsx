@@ -364,8 +364,25 @@ export default function DraftingPanel() {
   // === 렌더 ===
   return (
     <div className="lg:col-span-12 flex flex-col h-full bg-white rounded-lg shadow-lg">
-      <div className="p-5 border-b border-gray-200">
+      {/* 상단 헤더 */}
+      <div className="p-5 border-b border-gray-200 flex items-center justify-between">
         <h2 className="text-xl font-bold text-gray-800">새 문서 시작하기</h2>
+
+        {/* 👉 회사 규칙 등록 버튼 */}
+        <button
+          type="button"
+          onClick={() => router.push("/upload")}
+          className="
+            px-4 py-2 text-sm font-medium 
+            bg-blue-500 text-white 
+            rounded-md shadow-sm 
+            hover:bg-blue-700 
+            active:bg-blue-700 
+            transition  
+            "
+        >
+          회사 규칙 등록
+        </button>
       </div>
 
       <div className="flex-1 overflow-y-auto p-5 grid grid-cols-1 md:grid-cols-10 gap-6">

@@ -1,37 +1,52 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import Link from "next/link";
+import React, { useEffect, useState } from "react";
+import DraftingPanel from "@/components/DraftingPanel";
+import { useDraftStore } from "@/store/draftStore";
+import { createJob } from "@/utils/api"; // ✅ 유틸 함수 import
 
-export default function Home() {
-  const router = useRouter();
+export default function ReviewPage() {
+  const { jobId, setJobId } = useDraftStore();
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
+  // ✅ 페이지 진입 시 jobId 자동 발급
+  useEffect(() => {
+    const createJobSession = async () => {
+      try {
+        setLoading(true);
+        const { jobId } = await createJob("review-draft-session");
+        setJobId(jobId);
+        console.log("✅ jobId 생성:", jobId);
+      } catch (err) {
+        console.error(err);
+        setError("Job 생성 실패");
+      } finally {
+        setLoading(false);
+      }
+    };
+    createJobSession();
+  }, [setJobId]);
+
+  // === JSX ===
   return (
-    <main className="min-h-screen bg-gray-50 flex items-center justify-center p-6">
-      <div className="w-full max-w-sm space-y-6 text-center">
-        <h1 className="text-2xl font-semibold text-gray-900">
-          Redocs 임시 허브
-        </h1>
-        <p className="text-sm text-gray-500 mb-8">
-          아래 버튼으로 테스트 페이지로 이동하세요.
-        </p>
-
-        <div className="space-y-3">
-          {/* 리뷰 페이지로 이동 */}
-          <button
-            onClick={() => router.push("/review")}
-            className="w-full rounded-lg bg-gray-900 text-white py-3 text-sm font-medium hover:bg-black transition"
-          >
-            리뷰 페이지로 이동
-          </button>
-
-          {/* 업로드 페이지로 이동 */}
-          <Link
-            href="/upload"
-            className="block w-full rounded-lg border border-gray-300 py-3 text-sm font-medium hover:bg-gray-50 transition"
-          >
-            파일 업로드로 이동
-          </Link>
+    <main className="bg-gray-100 p-4 lg:p-8 min-h-screen font-sans">
+      <div
+        className="max-w-full mx-auto"
+        style={{ height: "calc(100vh - 4rem)" }}
+      >
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 h-full">
+          {error ? (
+            <div className="col-span-12 flex items-center justify-center text-red-500">
+              {error}
+            </div>
+          ) : loading || !jobId ? (
+            <div className="col-span-12 flex items-center justify-center text-gray-500">
+              세션 생성 중...
+            </div>
+          ) : (
+            <DraftingPanel />
+          )}
         </div>
       </div>
     </main>
