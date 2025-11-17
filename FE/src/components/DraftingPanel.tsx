@@ -6,10 +6,12 @@ import { useRouter } from "next/navigation";
 import { useDraftStore } from "@/store/draftStore";
 import { markJobReady } from "@/utils/api";
 
-const QUICK_URL = `/api/fastapi/quick-process`;
-const NEWS_URL = `/api/fastapi/news`;
-const OFFICIAL_URL = `/api/fastapi/official-doc-s3`; // ✅ 공문용 프록시
-const DRAFT_REPORT_URL = `/api/fastapi/draft`;
+const FASTAPI_BASE = process.env.NEXT_PUBLIC_FASTAPI_BASE ?? "/api/fastapi";
+
+const QUICK_URL = `${FASTAPI_BASE}/quick-process`;
+const NEWS_URL = `${FASTAPI_BASE}/news`;
+const OFFICIAL_URL = `${FASTAPI_BASE}/official-doc-s3`;
+const DRAFT_REPORT_URL = `${FASTAPI_BASE}/draft`;
 
 export default function DraftingPanel() {
   const router = useRouter();

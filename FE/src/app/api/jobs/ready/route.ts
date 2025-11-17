@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-const TARGET = process.env.NEXT_PUBLIC_FASTAPI_BASE || "https://redocs.co.kr";
+const TARGET = process.env.BE_FASTAPI_BASE || "https://redocs.co.kr";
 
 export async function POST(req: NextRequest) {
   const { searchParams } = new URL(req.url);

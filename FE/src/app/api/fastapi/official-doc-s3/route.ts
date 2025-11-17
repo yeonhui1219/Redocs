@@ -1,7 +1,7 @@
 // src/app/api/fastapi/official-doc-s3/route.ts
 import { NextRequest, NextResponse } from "next/server";
 
-const BE_BASE = process.env.NEXT_PUBLIC_FASTAPI_BASE || "https://redocs.co.kr";
+const BE_BASE = process.env.BE_FASTAPI_BASE || "https://redocs.co.kr";
 
 export async function POST(req: NextRequest) {
   const body = await req.text(); // x-www-form-urlencoded 그대로 전달
