@@ -30,10 +30,9 @@ from openai import OpenAI
 HERE = Path(__file__).resolve().parent
 TEMPLATE_DOCX = HERE / "templates" / "공문양식.docx"
 
-load_dotenv(Path(__file__).resolve().parents[2] / ".env")
-load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=True)
-
-BASE_DIR = Path(__file__).resolve().parents[1]  # .../AI  # AI/.env (있으면)
+BASE_DIR = Path(__file__).resolve().parents[1]  # .../AI
+load_dotenv(BASE_DIR.parents[1] / ".env")       # 프로젝트 루트 .env
+load_dotenv(BASE_DIR / ".env", override=True)   # AI/.env (있으면)
 
 AWS_REGION = os.getenv("AWS_REGION", "ap-northeast-2")
 S3_BUCKET = os.getenv("S3_BUCKET", "e109-redocs")
@@ -104,7 +103,7 @@ class OfficialDocContext:
 
     # 제목 / 본문
     subject: str | None = None
-    greeting: str | None = "귀사의 무궁한 발전을 기원합니다."
+    greeting: str | None = None  # 기본값도 없음
     body_paragraphs: list[str] = field(default_factory=list)
 
     # 붙임
@@ -153,7 +152,6 @@ def _replace_line_start(paragraphs, prefix: str, new_text: str) -> None:
     for p in paragraphs:
         norm_text = _normalize_spaces(p.text)
         if norm_text.startswith(norm_prefix):
-            # 기존 run 비우고 한 run으로 교체 (폰트/굵기 등은 템플릿 스타일 유지)
             for r in p.runs:
                 r.text = ""
             if p.runs:
@@ -318,7 +316,6 @@ def make_official_from_draft(
     body_paragraphs = data.get("body_paragraphs") or []
     attachments = data.get("attachments") or []
 
-    # 혹시 모델이 문자열로 넘겼을 경우 방어코드
     if isinstance(body_paragraphs, str):
         body_paragraphs = [
             p.strip() for p in body_paragraphs.split("\n") if p.strip()
@@ -367,24 +364,43 @@ def render_official_docx(
 
     if ctx.receiver:
         _replace_line_start(paragraphs, "수    신", f"수    신 : {ctx.receiver}")
+
+    # 참조: 값이 있으면 채우고, 없으면 줄 자체를 비움
     if ctx.reference:
         _replace_line_start(paragraphs, "참    조", f"참    조 : {ctx.reference}")
+    else:
+        _replace_line_start(paragraphs, "참    조", "")
 
     # ==== 제목 ====
     if ctx.subject:
         _replace_line_start(paragraphs, "제   목", f"제   목 : {ctx.subject}")
 
     # ==== 인사말 ====
-    if ctx.greeting:
-        _replace_exact(paragraphs, "귀사의 무궁한 발전을 기원합니다.", ctx.greeting)
+    # 템플릿에 있는 "<<인사말>>" 줄을 찾아서
+    # - greeting이 있으면 그걸로 교체
+    # - greeting이 없으면 완전히 비워둔다.
+    for p in paragraphs:
+        if "<<인사말>>" in p.text:
+            # 기존 텍스트 비우기
+            for r in p.runs:
+                r.text = ""
+
+            # 사용자가 인사말을 넣었으면 채워주고,
+            # 안 넣었으면 빈 줄로 둔다.
+            if ctx.greeting and ctx.greeting.strip():
+                if p.runs:
+                    r = p.runs[0]
+                else:
+                    r = p.add_run()
+                r.text = ctx.greeting.strip()
+            break
 
     # ==== 본문 전체 붙여넣기 ====
     if ctx.body_paragraphs:
-        body_text = "\n".join(ctx.body_paragraphs)  # 여러 줄이면 \n으로 합침
+        body_text = "\n".join(ctx.body_paragraphs)
 
         for p in paragraphs:
             if "<<본문>>" in p.text:
-                # 기존 runs 비우고 텍스트 통째로 넣기
                 for r in p.runs:
                     r.text = ""
                 if p.runs:
@@ -396,7 +412,7 @@ def render_official_docx(
 
     # ==== 붙임 ====
     if ctx.attachments:
-        # 1) '붙임' 이라는 문단의 위치를 찾는다
+        # 1) '붙임' 문단 찾기
         butim_index = None
         for idx, p in enumerate(paragraphs):
             if p.text.strip().startswith("붙임"):
@@ -404,23 +420,45 @@ def render_official_docx(
                 break
 
         if butim_index is not None:
-            # 2) '붙임' 바로 아래 문단들에 순서대로 채워 넣는다
             attach_idx = 0
+            # '붙임' 아래에 원래 있던 "- 첨부 ..." 줄들만 대상으로
+            # 한 번에 "비우고 → 새 내용 채우기"까지 한다.
             for p in paragraphs[butim_index + 1:]:
-                if attach_idx >= len(ctx.attachments):
+                txt = p.text.strip()
+
+                # 더 이상 붙임 영역이 아니면 종료
+                if not txt.startswith("- 첨부"):
                     break
 
-                # 비워주고 텍스트 채우기
+                # 일단 기존 텍스트 모두 비우고
                 for r in p.runs:
                     r.text = ""
-                if p.runs:
-                    r = p.runs[0]
-                else:
-                    r = p.add_run()
 
-                p_text = f"- 첨부 {attach_idx + 1}. {ctx.attachments[attach_idx]}"
-                r.text = p_text
-                attach_idx += 1
+                # 남아 있는 첨부 항목이 있으면 채운다
+                if attach_idx < len(ctx.attachments):
+                    if p.runs:
+                        r = p.runs[0]
+                    else:
+                        r = p.add_run()
+                    r.text = f"- 첨부 {attach_idx + 1}. {ctx.attachments[attach_idx]}"
+                    attach_idx += 1
+                # 첨부 목록이 끝났으면 이 줄은 그냥 빈 줄로 둠
+    else:
+        # 첨부가 전혀 없으면 '붙임' 줄과 그 아래 기본 "- 첨부" 줄들 내용 비움
+        butim_index = None
+        for idx, p in enumerate(paragraphs):
+            if p.text.strip().startswith("붙임"):
+                butim_index = idx
+                break
+        if butim_index is not None:
+            for p in paragraphs[butim_index:]:
+                txt = p.text.strip()
+                if txt.startswith("붙임") or txt.startswith("- 첨부"):
+                    for r in p.runs:
+                        r.text = ""
+                else:
+                    break
+
 
     # ==== 하단 발신 정보 ====
     def fill_field(prefix: str, value: str | None):
@@ -472,7 +510,7 @@ def render_official_docx(
     # ==== DOCX를 bytes로 반환 ====
     with tempfile.TemporaryDirectory() as td:
         out_path = Path(td) / "official.docx"
-        doc.save(str(out_path))
+        doc.save(out_path)
         return out_path.read_bytes()
 
 
@@ -507,16 +545,40 @@ def build_context_from_request(
     """
     공통 로직: 요청 파라미터 + use_ai 플래그를 받아 OfficialDocContext 생성.
     """
+
+    # Swagger 기본값 "string" 정리
+    def _clean(v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        t = v.strip()
+        if not t:
+            return None
+        if t.lower() == "string":
+            return None
+        return v
+
+    subject = _clean(subject)
+    greeting = _clean(greeting)
+    reference = _clean(reference)
+    receiver = _clean(receiver)
+    docNumber = _clean(docNumber)
+    senderCompany = _clean(senderCompany)
+    senderDept = _clean(senderDept)
+    senderName = _clean(senderName)
+    contact = _clean(contact)
+    direct = _clean(direct)
+    email = _clean(email)
+    fax = _clean(fax)
+    address = _clean(address)
+
     issue_date = parse_date_str(issueDate, "시행일자")
     bottom_date = parse_date_str(bottomDate, "하단 날짜")
 
     if use_ai:
         ai_data = make_official_from_draft(body, subject_hint=subject)
 
-        # AI가 제안한 값 + 사용자가 직접 넣은 값이 있으면 사용자가 우선
         subject_final = subject or ai_data.get("subject") or None
 
-        # greeting은 사용자가 None이면 AI 결과, 사용자가 ""(빈 문자열) 줬으면 그대로 사용
         if greeting is None:
             greeting_final = ai_data.get("greeting") or None
         else:
@@ -532,6 +594,11 @@ def build_context_from_request(
         greeting_final = greeting
         body_items = split_body_for_official_doc(body)
         attach_list = parse_attachments_str(attachments)
+
+    attach_list = [
+        a for a in attach_list
+        if a and a.strip() and a.strip().lower() != "string"
+    ]
 
     ctx = OfficialDocContext(
         doc_number=docNumber,
@@ -569,7 +636,7 @@ async def create_official_doc(
     # --- 공문 상단 메타 ---
     docNumber: Optional[str] = Form(None, description="문서번호"),
     reference: Optional[str] = Form(None, description="참조"),
-    greeting: Optional[str] = Form(None, description="인사말 (AI 사용 시, None이면 AI가 채움)"),
+    greeting: Optional[str] = Form(None, description="인사말 (지금은 문서에 쓰지 않음)"),
     issueDate: Optional[str] = Form(None, description="시행일자 (YYYY-MM-DD)"),
     bottomDate: Optional[str] = Form(None, description="하단 날짜 (YYYY-MM-DD)"),
 
@@ -591,10 +658,7 @@ async def create_official_doc(
 ):
     """
     공문 초안 텍스트 + 메타 정보를 받아서
-    공문 양식 DOCX 파일을 바로 다운로드할 수 있게 반환하는 엔드포인트.
-
-    - use_ai = False: body를 단순 단락 분리해서 그대로 본문에 채움
-    - use_ai = True : body(초안)를 기반으로 AI가 subject/greeting/body/attachments를 재구성
+    공문 양식 DOCX 파일을 바로 다운로드할 수 있게 반환.
     """
     ctx = build_context_from_request(
         body=body,
@@ -631,7 +695,7 @@ async def create_official_doc(
     )
 
 
-# 2) S3 업로드 버전 (news.py 패턴 맞춤)
+# 2) S3 업로드 버전
 @router.post("/official-doc-s3")
 async def generate_official_doc_s3(
     # --- S3 공통 ---
@@ -666,8 +730,6 @@ async def generate_official_doc_s3(
 ):
     """
     공문 DOCX 생성 + S3 업로드 버전.
-    - news.py 의 /news 와 동일한 S3 경로/콜백 패턴 사용
-    - use_ai 플래그로 초안(AI 재구성) / 수동 입력 모두 지원
     """
     ctx = build_context_from_request(
         body=body,
@@ -690,10 +752,8 @@ async def generate_official_doc_s3(
         use_ai=use_ai,
     )
 
-    # 1) DOCX bytes 생성
     docx_bytes = render_official_docx(ctx)
 
-    # 2) S3 경로 (news.py와 동일 패턴)
     file_id = "rendered"
     rendered_key = f"{RENDERED_PREFIX}/{doc_type}/{companySlug}/{jobId}/{file_id}.docx"
     presigned_url = None
@@ -719,7 +779,6 @@ async def generate_official_doc_s3(
                 ExpiresIn=3600,
             )
 
-    # 3) jobs ready 콜백 (news.py와 동일)
     try:
         callback_url = f"{JOBS_READY_BASE}/{jobId}/ready"
         payload = {"company": companySlug, "docType": doc_type}
@@ -728,7 +787,6 @@ async def generate_official_doc_s3(
     except Exception as e:
         print(f"[CALLBACK] ERROR: {e}")
 
-    # 4) news 응답 형식 맞춰서 반환
     return {
         "jobId": jobId,
         "renderedDocxKey": rendered_key,
@@ -743,7 +801,6 @@ async def generate_official_doc_s3(
 # ======================
 
 if __name__ == "__main__":
-    # 간단 테스트용 컨텍스트 (AI 안 쓰는 버전)
     ctx = OfficialDocContext(
         doc_number="제2025-001호",
         receiver="한국무역협회 귀중",
