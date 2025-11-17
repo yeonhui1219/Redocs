@@ -1,8 +1,7 @@
 // src/app/api/fastapi/news/route.ts
 import { NextRequest, NextResponse } from "next/server";
 
-const FASTAPI_BASE =
-  process.env.NEXT_PUBLIC_FASTAPI_BASE ?? "https://redocs.co.kr";
+const FASTAPI_BASE = process.env.BE_FASTAPI_BASE ?? "https://redocs.co.kr";
 
 export async function POST(req: NextRequest) {
   // x-www-form-urlencoded 그대로 넘길 거라 text로 읽기

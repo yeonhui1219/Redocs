@@ -1,8 +1,7 @@
 // src/app/api/fastapi/draft/route.ts
 import { NextRequest, NextResponse } from "next/server";
 
-const FASTAPI_BASE =
-  process.env.NEXT_PUBLIC_FASTAPI_BASE ?? "http://localhost:8001";
+const FASTAPI_BASE = process.env.BE_FASTAPI_BASE ?? "http://localhost:8001";
 
 export async function POST(req: NextRequest) {
   try {

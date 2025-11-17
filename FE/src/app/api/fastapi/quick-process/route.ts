@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-const TARGET = process.env.NEXT_PUBLIC_FASTAPI_BASE || "https://redocs.co.kr";
+const TARGET = process.env.BE_FASTAPI_BASE || "https://redocs.co.kr";
 
 export const runtime = "nodejs"; // 반드시 node 환경에서 실행
 
