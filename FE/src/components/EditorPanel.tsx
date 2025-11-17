@@ -5,7 +5,8 @@ import React, { useEffect, useState, useMemo } from "react";
 // 1. [오류 수정] dynamic import 대신 직접 import 사용 (또는 AnyDocumentEditor를 정의해야 함)
 //    여기서는 가져온 이름인 'DocumentEditor'를 JSX에서 사용하도록 수정합니다.
 import { DocumentEditor } from "@onlyoffice/document-editor-react";
-import { useDraftStore } from "@/store/draftStore";
+import { useDraftStore, type StoreState } from "@/store/draftStore";
+import { useShallow } from 'zustand/react/shallow';
 import { subscribeToOnlyOfficeStream, OnlyOfficeReadyData, StreamCallbacks } from "@/utils/onlyofficeStream";
 import { startPollingForResult } from "@/utils/polling";
 
@@ -30,11 +31,13 @@ interface OnlyOfficeConfig {
 }
 
 export default function EditorPanel() {
-  const { jobId, draft, previewDate } = useDraftStore((s) => ({
-    jobId: s.jobId,
-    draft: s.draft,
-    previewDate: s.previewDate,
-  }));
+  const { jobId, draft, previewDate } = useDraftStore(
+    useShallow((s: StoreState) => ({
+      jobId: s.jobId,
+      draft: s.draft,
+      previewDate: s.previewDate,
+    }))
+  );
 
   // --- 2. [오류 수정] 필수적인 state 훅들을 컴포넌트 최상단에 정의 ---
   // (제공된 파일 조각에서 누락되었으나 로직상 반드시 필요함)
