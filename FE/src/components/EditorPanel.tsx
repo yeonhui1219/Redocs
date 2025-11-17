@@ -161,7 +161,7 @@ export default function EditorPanel() {
           // 5. [오류 수정] <AnyDocumentEditor> -> <DocumentEditor>로 변경
           <DocumentEditor
             id="onlyoffice-editor"
-            documentServerUrl="http://k13e109.p.ssafy.io:8082"
+            documentServerUrl="https://redocs.co.kr/ds/"
             config={config}
 
           />
