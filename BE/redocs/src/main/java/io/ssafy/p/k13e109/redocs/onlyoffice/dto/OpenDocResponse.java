@@ -7,5 +7,7 @@ public record OpenDocResponse(
         int    expiresInSec,
         int    tokenExpiresInSec,
         String userId,      // ✅ 추가
-        String userName     // ✅ 추가
+        String userName,     // ✅ 추가
+        String title,
+        String fileType
 ) {}

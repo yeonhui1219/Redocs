@@ -7,5 +7,9 @@ public record OnlyOfficeReadyEvent(
         String s3Url,
         String token,
         int    expiresInSec,
-        int    tokenExpiresInSec
+        int    tokenExpiresInSec,
+        String userId,
+        String userName,
+        String title,
+        String fileType
 ) {}

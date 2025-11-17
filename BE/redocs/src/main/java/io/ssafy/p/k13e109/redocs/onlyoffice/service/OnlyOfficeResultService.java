@@ -74,7 +74,6 @@ public class OnlyOfficeResultService {
         GetObjectRequest get = GetObjectRequest.builder()
                 .bucket(bucket)
                 .key(s3Key)
-                .responseContentDisposition("inline; filename=\"rendered.docx\"")
                 .build();
 
         GetObjectPresignRequest preq = GetObjectPresignRequest.builder()
@@ -88,6 +87,10 @@ public class OnlyOfficeResultService {
         String docKey = keyGen.generate(16);
         JwtResult jwtResult = jwtService.signForViewer(docKey, signed.url().toString());
 
+        // 파일명/타입 결정 (FE 파싱 로직 제거 위함)
+        String title = "rendered.docx";
+        String fileType = "docx";
+
         return new OpenDocResponse(
                 docKey,
                 signed.url().toString(),
@@ -95,7 +98,9 @@ public class OnlyOfficeResultService {
                 s3Exp,
                 jwtService.expiresSec(),
                 jwtResult.getUserId(),
-                jwtResult.getUserName()
+                jwtResult.getUserName(),
+                title,
+                fileType
         );
     }
 
