@@ -364,7 +364,8 @@ export default function DraftingPanel() {
   // === 렌더 ===
   return (
     <div className="lg:col-span-12 flex flex-col h-full bg-white rounded-lg shadow-lg">
-      <div className="p-5 border-b border-gray-200">
+      {/* 상단 헤더 */}
+      <div className="p-5 border-b border-gray-200 flex items-center justify-between">
         <h2 className="text-xl font-bold text-gray-800">새 문서 시작하기</h2>
       </div>
 
@@ -390,9 +391,20 @@ export default function DraftingPanel() {
           {/* 조직 (보고서일 때만) */}
           {docType === "보고서" && (
             <div className="relative">
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                회사
-              </label>
+              {/* 🔹 라벨 + 우측 링크 한 줄로 */}
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-sm font-medium text-gray-700">
+                  회사
+                </label>
+                <button
+                  type="button"
+                  onClick={() => router.push("/upload")}
+                  className="text-sm text-blue-600 hover:text-blue-700 hover:underline"
+                >
+                  회사 규칙 등록하기
+                </button>
+              </div>
+
               <div className="flex flex-col space-y-1">
                 <input
                   type="text"
@@ -412,6 +424,7 @@ export default function DraftingPanel() {
                   <p className="text-xs text-red-500">{companyListError}</p>
                 )}
               </div>
+
               {showCompanyDropdown && companyOptions.length > 0 && (
                 <ul className="absolute z-20 mt-1 w-full max-h-48 overflow-auto bg-white border border-gray-200 rounded-md shadow-lg text-sm">
                   {companyOptions.map((c) => (
@@ -431,6 +444,7 @@ export default function DraftingPanel() {
               )}
             </div>
           )}
+
           {docType === "보도자료" && (
             <div className="space-y-3">
               <h3 className="text-sm font-semibold text-gray-800">
