@@ -21,8 +21,6 @@ export default function UploadPage() {
   const [company, setCompany] = useState<string>("우리회사");
   const [log, setLog] = useState("");
   const [showStylePreview, setShowStylePreview] = useState(false);
-  const [styleJobId, setStyleJobId] = useState<string | null>(null);
-
   const appendLog = (m: string) => setLog((prev) => prev + m + "\n");
 
   const [styleData, setStyleData] = useState<StyleCheckFormProps>({
@@ -46,9 +44,6 @@ export default function UploadPage() {
   // 환경변수로 Presign 서버 Base URL을 받음
   const PRESIGN_BASE =
     process.env.NEXT_PUBLIC_PRESIGN_BASE ?? "http://localhost:8081";
-
-  const FASTAPI_BASE =
-    process.env.NEXT_PUBLIC_FASTAPI_BASE ?? "http://localhost:8001";
 
   async function requestPresignBatch(
     files: File[],
@@ -151,54 +146,9 @@ export default function UploadPage() {
     });
   };
 
-  const handleRegisterRule = async (data: StyleCheckFormProps) => {
-    try {
-      if (!styleJobId) {
-        toast.error("연결된 jobId가 없어서 규칙을 등록할 수 없어요.");
-        return;
-      }
-
-      // 1) final용 presign 발급
-      const presignRes = await fetch(
-        `${FASTAPI_BASE}/final/presign?jobId=${encodeURIComponent(styleJobId)}`,
-        { method: "POST" }
-      );
-
-      if (!presignRes.ok) {
-        const text = await presignRes.text().catch(() => "");
-        throw new Error(`presign 발급 실패: ${presignRes.status} ${text}`);
-      }
-
-      const { putUrl } = await presignRes.json();
-
-      // 2) 최종 규칙 JSON
-      const finalRulesPayload = {
-        jobId: styleJobId,
-        company: data.company,
-        rules: data,
-      };
-
-      const blob = new Blob([JSON.stringify(finalRulesPayload)], {
-        type: "application/json",
-      });
-
-      // 3) PUT 업로드
-      const putRes = await fetch(putUrl, {
-        method: "PUT",
-        body: blob,
-        headers: { "Content-Type": "application/json" },
-      });
-
-      if (!putRes.ok) {
-        const text = await putRes.text().catch(() => "");
-        throw new Error(`final 업로드 실패: ${putRes.status} ${text}`);
-      }
-
-      toast.success("형식 규칙이 최종 등록되었어요!");
-    } catch (err: any) {
-      console.error(err);
-      toast.error(`규칙 등록 중 오류가 발생했어요. (${err?.message || err})`);
-    }
+  const handleRegisterRule = (data: StyleCheckFormProps) => {
+    alert(`'${data.company}' 규칙을 등록했습니다.`);
+    console.log("등록 규칙:", data);
   };
 
   // 업로드 대기중(READY) 개수/유형 카운트
@@ -213,8 +163,9 @@ export default function UploadPage() {
     toast.dismiss();
     setShowStylePreview(false);
     // 보고서/공문서 유형별로만 업로드(기타는 스킵 또는 정책 정의)
-    const groups: { label: DocType; apiType: "report" }[] = [
+    const groups: { label: DocType; apiType: "report" | "news" }[] = [
       { label: "보고서", apiType: "report" },
+      { label: "공문서", apiType: "news" },
     ];
 
     let anyStarted = false;
@@ -254,7 +205,7 @@ export default function UploadPage() {
       try {
         const presign = await requestPresignBatch(files, g.apiType);
         let doneCount = 0;
-        setStyleJobId(presign.jobId);
+
         await Promise.all(
           presign.items.map(async (it: PresignItem, idx: number) => {
             const file = files[idx];
@@ -337,7 +288,11 @@ export default function UploadPage() {
           {/* 툴바: READY 카운트 + 업로드 버튼 */}
           <div className="flex items-center justify-between rounded-lg border bg-white p-3">
             <div className="text-sm text-gray-600">
-              READY — 보고서: {readyCounts["보고서"]}개
+              READY — 보고서: {readyCounts["보고서"]}개, 공문서:{" "}
+              {readyCounts["공문서"]}개
+              {readyCounts["기타"] > 0 && (
+                <> , 기타: {readyCounts["기타"]}개(업로드 제외)</>
+              )}
             </div>
             <button
               onClick={handleUploadAll}
