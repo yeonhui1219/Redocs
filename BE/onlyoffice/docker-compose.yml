@@ -17,7 +17,6 @@ services:
       - JWT_ENABLED=true
       - JWT_SECRET=${JWT_SECRET}
       - DOC_SERVER_ALLOW_PRIVATE_IP_ADDRESS=true
-      # --- 'ONLYOFFICE_SETTINGS_URL' 줄을 여기서 삭제했습니다 ---
     volumes:
       - onlyoffice_data:/var/www/onlyoffice/Data
       - onlyoffice_logs:/var/log/onlyoffice

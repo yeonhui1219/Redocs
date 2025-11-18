@@ -6,7 +6,6 @@ version: '3.8'
 
 services:
   onlyoffice:
-    container_name: redocs-onlyoffice-engine-prod
     volumes:
       # ⬇️ 대상 경로를 'local.json'으로 수정했습니다. ⬇️
       - ./local-production.json:/etc/onlyoffice/documentserver/local.json

@@ -9,6 +9,9 @@ COPY my-fonts/ /usr/share/fonts/my-fonts/
 # This directory contains the redocs-plugin, etc.
 COPY plugins/ /var/www/onlyoffice/documentserver/web-apps/apps/api/documents/plugins/
 
-# Regenerate the font cache to make the new fonts available to the document server.
-# This script is included in the base image and needs to be run after adding new fonts.
+# Regenerate the font cache
 RUN documentserver-generate-allfonts.sh
+
+ENV DS_PORT=80
+
+EXPOSE 80
