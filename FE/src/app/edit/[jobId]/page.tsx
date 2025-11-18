@@ -1,13 +1,12 @@
 // src/app/edit/[jobId]/page.tsx
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect } from "react";
 import { useParams } from "next/navigation";
 import { useDraftStore } from "@/store/draftStore";
 
 // 분리된 컴포넌트들을 import
 import EditorPanel from "@/components/EditorPanel";
-import CorrectionPanel from "@/components/CorrectionPanel";
 
 // 로딩 상태를 표시할 간단한 컴포넌트
 const LoadingSpinner = () => (
@@ -23,34 +22,14 @@ export default function EditPage() {
   const docEditor = useDraftStore((s) => s.docEditor);
   const setDocEditor = useDraftStore((s) => s.setDocEditor);
 
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  // === Effect Hook (jobId로 문서 정보 로드) ===
-  useEffect(() => {
-    if (!jobId) {
-      setError("Job ID가 없습니다.");
-      setIsLoading(false);
-      return;
-    }
-
-    // jobId가 유효하면 로딩 상태를 유지하고 EditorPanel이 데이터를 로드하도록 합니다.
-    setIsLoading(false); // jobId가 있으면 로딩 완료로 간주
-    
-    return () => {
-      // 클린업 로직 (필요시 추가)
-    };
-  }, [jobId]);
-
-
   // === Effect Hook (AI 결과 시뮬레이션) ===
   useEffect(() => {
-    // 로딩이 끝나고 문서가 준비되면 AI 결과 시뮬레이션 실행
-    if (!isLoading) {
+    // jobId가 있을 때만 AI 결과 시뮬레이션 실행
+    if (jobId) {
       const timerId = setTimeout(() => updateAiResults(), 500);
       return () => clearTimeout(timerId);
     }
-  }, [isLoading, updateAiResults]);
+  }, [jobId, updateAiResults]);
 
   // === Effect Hook (URL 및 에디터 인스턴스 클린업) ===
   useEffect(() => {
@@ -61,37 +40,29 @@ export default function EditPage() {
         setDocEditor(null);
       }
     };
-  }, []);
+  }, [cleanupFileUrl, docEditor, setDocEditor]);
 
   // === JSX 렌더링 ===
-  if (isLoading) {
-    return (
-      <main className="bg-gray-100 p-4 lg:p-8 min-h-screen font-sans">
-        <div className="max-w-full mx-auto" style={{ height: "calc(100vh - 4rem)" }}>
-          <LoadingSpinner />
-        </div>
-      </main>
-    );
-  }
-
-  if (error) {
+  // jobId가 없으면 에러 메시지를 바로 렌더링합니다.
+  if (!jobId) {
     return (
       <main className="bg-gray-100 p-4 lg:p-8 min-h-screen font-sans">
         <div className="max-w-full mx-auto flex justify-center items-center" style={{ height: "calc(100vh - 4rem)" }}>
-          <p className="text-red-500 text-xl">{error}</p>
+          <p className="text-red-500 text-xl">Job ID가 없습니다.</p>
         </div>
       </main>
     );
   }
 
+  // EditorPanel이 내부적으로 로딩 상태를 처리한다고 가정합니다.
+  // 이 페이지 컴포넌트 자체의 로딩 상태는 제거합니다.
   return (
     <main className="bg-gray-100 p-4 lg:p-8 min-h-screen font-sans">
       <div
-        className="max-w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8"
+        className="max-w-full mx-auto grid grid-cols-1"
         style={{ height: "calc(100vh - 4rem)" }}
       >
         <EditorPanel />
-        <CorrectionPanel />
       </div>
     </main>
   );

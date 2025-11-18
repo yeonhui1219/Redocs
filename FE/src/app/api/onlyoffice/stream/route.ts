@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const backendUrl = `${BE_BASE}/api/stream/jobs?jobId=${encodeURIComponent(
+  const backendUrl = `${BE_BASE}/api/onlyoffice/stream?jobId=${encodeURIComponent(
     jobId
   )}`;
   console.log("[SSE PROXY] Connect =>", backendUrl);
