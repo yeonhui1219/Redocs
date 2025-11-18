@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { DraftState, DraftActions } from '@/types';
 
-export type StoreState = DraftState & DraftActions;
+type StoreState = DraftState & DraftActions;
 
 export const useDraftStore = create<StoreState>((set, get) => ({
   // === 1. State ===
