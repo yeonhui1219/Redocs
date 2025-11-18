@@ -18,13 +18,10 @@ const LoadingSpinner = () => (
 
 export default function EditPage() {
   const { jobId } = useParams<{ jobId: string }>();
-  const {
-    updateAiResults,
-    cleanupFileUrl,
-    docEditor,
-    setDocEditor,
-    setUploadedFileInfo,
-  } = useDraftStore();
+  const updateAiResults = useDraftStore((s) => s.updateAiResults);
+  const cleanupFileUrl = useDraftStore((s) => s.cleanupFileUrl);
+  const docEditor = useDraftStore((s) => s.docEditor);
+  const setDocEditor = useDraftStore((s) => s.setDocEditor);
 
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -64,7 +61,7 @@ export default function EditPage() {
         setDocEditor(null);
       }
     };
-  }, [cleanupFileUrl, docEditor, setDocEditor]);
+  }, []);
 
   // === JSX 렌더링 ===
   if (isLoading) {

@@ -10,6 +10,7 @@ const DynamicDocumentEditor = dynamic(
   { ssr: false }
 );
 import { useDraftStore } from "@/store/draftStore";
+import { shallow } from "zustand/shallow";
 import { subscribeToOnlyOfficeStream, OnlyOfficeReadyData, StreamCallbacks } from "@/utils/onlyofficeStream";
 import { startPollingForResult } from "@/utils/polling";
 
@@ -34,11 +35,9 @@ interface OnlyOfficeConfig {
 }
 
 export default function EditorPanel() {
-  const { jobId, draft, previewDate } = useDraftStore((s) => ({
-    jobId: s.jobId,
-    draft: s.draft,
-    previewDate: s.previewDate,
-  }));
+  const jobId = useDraftStore((s) => s.jobId);
+  const draft = useDraftStore((s) => s.draft);
+  const previewDate = useDraftStore((s) => s.previewDate);
 
   // --- 2. [오류 수정] 필수적인 state 훅들을 컴포넌트 최상단에 정의 ---
   // (제공된 파일 조각에서 누락되었으나 로직상 반드시 필요함)
