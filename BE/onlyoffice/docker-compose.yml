@@ -16,7 +16,9 @@ services:
     environment:
       - JWT_ENABLED=true
       - JWT_SECRET=${JWT_SECRET}
+      - JWT_HEADER=AuthorizationJwt   # ✅ local-production.json과 동일하게 맞춤
       - DOC_SERVER_ALLOW_PRIVATE_IP_ADDRESS=true
+      - DS_PORT=80
     volumes:
       - onlyoffice_data:/var/www/onlyoffice/Data
       - onlyoffice_logs:/var/log/onlyoffice
