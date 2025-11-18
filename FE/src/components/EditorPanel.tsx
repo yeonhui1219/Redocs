@@ -30,10 +30,11 @@ interface OnlyOfficeConfig {
 }
 
 export default function EditorPanel() {
-  const { jobId, draft, previewDate } = useDraftStore((s) => ({
+  const { jobId, draft, previewDate, setDocEditor } = useDraftStore((s) => ({
     jobId: s.jobId,
     draft: s.draft,
     previewDate: s.previewDate,
+    setDocEditor: s.setDocEditor,
   }));
 
   // --- 2. [오류 수정] 필수적인 state 훅들을 컴포넌트 최상단에 정의 ---
@@ -160,7 +161,7 @@ export default function EditorPanel() {
             id="onlyoffice-editor"
             documentServerUrl="https://redocs.co.kr/ds/"
             config={config}
-
+            onLoad={setDocEditor}
           />
         )}
 
