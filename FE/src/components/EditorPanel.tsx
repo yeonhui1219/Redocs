@@ -15,84 +15,132 @@ import { subscribeToOnlyOfficeStream, OnlyOfficeReadyData, StreamCallbacks } fro
 import { startPollingForResult } from "@/utils/polling";
 
 // OnlyOffice 설정 타입을 미리 정의 (필요에 따라 수정)
+
 interface OnlyOfficeConfig {
+
   document: {
+
     fileType: string;
+
     key: string;
+
     title: string;
+
     url: string;
+
   };
+
   documentType: string;
-  editorConfig: {
-    mode: "edit" | "view";
-    user: {
-      id: string;
-      name: string;
-    };
-    callbackUrl: string;
-  };
+
+  // ✅ [수정] editorConfig는 JWT 토큰에서 가져오므로 제거합니다.
+
   token: string;
+
 }
 
+
+
 export default function EditorPanel() {
+
   const jobId = useDraftStore((s) => s.jobId);
+
   const draft = useDraftStore((s) => s.draft);
+
   const previewDate = useDraftStore((s) => s.previewDate);
 
+
+
   // --- 2. [오류 수정] 필수적인 state 훅들을 컴포넌트 최상단에 정의 ---
+
   // (제공된 파일 조각에서 누락되었으나 로직상 반드시 필요함)
+
   const [config, setConfig] = useState<OnlyOfficeConfig | null>(null);
+
   const [docTitle, setDocTitle] = useState("문서 로딩 중...");
+
   const [statusMessage, setStatusMessage] = useState("문서 정보 요청 중...");
+
   const [error, setError] = useState<string | null>(null);
 
+
+
   // 스크립트 로드 상태 (예시 - 실제 구현에 맞게 수정 필요)
+
   // 여기서는 스크립트가 항상 로드되었다고 가정
+
   const isScriptLoaded = true; 
 
+
+
   // --- 3. [오류 수정] 모든 로직을 useEffect 훅 내부로 이동 ---
+
   useEffect(() => {
+
     let closeConnection: (() => void) | null = null;
 
-    // SSE 또는 Polling에서 Ready 데이터를 받았을 때의 공통 핸들러
-    const handleReady = (data: OnlyOfficeReadyData) => {
-      const { docKey, s3Url, token, userId, userName, title, fileType } = data;
 
-      if (!userId || !userName || !title || !fileType) {
+
+    // SSE 또는 Polling에서 Ready 데이터를 받았을 때의 공통 핸들러
+
+    const handleReady = (data: OnlyOfficeReadyData) => {
+
+      // ✅ [수정] 백엔드 DTO 필드명 변경에 따라 's3Url' 대신 'url'을 사용합니다.
+      const { docKey, url, token, title, fileType } = data;
+
+
+
+      // ✅ [수정] 필수 데이터 검증 로직 업데이트
+
+      if (!title || !fileType) {
+
         console.error("Essential data is missing in the ready data", data);
-        setError("서버 응답에 필수 정보(사용자, 파일명 등)가 누락되었습니다.");
+
+        setError("서버 응답에 필수 정보(파일명 등)가 누락되었습니다.");
+
         return;
+
       }
 
+
+
       console.log("[EditorPanel] ✅ onReady data received:", data);
+
       setStatusMessage("문서 로딩 중...");
 
+
+
+      // ✅ [수정] newConfig 객체에서 editorConfig를 제거합니다.
+
+      // 에디터는 이제 토큰(JWT)에 포함된 editorConfig를 자동으로 사용합니다.
+
       const newConfig: OnlyOfficeConfig = {
+
         document: {
+
           fileType: fileType,
+
           key: docKey,
+
           title: title,
-          url: s3Url,
+
+          url: url, // ✅ [수정] 's3Url' 대신 'url' 변수 사용
+
         },
-        documentType: "word", // documentType도 data에서 받을 수 있다면 수정
-        editorConfig: {
-          mode: "edit",
-          user: {
-            id: userId,
-            name: userName,
-          },
-          // 백엔드 컨테이너 주소(e109-be)는 Nginx를 통해 접근하는
-          // 실제 도메인 주소의 API 엔드포인트로 변경하는 것이 좋습니다.
-          // (예: https://redocs.co.kr/api/onlyoffice/callback)
-          // 여기서는 제공된 코드를 그대로 사용합니다.
-          callbackUrl: "http://e109-be:8080/onlyoffice/callback"
-        },
+
+        documentType: "word",
+
         token: token,
+
       };
 
+
+
       setConfig(newConfig);
+
       console.log("[EditorPanel] Final config:", newConfig);
+
       setDocTitle(title || "문서 보기");
+
     };
 
     // SSE 및 Polling 시작 로직

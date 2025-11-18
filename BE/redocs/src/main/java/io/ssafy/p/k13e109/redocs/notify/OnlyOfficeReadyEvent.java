@@ -4,7 +4,7 @@ package io.ssafy.p.k13e109.redocs.notify;
 public record OnlyOfficeReadyEvent(
         String jobId,
         String docKey,
-        String s3Url,
+        String url,
         String token,
         int    expiresInSec,
         int    tokenExpiresInSec,
