@@ -2,9 +2,13 @@
 "use client";
 
 import React, { useEffect, useState, useMemo } from "react";
+import dynamic from "next/dynamic";
 // 1. [오류 수정] dynamic import 대신 직접 import 사용 (또는 AnyDocumentEditor를 정의해야 함)
 //    여기서는 가져온 이름인 'DocumentEditor'를 JSX에서 사용하도록 수정합니다.
-import { DocumentEditor } from "@onlyoffice/document-editor-react";
+const DynamicDocumentEditor = dynamic(
+  () => import("@onlyoffice/document-editor-react").then((mod) => mod.DocumentEditor),
+  { ssr: false }
+);
 import { useDraftStore } from "@/store/draftStore";
 import { subscribeToOnlyOfficeStream, OnlyOfficeReadyData, StreamCallbacks } from "@/utils/onlyofficeStream";
 import { startPollingForResult } from "@/utils/polling";
@@ -30,11 +34,10 @@ interface OnlyOfficeConfig {
 }
 
 export default function EditorPanel() {
-  const { jobId, draft, previewDate, setDocEditor } = useDraftStore((s) => ({
+  const { jobId, draft, previewDate } = useDraftStore((s) => ({
     jobId: s.jobId,
     draft: s.draft,
     previewDate: s.previewDate,
-    setDocEditor: s.setDocEditor,
   }));
 
   // --- 2. [오류 수정] 필수적인 state 훅들을 컴포넌트 최상단에 정의 ---
@@ -157,11 +160,11 @@ export default function EditorPanel() {
 
         {!error && isScriptLoaded && config && (
           // 5. [오류 수정] <AnyDocumentEditor> -> <DocumentEditor>로 변경
-          <DocumentEditor
+          <DynamicDocumentEditor
             id="onlyoffice-editor"
             documentServerUrl="https://redocs.co.kr/ds/"
             config={config}
-            onLoad={setDocEditor}
+
           />
         )}
 
