@@ -11,3 +11,7 @@ server:
 logging:
   level:
     root: WARN
+
+app:
+  server:
+    base-url: https://redocs.co.kr/api
