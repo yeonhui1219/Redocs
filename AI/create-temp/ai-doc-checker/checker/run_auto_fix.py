@@ -1435,6 +1435,28 @@ def main():
                 ast = convert_structured_to_ast(structured, rules=rules_normalized)
                 print("[Parser] 구조화 파서 성공, AST 경로 사용")
                 print(f"[DEBUG] AST 생성 완료: sections 개수={len(ast.get('sections', []))}")
+                
+                # 서술형 변환 적용 (fix_style_from_ast 전에)
+                NARRATIVE_MODE = os.getenv("NARRATIVE_MODE", "0")
+                NARRATIVE_MODE_TEST = os.getenv("NARRATIVE_MODE_TEST", "0")
+                
+                if NARRATIVE_MODE == "1" or NARRATIVE_MODE_TEST == "1":
+                    from checker.narrative_transformer import apply_narrative_transforms, dump_narrative_test
+                    
+                    # 테스트 모드: 변환 전 AST 백업
+                    ast_before = None
+                    if NARRATIVE_MODE_TEST == "1":
+                        import copy
+                        ast_before = copy.deepcopy(ast)
+                    
+                    # 서술형 변환 적용
+                    ast = apply_narrative_transforms(ast)
+                    print("[Narrative] 서술형 변환 완료")
+                    
+                    # 테스트 모드: Before/After 비교 파일 생성
+                    if NARRATIVE_MODE_TEST == "1" and ast_before:
+                        test_output_path = outdir / f"{args.output_prefix}_서술형변환_테스트_{args.org}.txt"
+                        dump_narrative_test(ast_before, ast, path=str(test_output_path))
             else:
                 print("[Parser] 구조화 파서 실패 (섹션 없음), 기존 경로 사용")
                 print("[DEBUG] structured가 None이므로 AST 생성 안 됨, fix_style()로 폴백 예정")
@@ -1476,8 +1498,20 @@ def main():
 
         # 최종 txt 경로
         fixed_txt_path = outdir / f"{args.output_prefix}_수정본_{args.org}.txt"
+        
+        # ✅ 문체 교정 결과에 오늘 날짜 적용
+        from checker.date_updater import update_created_date
+        # 규칙에서 날짜 형식 가져오기 (없으면 기본값 "YYYY.MM.DD" 사용)
+        date_format = None
+        if rules_normalized and isinstance(rules_normalized, dict):
+            patterns = rules_normalized.get("patterns", {})
+            date_pattern = patterns.get("date", {})
+            date_format = date_pattern.get("canonical")
+        ftext = update_created_date(ftext, date_format=date_format)
+        
+        # ✅ 적용된 텍스트를 저장
         write_text(fixed_txt_path, ftext)
-        print("✅ 문체 교정 완료")
+        print("✅ 문체 교정 및 작성일자 업데이트 완료")
     else:
         ftext = ntext
 

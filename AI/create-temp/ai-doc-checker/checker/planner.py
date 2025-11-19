@@ -1277,7 +1277,19 @@ def convert_structured_to_ast(struct: dict, rules: dict = None) -> dict:
         
         # meta (overview만)
         if sec.get("type") == "overview" and sec.get("meta"):
+            # 규칙에서 날짜 형식 가져오기
+            date_format = None
+            if rules and isinstance(rules, dict):
+                patterns = rules.get("patterns", {})
+                date_pattern = patterns.get("date", {})
+                date_format = date_pattern.get("canonical")
+            
             for k, v in sec["meta"].items():
+                # 작성일자 자동 교체
+                if k in ("작성일자", "작성 일자") and v:
+                    from checker.date_updater import get_today_string
+                    v = get_today_string(date_format)
+                
                 ast.append({
                     "type": "paragraph",
                     "kind": "meta_key_value",
