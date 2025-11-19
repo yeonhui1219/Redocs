@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 
- @RestController @RequestMapping("/api/onlyoffice/proxy")
+ @RestController @RequestMapping("/onlyoffice/proxy")
  @RequiredArgsConstructor
 public class OnlyOfficeProxyController {
 
