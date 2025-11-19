@@ -1,7 +1,7 @@
 package io.ssafy.p.k13e109.redocs.onlyoffice.service;
 
 import io.ssafy.p.k13e109.redocs.onlyoffice.dto.OpenDocResponse;
-import io.ssafy.p.k13e109.redocs.onlyoffice.dto.JwtResult; 
+import io.ssafy.p.k13e109.redocs.onlyoffice.dto.JwtResult;
 import io.ssafy.p.k13e109.redocs.onlyoffice.support.DocumentKeyGenerator;
 import io.ssafy.p.k13e109.redocs.s3.domain.Job;
 import io.ssafy.p.k13e109.redocs.s3.repository.JobRepository;
@@ -31,9 +31,9 @@ public class OnlyOfficeResultService {
 
     @Value("${app.s3.bucket}") private String bucket;
     @Value("${app.s3.presign-exp-seconds:900}") private int s3Exp;
-    
+
     // 내 서버의 도메인 주소 (application.yml 등에서 주입받는 것 권장)
-    @Value("${app.server.url:https://redocs.co.kr}") 
+    @Value("${app.server.url:https://redocs.co.kr}")
     private String serverUrl;
 
 
@@ -73,22 +73,13 @@ public class OnlyOfficeResultService {
         }
     }
 
-<<<<<<< HEAD
-    private OpenDocResponse buildResponseFor(String s3Key) {
-        // Presigned GET
-        GetObjectRequest get = GetObjectRequest.builder()
-                .bucket(bucket)
-                .key(s3Key)
-                .build();
-=======
     private OpenDocResponse buildResponseFor(String s3Key, String jobId) { // jobId 파라미터 필요
-        
+
         // ✅ 변경: 백엔드 프록시 URL 생성
         // 예: https://redocs.co.kr/api/onlyoffice/proxy/download/e88d36c7...
         // ⚠️ 주의: serverUrl 끝에 슬래시(/)가 있으면 안 됩니다. 방어 코드 추가
         String finalServerUrl = serverUrl.endsWith("/") ? serverUrl.substring(0, serverUrl.length() - 1) : serverUrl;
         String proxyUrl = String.format("%s/api/onlyoffice/proxy/download/%s", finalServerUrl, jobId);
->>>>>>> origin/develop
 
         String docKey = keyGen.generate(16);
         String title = "rendered.docx";
@@ -96,10 +87,6 @@ public class OnlyOfficeResultService {
 
         // 토큰 생성 시 프록시 URL을 사용
         JwtResult jwtResult = jwtService.signForViewer(docKey, proxyUrl, title);
-
-        // 파일명/타입 결정 (FE 파싱 로직 제거 위함)
-        String title = "rendered.docx";
-        String fileType = "docx";
 
         return new OpenDocResponse(
                 docKey,
