@@ -25,13 +25,17 @@ import java.util.Optional;
 public class OnlyOfficeResultService {
 
     private final S3Client s3;                    // 선택 검증용(HEAD)
-    private final S3Presigner presigner;
     private final JobRepository jobRepo;
     private final JwtService jwtService;
     private final DocumentKeyGenerator keyGen;
 
     @Value("${app.s3.bucket}") private String bucket;
     @Value("${app.s3.presign-exp-seconds:900}") private int s3Exp;
+    
+    // 내 서버의 도메인 주소 (application.yml 등에서 주입받는 것 권장)
+    @Value("${app.server.url:https://redocs.co.kr}") 
+    private String serverUrl;
+
 
     /** ✅ DB의 renderedS3Key가 세팅되어 있으면 즉시 응답(옵션으로 S3 HEAD 검증 가능) */
     public Optional<OpenDocResponse> tryGetByJobId(String jobId, boolean verifyS3) {
@@ -43,7 +47,7 @@ public class OnlyOfficeResultService {
 
         if (verifyS3 && !exists(key)) return Optional.empty();      // 아주 드물게 콜백 직후 지연 대비
 
-        return Optional.of(buildResponseFor(key));
+        return Optional.of(buildResponseFor(key, jobId));
     }
 
     /** 롱폴링: 최대 waitSec 동안 DB 갱신을 재확인(콜백이 오면 바로 응답) */
@@ -69,23 +73,29 @@ public class OnlyOfficeResultService {
         }
     }
 
+<<<<<<< HEAD
     private OpenDocResponse buildResponseFor(String s3Key) {
         // Presigned GET
         GetObjectRequest get = GetObjectRequest.builder()
                 .bucket(bucket)
                 .key(s3Key)
                 .build();
+=======
+    private OpenDocResponse buildResponseFor(String s3Key, String jobId) { // jobId 파라미터 필요
+        
+        // ✅ 변경: 백엔드 프록시 URL 생성
+        // 예: https://redocs.co.kr/api/onlyoffice/proxy/download/e88d36c7...
+        // ⚠️ 주의: serverUrl 끝에 슬래시(/)가 있으면 안 됩니다. 방어 코드 추가
+        String finalServerUrl = serverUrl.endsWith("/") ? serverUrl.substring(0, serverUrl.length() - 1) : serverUrl;
+        String proxyUrl = String.format("%s/api/onlyoffice/proxy/download/%s", finalServerUrl, jobId);
+>>>>>>> origin/develop
 
-        GetObjectPresignRequest preq = GetObjectPresignRequest.builder()
-                .signatureDuration(Duration.ofSeconds(s3Exp))
-                .getObjectRequest(get)
-                .build();
-
-        PresignedGetObjectRequest signed = presigner.presignGetObject(preq);
-
-        // OnlyOffice용 docKey(<=20자) + JWT
         String docKey = keyGen.generate(16);
-        JwtResult jwtResult = jwtService.signForViewer(docKey, signed.url().toString());
+        String title = "rendered.docx";
+        String fileType = "docx";
+
+        // 토큰 생성 시 프록시 URL을 사용
+        JwtResult jwtResult = jwtService.signForViewer(docKey, proxyUrl, title);
 
         // 파일명/타입 결정 (FE 파싱 로직 제거 위함)
         String title = "rendered.docx";
@@ -93,7 +103,7 @@ public class OnlyOfficeResultService {
 
         return new OpenDocResponse(
                 docKey,
-                signed.url().toString(),
+                proxyUrl,       // 여기에 S3 주소 대신 프록시 주소가 들어갑니다.
                 jwtResult.getToken(),
                 s3Exp,
                 jwtService.expiresSec(),

@@ -16,14 +16,13 @@ services:
     environment:
       - JWT_ENABLED=true
       - JWT_SECRET=${JWT_SECRET}
+      - JWT_HEADER=AuthorizationJwt   # ✅ local-production.json과 동일하게 맞춤
       - DOC_SERVER_ALLOW_PRIVATE_IP_ADDRESS=true
-      - ONLYOFFICE_SETTINGS_URL=/etc/onlyoffice/documentserver/local-production.json # ◀◀◀ 이 줄 추가
+      - DS_PORT=80
     volumes:
       - onlyoffice_data:/var/www/onlyoffice/Data
       - onlyoffice_logs:/var/log/onlyoffice
     networks:
-      - redocs-net # ◀◀◀ 'onlyoffice' 컨테이너를 이 네트워크에 연결
+      - redocs-net
     ports:
       - "8082:80"
-
-# (e109-be와 mysql-container 서비스 정의는 여기서 모두 삭제합니다)

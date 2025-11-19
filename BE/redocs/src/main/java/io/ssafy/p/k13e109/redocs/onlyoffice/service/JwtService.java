@@ -49,7 +49,7 @@ public class JwtService {
         return Keys.hmacShaKeyFor(bytes);
     }
 
-    public JwtResult signForViewer(String docKey, String s3Url) {
+    public JwtResult signForViewer(String docKey, String s3Url, String title) {
         var now = Instant.now();
         var exp = now.plusSeconds(expiresSec);
 
@@ -60,7 +60,8 @@ public class JwtService {
         // OnlyOffice가 기대하는 중첩된 'document' 클레임 구조 생성
         Map<String, Object> documentClaims = Map.of(
                 "key", docKey,
-                "url", s3Url
+                "url", s3Url,
+                "title", title // Add this line
         );
 
         // 프론트가 전달하는 config와 동일한 구조를 만들어줍니다.
