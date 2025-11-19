@@ -1,7 +1,7 @@
 package io.ssafy.p.k13e109.redocs.onlyoffice.service;
 
 import io.ssafy.p.k13e109.redocs.onlyoffice.dto.OpenDocResponse;
-import io.ssafy.p.k13e109.redocs.onlyoffice.dto.JwtResult; 
+import io.ssafy.p.k13e109.redocs.onlyoffice.dto.JwtResult;
 import io.ssafy.p.k13e109.redocs.onlyoffice.support.DocumentKeyGenerator;
 import io.ssafy.p.k13e109.redocs.s3.domain.Job;
 import io.ssafy.p.k13e109.redocs.s3.repository.JobRepository;
@@ -31,9 +31,9 @@ public class OnlyOfficeResultService {
 
     @Value("${app.s3.bucket}") private String bucket;
     @Value("${app.s3.presign-exp-seconds:900}") private int s3Exp;
-    
+
     // 내 서버의 도메인 주소 (application.yml 등에서 주입받는 것 권장)
-    @Value("${app.server.url:https://redocs.co.kr}") 
+    @Value("${app.server.url:https://redocs.co.kr}")
     private String serverUrl;
 
 
@@ -74,7 +74,7 @@ public class OnlyOfficeResultService {
     }
 
     private OpenDocResponse buildResponseFor(String s3Key, String jobId) { // jobId 파라미터 필요
-        
+
         // ✅ 변경: 백엔드 프록시 URL 생성
         // 예: https://redocs.co.kr/api/onlyoffice/proxy/download/e88d36c7...
         // ⚠️ 주의: serverUrl 끝에 슬래시(/)가 있으면 안 됩니다. 방어 코드 추가
