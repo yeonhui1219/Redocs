@@ -11,28 +11,64 @@ import java.util.concurrent.ConcurrentHashMap;
 @Component
 public class OnlyOfficeStreamRegistry {
 
+    // 현재 연결된 SSE
     private final Map<String, SseEmitter> byJob = new ConcurrentHashMap<>();
+    // 구독자가 없을 때 먼저 도착한 READY 이벤트를 임시 보관
+    private final Map<String, OnlyOfficeReadyEvent> pendingReady = new ConcurrentHashMap<>();
 
     public SseEmitter register(String jobId, long timeoutMs) {
         SseEmitter em = new SseEmitter(timeoutMs);
-        em.onCompletion(() -> byJob.remove(jobId));
-        em.onTimeout(() -> byJob.remove(jobId));
+
+        em.onCompletion(() -> {
+            byJob.remove(jobId);
+        });
+        em.onTimeout(() -> {
+            byJob.remove(jobId);
+        });
+
         byJob.put(jobId, em);
-        // 초기 ping
-        try { em.send(SseEmitter.event().name("ping").data("ok")); } catch (IOException ignored) {}
+
+        try {
+            // 1) 초기 ping
+            em.send(SseEmitter.event().name("ping").data("ok"));
+
+            // 2) 이미 READY 이벤트가 도착해 있었다면 즉시 전송
+            OnlyOfficeReadyEvent ready = pendingReady.remove(jobId);
+            if (ready != null) {
+                em.send(SseEmitter.event()
+                        .name("onlyoffice_ready")
+                        .data(ready));
+                em.complete();
+                byJob.remove(jobId);
+            }
+        } catch (IOException e) {
+            byJob.remove(jobId);
+            em.completeWithError(e);
+        }
+
         return em;
     }
 
     public void pushReady(OnlyOfficeReadyEvent event) {
-        SseEmitter em = byJob.get(event.jobId());
-        if (em == null) return; // 구독자가 아직 없으면 무시
+        String jobId = event.jobId();
+        SseEmitter em = byJob.get(jobId);
+
+        // 아직 구독자가 없으면 -> 나중에 구독할 때 보내줄 수 있게 보관
+        if (em == null) {
+            pendingReady.put(jobId, event);
+            return;
+        }
+
         try {
-            em.send(SseEmitter.event().name("onlyoffice_ready").data(event));
-            // 한 번 보냈으면 연결 정리(원하면 유지해도 됨)
+            em.send(SseEmitter.event()
+                    .name("onlyoffice_ready")
+                    .data(event));
             em.complete();
-            byJob.remove(event.jobId());
+            byJob.remove(jobId);
+            pendingReady.remove(jobId);
         } catch (Exception e) {
-            byJob.remove(event.jobId());
+            byJob.remove(jobId);
+            pendingReady.remove(jobId);
         }
     }
 }
