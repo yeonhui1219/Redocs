@@ -68,7 +68,7 @@ public class JwtService {
         Map<String, Object> editorConfigClaims = Map.of(
                 "mode", "edit", // "edit" 또는 "view"
                 "user", Map.of("id", userId, "name", userName), // 생성된 랜덤 유저 정보 사용
-                "callbackUrl", "http://e109-be:8080/onlyoffice/callback"
+                "callbackUrl", "https://redocs.co.kr/api/onlyoffice/callback"
         );
 
         Map<String,Object> claims = Map.of(
