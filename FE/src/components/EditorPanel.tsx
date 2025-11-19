@@ -207,13 +207,21 @@ export default function EditorPanel() {
         )}
 
         {!error && isScriptLoaded && config && (
-          // 5. [오류 수정] <AnyDocumentEditor> -> <DocumentEditor>로 변경
-          <DynamicDocumentEditor
-            id="onlyoffice-editor"
-            documentServerUrl="https://redocs.co.kr/ds/"
-            config={config}
-
-          />
+          // <DynamicDocumentEditor
+          //   id="onlyoffice-editor"
+          //   documentServerUrl="https://redocs.co.kr/ds/"
+          //   config={config}
+          // />
+          <iframe
+            src={`https://view.officeapps.live.com/op/embed.aspx?src=${config.document.url}`}
+            width="100%"
+            height="100%"
+            frameBorder="0"
+          >
+            This is an embedded <a target="_blank" href="http://office.com">
+            Microsoft Office</a> document, powered by <a target="_blank" href="http://office.com/webapps">
+            Office Online</a>.
+          </iframe>
         )}
 
         {!error && (!config || !isScriptLoaded) && (
