@@ -85,7 +85,8 @@ export default function EditorPanel() {
     const handleReady = (data: OnlyOfficeReadyData) => {
 
       // ✅ [수정] 백엔드 DTO 필드명 변경에 따라 's3Url' 대신 'url'을 사용합니다.
-      const { docKey, url, token, title, fileType } = data;
+      const { docKey, token, title, fileType } = data;
+      const docUrl = data.url || (data as any).s3Url;
 
 
 
@@ -123,7 +124,7 @@ export default function EditorPanel() {
 
           title: title,
 
-          url: url, // ✅ [수정] 's3Url' 대신 'url' 변수 사용
+          url: docUrl,
 
         },
 
