@@ -133,7 +133,9 @@ public class OnlyOfficeFileService {
                 resp.setHeader("Last-Modified", lm);
             }
             resp.setStatus(HttpServletResponse.SC_OK);
-        } catch (NoSuchKeyException | S3Exception e) {
+
+        // 🔽🔽🔽 여기만 수정
+        } catch (S3Exception e) {
             log.warn("[OnlyOfficeFileService] HEAD 404 after retry: jobId={}, key={}, error={}",
                     jobId, key, e.toString());
             resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
@@ -143,6 +145,7 @@ public class OnlyOfficeFileService {
             resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
         }
     }
+
 
     /* =========================
      * GET / RANGE: 실제 다운로드
@@ -199,7 +202,9 @@ public class OnlyOfficeFileService {
                 in.transferTo(out);
                 out.flush();
             }
-        } catch (NoSuchKeyException | S3Exception e) {
+
+        // 🔽🔽🔽 여기만 수정
+        } catch (S3Exception e) {
             log.warn("[OnlyOfficeFileService] GET 404 after retry: jobId={}, key={}, error={}",
                     jobId, key, e.toString());
             resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
@@ -209,4 +214,4 @@ public class OnlyOfficeFileService {
             resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
         }
     }
-}
+
