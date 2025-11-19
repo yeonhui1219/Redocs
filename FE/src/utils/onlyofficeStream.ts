@@ -2,13 +2,15 @@
 
 // SSE 이벤트(onlyoffice_ready)에서 받는 데이터의 타입 정의
 export interface OnlyOfficeReadyData {
-  jobId: string;
   docKey: string;
-  s3Url: string;
+  url: string;
   token: string;
   expiresInSec: number;
   tokenExpiresInSec: number;
+  userId: string;
+  userName: string;
   title?: string;
+  fileType: string;
 }
 
 // 이 함수에 전달할 콜백 함수들의 타입 정의

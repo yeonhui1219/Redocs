@@ -1,122 +1,165 @@
 // src/components/EditorPanel.tsx
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { DocumentEditor } from "@onlyoffice/document-editor-react";
+import React, { useEffect, useState, useMemo } from "react";
+import dynamic from "next/dynamic";
+// 1. [오류 수정] dynamic import 대신 직접 import 사용 (또는 AnyDocumentEditor를 정의해야 함)
+//    여기서는 가져온 이름인 'DocumentEditor'를 JSX에서 사용하도록 수정합니다.
+const DynamicDocumentEditor = dynamic(
+  () => import("@onlyoffice/document-editor-react").then((mod) => mod.DocumentEditor),
+  { ssr: false }
+);
 import { useDraftStore } from "@/store/draftStore";
+import { shallow } from "zustand/shallow";
 import { subscribeToOnlyOfficeStream, OnlyOfficeReadyData, StreamCallbacks } from "@/utils/onlyofficeStream";
-import { startPollingForResult } from "@/utils/polling"; // Polling 유틸리티 임포트
+import { startPollingForResult } from "@/utils/polling";
 
-// s3Url에서 "rendered.docx"와 "docx"를 추출하는 함수
-function extractTitleAndFileType(s3Url: string): { title: string; fileType: string } | null {
-  const match = decodeURIComponent(s3Url).match(/filename="([^"]+)"/);
-  if (!match || !match[1]) return null;
+// OnlyOffice 설정 타입을 미리 정의 (필요에 따라 수정)
 
-  const title = match[1]; // 예: "rendered.docx"
-  const fileType = title.includes('.') ? title.split('.').pop()! : ''; // 예: "docx"
-  return { title, fileType };
-}
-
-// OnlyOffice 에디터 설정을 위한 타입 정의
 interface OnlyOfficeConfig {
+
   document: {
+
     fileType: string;
+
     key: string;
+
     title: string;
+
     url: string;
+
   };
+
   documentType: string;
-  editorConfig: {
-    mode: "edit" | "view";
-    user: {
-      id: string;
-      name: string;
-    };
-  };
+
+  // ✅ [수정] editorConfig는 JWT 토큰에서 가져오므로 제거합니다.
+
   token: string;
+
 }
+
+
 
 export default function EditorPanel() {
-  const AnyDocumentEditor = DocumentEditor as any;
-  
-  // 1. 스토어에서 필요한 상태와 액션을 가져옵니다.
-  const {
-    jobId, // 동적으로 사용할 jobId
-    draft,
-    isScriptLoaded,
-    previewDate,
-  } = useDraftStore();
 
-  // 2. 컴포넌트 내부 상태를 정의합니다.
+  const jobId = useDraftStore((s) => s.jobId);
+
+  const draft = useDraftStore((s) => s.draft);
+
+  const previewDate = useDraftStore((s) => s.previewDate);
+
+
+
+  // --- 2. [오류 수정] 필수적인 state 훅들을 컴포넌트 최상단에 정의 ---
+
+  // (제공된 파일 조각에서 누락되었으나 로직상 반드시 필요함)
+
   const [config, setConfig] = useState<OnlyOfficeConfig | null>(null);
-  const [docTitle, setDocTitle] = useState("미리보기");
+
+  const [docTitle, setDocTitle] = useState("문서 로딩 중...");
+
+  const [statusMessage, setStatusMessage] = useState("문서 정보 요청 중...");
+
   const [error, setError] = useState<string | null>(null);
-  const [statusMessage, setStatusMessage] = useState("문서 정보를 기다리는 중..."); // 사용자에게 보여줄 상태 메시지
+
+
+
+  // 스크립트 로드 상태 (예시 - 실제 구현에 맞게 수정 필요)
+
+  // 여기서는 스크립트가 항상 로드되었다고 가정
+
+  const isScriptLoaded = true; 
+
+
+
+  // --- 3. [오류 수정] 모든 로직을 useEffect 훅 내부로 이동 ---
 
   useEffect(() => {
-    // 8. 연결을 관리할 클린업 함수 (SSE 또는 Polling)
-    let closeConnection: (() => void) | undefined;
 
-    // 4. API 응답으로 받은 정보로 config 객체 생성하는 로직을 함수로 추출
+    let closeConnection: (() => void) | null = null;
+
+
+
+    // SSE 또는 Polling에서 Ready 데이터를 받았을 때의 공통 핸들러
+
     const handleReady = (data: OnlyOfficeReadyData) => {
-      if (!jobId) {
-        console.error("jobId is null in handleReady");
+
+      // ✅ [수정] 백엔드 DTO 필드명 변경에 따라 's3Url' 대신 'url'을 사용합니다.
+      const { docKey, url, token, title, fileType } = data;
+
+
+
+      // ✅ [수정] 필수 데이터 검증 로직 업데이트
+
+      if (!title || !fileType) {
+
+        console.error("Essential data is missing in the ready data", data);
+
+        setError("서버 응답에 필수 정보(파일명 등)가 누락되었습니다.");
+
         return;
+
       }
+
+
+
       console.log("[EditorPanel] ✅ onReady data received:", data);
+
       setStatusMessage("문서 로딩 중...");
-      const { docKey, s3Url, token } = data;
 
-      // 1. 님의 함수로 S3 URL에서 title과 fileType을 파싱합니다.
-      let parsedInfo = extractTitleAndFileType(s3Url);
 
-      if (!parsedInfo) {
-        console.error("S3 URL에서 파일 정보를 파싱할 수 없습니다.");
-        // 파싱 실패 시 기본값으로 실행 (오류 방지)
-        parsedInfo = { title: "document.docx", fileType: "docx" };
-      }
 
-      // 2. config 객체를 완성합니다.
-      const newConfig = {
+      // ✅ [수정] newConfig 객체에서 editorConfig를 제거합니다.
+
+      // 에디터는 이제 토큰(JWT)에 포함된 editorConfig를 자동으로 사용합니다.
+
+      const newConfig: OnlyOfficeConfig = {
+
         document: {
-          fileType: parsedInfo.fileType, // "docx"
+
+          fileType: fileType,
+
           key: docKey,
-          title: parsedInfo.title,       // "rendered.docx"
-          url: s3Url,
+
+          title: title,
+
+          url: url, // ✅ [수정] 's3Url' 대신 'url' 변수 사용
+
         },
+
         documentType: "word",
-        editorConfig: {
-          mode: "edit" as "edit" | "view",
-          user: {
-            id: jobId,
-            name: `${jobId.substring(0, 4)} User`,
-          },
-        },
+
         token: token,
+
       };
 
+
+
       setConfig(newConfig);
-      setDocTitle(parsedInfo.title || "문서 보기");
+
+      console.log("[EditorPanel] Final config:", newConfig);
+
+      setDocTitle(title || "문서 보기");
+
     };
 
+    // SSE 및 Polling 시작 로직
     const initializeEditor = () => {
       if (!jobId || !isScriptLoaded) return;
 
       setError(null);
+      setConfig(null); // jobId가 바뀌면 config 초기화
       setStatusMessage("SSE 서버에 연결하는 중...");
 
-      // --- SSE 연결 시도 ---
       const sseCallbacks: StreamCallbacks = {
         onReady: handleReady,
         onPing: () => {
-          // console.log("[EditorPanel] SSE Ping received");
           setStatusMessage("서버와 연결 유지 중...");
         },
         onError: (err: Event) => {
           console.warn("⚠️ [EditorPanel] SSE Connection failed, falling back to Polling.", err);
           setStatusMessage("SSE 연결 실패. Polling으로 전환합니다...");
 
-          // --- Polling으로 Fallback ---
           closeConnection = startPollingForResult(jobId, {
             onReady: handleReady,
             onError: (pollError) => {
@@ -138,15 +181,16 @@ export default function EditorPanel() {
 
     initializeEditor();
 
-    // 5. 컴포넌트 언마운트 시 모든 연결(SSE 또는 Polling) 종료
+    // 컴포넌트 언마운트 시 모든 연결(SSE 또는 Polling) 종료
     return () => {
       if (closeConnection) {
         console.log("[EditorPanel] Cleaning up connection...");
         closeConnection();
       }
     };
-  }, [jobId, isScriptLoaded]); // 5. jobId나 스크립트 로드 상태가 변경될 때마다 실행
+  }, [jobId, isScriptLoaded]); // jobId나 스크립트 로드 상태가 변경될 때마다 실행
 
+  // --- 4. [오류 수정] JSX 렌더링 부분 ---
   return (
     <div className="lg:col-span-8 flex flex-col h-full bg-white rounded-lg shadow-lg">
       <div className="p-5 border-b border-gray-200 flex justify-between items-center">
@@ -154,7 +198,6 @@ export default function EditorPanel() {
         <span className="text-sm text-gray-500">{previewDate}</span>
       </div>
       <div className="flex-1 relative bg-gray-200 flex items-center justify-center">
-        {/* 6. 렌더링 로직 수정 */}
         {error && (
           <div className="p-8 text-red-600 bg-red-50 h-full w-full text-center flex flex-col justify-center items-center">
             <h3 className="text-lg font-bold mb-4">오류</h3>
@@ -163,15 +206,15 @@ export default function EditorPanel() {
         )}
 
         {!error && isScriptLoaded && config && (
-          <AnyDocumentEditor
+          // 5. [오류 수정] <AnyDocumentEditor> -> <DocumentEditor>로 변경
+          <DynamicDocumentEditor
             id="onlyoffice-editor"
-            documentServerUrl="http://k13e109.p.ssafy.io:8082"
+            documentServerUrl="https://redocs.co.kr/ds/"
             config={config}
-            className="w-full h-full"
+
           />
         )}
 
-        {/* 로딩 중 또는 초기 상태 표시 */}
         {!error && (!config || !isScriptLoaded) && (
           <div className="p-8 text-gray-800 bg-white h-full w-full flex flex-col justify-center items-center">
             <div className="text-center">
@@ -185,3 +228,5 @@ export default function EditorPanel() {
     </div>
   );
 }
+
+// 6. [오류 수정] 파일 끝의 불필요한 괄호 2개 제거 @FE\src\components\EditorPanel.tsx

@@ -27,12 +27,22 @@ spring:
     url: "jdbc:mysql://${MYSQL_URL}?useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=utf8&serverTimezone=Asia/Seoul"
     username: ${MYSQL_USERNAME}
     password: ${MYSQL_PASSWORD}
+    hikari:
+      data-source-properties:
+        useUnicode: true
+        characterEncoding: utf8
+      connection-init-sql: "SET NAMES utf8mb4 COLLATE utf8mb4_general_ci"
   jpa:
     hibernate:
       ddl-auto: update                 # 엔티티로 테이블 생성/업데이트
     show-sql: true
     properties:
       hibernate.format_sql: true
+      hibernate:
+        connection:
+          charSet: UTF-8
+        jdbc:
+          time_zone: Asia/Seoul
 
 server:
   servlet:

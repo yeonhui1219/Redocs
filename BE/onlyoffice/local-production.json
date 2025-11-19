@@ -1,0 +1,23 @@
+{
+  "services": {
+    "CoAuthoring": {
+      "token": {
+        "enable": {
+          "request": {
+            "inbox": true,
+            "outbox": true
+          },
+          "browser": true
+        },
+        "inbox": {
+          "header": "AuthorizationJwt",
+          "inBody": false
+        },
+        "outbox": {
+          "header": "AuthorizationJwt",
+          "inBody": false
+        }
+      }
+    }
+  }
+}
