@@ -73,6 +73,14 @@ public class OnlyOfficeResultService {
         }
     }
 
+<<<<<<< HEAD
+    private OpenDocResponse buildResponseFor(String s3Key) {
+        // Presigned GET
+        GetObjectRequest get = GetObjectRequest.builder()
+                .bucket(bucket)
+                .key(s3Key)
+                .build();
+=======
     private OpenDocResponse buildResponseFor(String s3Key, String jobId) { // jobId 파라미터 필요
         
         // ✅ 변경: 백엔드 프록시 URL 생성
@@ -80,6 +88,7 @@ public class OnlyOfficeResultService {
         // ⚠️ 주의: serverUrl 끝에 슬래시(/)가 있으면 안 됩니다. 방어 코드 추가
         String finalServerUrl = serverUrl.endsWith("/") ? serverUrl.substring(0, serverUrl.length() - 1) : serverUrl;
         String proxyUrl = String.format("%s/api/onlyoffice/proxy/download/%s", finalServerUrl, jobId);
+>>>>>>> origin/develop
 
         String docKey = keyGen.generate(16);
         String title = "rendered.docx";
@@ -87,6 +96,10 @@ public class OnlyOfficeResultService {
 
         // 토큰 생성 시 프록시 URL을 사용
         JwtResult jwtResult = jwtService.signForViewer(docKey, proxyUrl, title);
+
+        // 파일명/타입 결정 (FE 파싱 로직 제거 위함)
+        String title = "rendered.docx";
+        String fileType = "docx";
 
         return new OpenDocResponse(
                 docKey,
