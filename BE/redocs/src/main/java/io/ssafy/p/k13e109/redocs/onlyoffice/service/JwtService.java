@@ -3,7 +3,7 @@ package io.ssafy.p.k13e109.redocs.onlyoffice.service;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Date;
-import java.util.Map; // ◀◀◀ [추가] DTO 패키지의 JwtResult를 임포트
+import java.util.Map;
 import java.util.UUID;
 
 import javax.crypto.SecretKey;
@@ -49,7 +49,10 @@ public class JwtService {
         return Keys.hmacShaKeyFor(bytes);
     }
 
-    public JwtResult signForViewer(String docKey, String s3Url, String title) {
+    /**
+     * fileUrl: 프록시 URL (ex: https://redocs.co.kr/api/onlyoffice/file/{jobId})
+     */
+    public JwtResult signForViewer(String docKey, String fileUrl, String title) {
         var now = Instant.now();
         var exp = now.plusSeconds(expiresSec);
 
@@ -57,23 +60,26 @@ public class JwtService {
         String userId = UUID.randomUUID().toString();
         String userName = "User-" + userId.substring(0, 8);
 
-        // OnlyOffice가 기대하는 중첩된 'document' 클레임 구조 생성
+        // OnlyOffice가 기대하는 중첩된 'document' 클레임 구조
         Map<String, Object> documentClaims = Map.of(
                 "key", docKey,
-                "url", s3Url,
-                "title", title // Add this line
+                "url", fileUrl,
+                "title", title
         );
 
-        // 프론트가 전달하는 config와 동일한 구조를 만들어줍니다.
+        // editorConfig도 토큰에 포함
         Map<String, Object> editorConfigClaims = Map.of(
                 "mode", "edit", // "edit" 또는 "view"
-                "user", Map.of("id", userId, "name", userName), // 생성된 랜덤 유저 정보 사용
+                "user", Map.of(
+                        "id", userId,
+                        "name", userName
+                ),
                 "callbackUrl", "https://redocs.co.kr/api/onlyoffice/callback"
         );
 
-        Map<String,Object> claims = Map.of(
+        Map<String, Object> claims = Map.of(
                 "document", documentClaims,
-                "editorConfig", editorConfigClaims, // <--- editorConfig를 토큰 페이로드에 추가
+                "editorConfig", editorConfigClaims,
                 "role", "viewer"
         );
 
@@ -84,11 +90,13 @@ public class JwtService {
                 .claims(claims)
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(exp))
-                .signWith(key, Jwts.SIG.HS256)   // ✅ JJWT 0.12.x 스타일
+                .signWith(key, Jwts.SIG.HS256)
                 .compact();
 
         return new JwtResult(token, userId, userName);
     }
 
-    public int expiresSec() { return expiresSec; }
+    public int expiresSec() {
+        return expiresSec;
+    }
 }
