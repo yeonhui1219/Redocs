@@ -9,12 +9,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import software.amazon.awssdk.core.ResponseInputStream;
+import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.services.s3.S3Client;
-import software.amazon.awssdk.services.s3.model.GetObjectRequest;
-import software.amazon.awssdk.services.s3.model.GetObjectResponse;
-import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
-import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
-import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
+import software.amazon.awssdk.services.s3.model.*;
 
 import java.io.IOException;
 import java.time.ZoneOffset;
@@ -32,27 +29,93 @@ public class OnlyOfficeFileService {
     @Value("${app.s3.bucket}")
     private String bucket;
 
+    // 최대 재시도 횟수 / 딜레이
+    private static final int MAX_RETRY = 10;         // 최대 10번
+    private static final long RETRY_DELAY_MS = 1000; // 1초 간격 → 최대 10초
+
     private Job mustGetJob(String jobId) {
         return jobRepository.findById(jobId)
                 .orElseThrow(() -> new IllegalArgumentException("jobId not found: " + jobId));
     }
 
-    /**
-     * HEAD 응답 헤더 작성
-     * OnlyOffice가 파일 유무/길이 확인할 때 사용
-     */
-    public void writeHead(String jobId, HttpServletResponse resp) {
-        try {
-            Job job = mustGetJob(jobId);
-            String key = job.getRenderedS3Key(); // ex) rendered/report/{company}/{jobId}/rendered.docx
-            if (key == null || key.isBlank()) {
-                throw new IllegalArgumentException("rendered key not set for jobId=" + jobId);
-            }
+    /* =========================
+     * 공통: S3 HEAD / GET 재시도 래퍼
+     * ========================= */
 
-            HeadObjectResponse h = s3.headObject(HeadObjectRequest.builder()
-                    .bucket(bucket)
-                    .key(key)
-                    .build());
+    private HeadObjectResponse safeHeadObject(String key) {
+        int attempt = 0;
+        while (true) {
+            attempt++;
+            try {
+                return s3.headObject(HeadObjectRequest.builder()
+                        .bucket(bucket)
+                        .key(key)
+                        .build());
+            } catch (NoSuchKeyException e) {
+                log.warn("[OnlyOfficeFileService] headObject NoSuchKey (try {}/{}): key={}",
+                        attempt, MAX_RETRY, key);
+                if (attempt >= MAX_RETRY) throw e;
+                sleepQuiet(RETRY_DELAY_MS);
+            } catch (S3Exception e) {
+                if (e.statusCode() == 404) {
+                    log.warn("[OnlyOfficeFileService] headObject 404 (try {}/{}): key={}",
+                            attempt, MAX_RETRY, key);
+                    if (attempt >= MAX_RETRY) throw e;
+                    sleepQuiet(RETRY_DELAY_MS);
+                } else {
+                    throw e;
+                }
+            }
+        }
+    }
+
+    private ResponseInputStream<GetObjectResponse> safeGetObject(GetObjectRequest request) {
+        int attempt = 0;
+        while (true) {
+            attempt++;
+            try {
+                return s3.getObject(request);
+            } catch (NoSuchKeyException e) {
+                log.warn("[OnlyOfficeFileService] getObject NoSuchKey (try {}/{}): key={}",
+                        attempt, MAX_RETRY, request.key());
+                if (attempt >= MAX_RETRY) throw e;
+                sleepQuiet(RETRY_DELAY_MS);
+            } catch (S3Exception e) {
+                if (e.statusCode() == 404) {
+                    log.warn("[OnlyOfficeFileService] getObject 404 (try {}/{}): key={}",
+                            attempt, MAX_RETRY, request.key());
+                    if (attempt >= MAX_RETRY) throw e;
+                    sleepQuiet(RETRY_DELAY_MS);
+                } else {
+                    throw e;
+                }
+            }
+        }
+    }
+
+    private void sleepQuiet(long ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /* =========================
+     * HEAD: OnlyOffice 사전 체크
+     * ========================= */
+
+    public void writeHead(String jobId, HttpServletResponse resp) {
+        Job job = mustGetJob(jobId);
+        String key = job.getRenderedS3Key(); // ex) rendered/report/{company}/{jobId}/rendered.docx
+        if (key == null || key.isBlank()) {
+            log.warn("[OnlyOfficeFileService] HEAD 404: rendered key not set for jobId={}", jobId);
+            resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
+            return;
+        }
+
+        try {
+            HeadObjectResponse h = safeHeadObject(key);
 
             String contentType = h.contentType() != null
                     ? h.contentType()
@@ -70,19 +133,21 @@ public class OnlyOfficeFileService {
                 resp.setHeader("Last-Modified", lm);
             }
             resp.setStatus(HttpServletResponse.SC_OK);
-        } catch (IllegalArgumentException | NoSuchKeyException e) {
-            log.warn("[OnlyOfficeFileService] HEAD 404: {}", e.getMessage());
+        } catch (NoSuchKeyException | S3Exception e) {
+            log.warn("[OnlyOfficeFileService] HEAD 404 after retry: jobId={}, key={}, error={}",
+                    jobId, key, e.toString());
             resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
-        } catch (Exception e) {
-            log.error("[OnlyOfficeFileService] HEAD 500", e);
+        } catch (SdkException e) {
+            log.error("[OnlyOfficeFileService] HEAD 500: jobId={}, key={}, error={}",
+                    jobId, key, e.toString());
             resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
         }
     }
 
-    /**
-     * GET / RANGE 스트리밍
-     * OnlyOffice가 실제 파일을 가져갈 때 사용하는 엔드포인트
-     */
+    /* =========================
+     * GET / RANGE: 실제 다운로드
+     * ========================= */
+
     public void stream(String jobId, String range, HttpServletResponse resp) throws IOException {
         Job job = mustGetJob(jobId);
         String key = job.getRenderedS3Key();
@@ -90,51 +155,58 @@ public class OnlyOfficeFileService {
             throw new IllegalArgumentException("rendered key not set for jobId=" + jobId);
         }
 
-        // 먼저 메타 읽어서 타입/길이 확보
-        HeadObjectResponse head = s3.headObject(HeadObjectRequest.builder()
-                .bucket(bucket)
-                .key(key)
-                .build());
+        try {
+            // 메타 먼저 (재시도 포함)
+            HeadObjectResponse head = safeHeadObject(key);
 
-        String contentType = head.contentType() != null
-                ? head.contentType()
-                : "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+            String contentType = head.contentType() != null
+                    ? head.contentType()
+                    : "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
-        resp.setHeader("Content-Type", contentType);
-        resp.setHeader("Accept-Ranges", "bytes");
+            resp.setHeader("Content-Type", contentType);
+            resp.setHeader("Accept-Ranges", "bytes");
 
-        GetObjectRequest.Builder getReq = GetObjectRequest.builder()
-                .bucket(bucket)
-                .key(key);
+            GetObjectRequest.Builder getReq = GetObjectRequest.builder()
+                    .bucket(bucket)
+                    .key(key);
 
-        boolean ranged = (range != null && !range.isBlank());
-        if (ranged) {
-            // ex) "bytes=0-1023"
-            getReq.range(range);
-        }
-
-        try (ResponseInputStream<GetObjectResponse> in = s3.getObject(getReq.build());
-             ServletOutputStream out = resp.getOutputStream()) {
-
-            GetObjectResponse meta = in.response();
-
+            boolean ranged = (range != null && !range.isBlank());
             if (ranged) {
-                // 부분 응답
-                resp.setStatus(HttpServletResponse.SC_PARTIAL_CONTENT); // 206
-                if (meta.contentRange() != null) {
-                    resp.setHeader("Content-Range", meta.contentRange());
-                }
-                if (meta.contentLength() != null) {
-                    resp.setHeader("Content-Length", String.valueOf(meta.contentLength()));
-                }
-            } else {
-                // 전체 응답
-                resp.setStatus(HttpServletResponse.SC_OK);
-                resp.setHeader("Content-Length", String.valueOf(head.contentLength()));
+                // ex) "bytes=0-1023"
+                getReq.range(range);
             }
 
-            in.transferTo(out);
-            out.flush();
+            try (ResponseInputStream<GetObjectResponse> in = safeGetObject(getReq.build());
+                 ServletOutputStream out = resp.getOutputStream()) {
+
+                GetObjectResponse meta = in.response();
+
+                if (ranged) {
+                    // 부분 응답
+                    resp.setStatus(HttpServletResponse.SC_PARTIAL_CONTENT); // 206
+                    if (meta.contentRange() != null) {
+                        resp.setHeader("Content-Range", meta.contentRange());
+                    }
+                    if (meta.contentLength() != null) {
+                        resp.setHeader("Content-Length", String.valueOf(meta.contentLength()));
+                    }
+                } else {
+                    // 전체 응답
+                    resp.setStatus(HttpServletResponse.SC_OK);
+                    resp.setHeader("Content-Length", String.valueOf(head.contentLength()));
+                }
+
+                in.transferTo(out);
+                out.flush();
+            }
+        } catch (NoSuchKeyException | S3Exception e) {
+            log.warn("[OnlyOfficeFileService] GET 404 after retry: jobId={}, key={}, error={}",
+                    jobId, key, e.toString());
+            resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
+        } catch (SdkException e) {
+            log.error("[OnlyOfficeFileService] GET 500: jobId={}, key={}, error={}",
+                    jobId, key, e.toString());
+            resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
         }
     }
 }
