@@ -1,29 +1,12 @@
 spring:
-  profiles:
-    active: dev
   application:
     name: redocs
   jackson:
     serialization:
       write-dates-as-timestamps: false
-#  h2:
-#    console:
-#      enabled: true
-#      path: /h2-console                # 최종 접속 경로: http://localhost:8081/api/h2-console
-#      settings:
-#        web-allow-others: true         # 원격 접속 허용(로컬만 쓰면 생략 가능)
-#  datasource:
-#    url: jdbc:h2:mem:redocs;MODE=MySQL;DB_CLOSE_DELAY=-1;DATABASE_TO_UPPER=false
-#    driver-class-name: org.h2.Driver
-#    username: sa
-#    password:
+
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-#    url: jdbc:mysql://k13e109.p.ssafy.io:3306/redocs
-#      ?useSSL=false
-#      &allowPublicKeyRetrieval=true
-#      &characterEncoding=utf8
-#      &serverTimezone=Asia/Seoul
     url: "jdbc:mysql://${MYSQL_URL}?useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=utf8&serverTimezone=Asia/Seoul"
     username: ${MYSQL_USERNAME}
     password: ${MYSQL_PASSWORD}
@@ -32,9 +15,10 @@ spring:
         useUnicode: true
         characterEncoding: utf8
       connection-init-sql: "SET NAMES utf8mb4 COLLATE utf8mb4_general_ci"
+
   jpa:
     hibernate:
-      ddl-auto: update                 # 엔티티로 테이블 생성/업데이트
+      ddl-auto: update
     show-sql: true
     properties:
       hibernate.format_sql: true
@@ -70,10 +54,12 @@ app:
     prefix:
       raw: raw
       extracted: extracted
+
   upload:
     minCount: 10
     maxPerFileBytes: 52428800     # 50MB
     maxTotalBytes: 1073741824     # 1GB
+
   aws:
     profile: redocs-dev
 
@@ -89,6 +75,7 @@ app:
   jwt:
     secret: ${JWT_SECRET}
     expires-sec: 900
+
   sqs:
     reviewQueueUrl: https://sqs.ap-northeast-2.amazonaws.com/611925743370/e109-redocs-review-queue
 
