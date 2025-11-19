@@ -91,3 +91,6 @@ app:
     expires-sec: 900
   sqs:
     reviewQueueUrl: https://sqs.ap-northeast-2.amazonaws.com/611925743370/e109-redocs-review-queue
+
+  server:
+    base-url: http://localhost:8081/api
