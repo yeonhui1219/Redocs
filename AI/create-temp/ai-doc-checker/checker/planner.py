@@ -18,6 +18,8 @@ ALLOWED_ACTIONS: list[str] = [
     "set_alignment",  # 문단 정렬 (문서 제목 중앙 정렬용)
     "set_indent",  # 들여쓰기 (level 기반)
     "set_line_spacing",
+    "set_paragraph_spacing",  # 문단 앞뒤 간격
+    "set_first_line_indent",  # 첫 줄 들여쓰기
     "normalize_spacing",
     "normalize_date",
     "set_margins",
@@ -151,6 +153,7 @@ def build_target_spec(rules: dict, meta: dict | None = None) -> dict:
             "percentage": line_spacing_pct
         },
         "margins": margins,
+        "layout_settings": layout_settings,  # layout_settings 전체 포함 (paragraph_spacing, indent, table_spacing 등)
         "numbering": {
             "levels": rules.get("numbering", {}).get("levels", ["1.", "가.", "1)", "가)"])
         },
@@ -811,6 +814,7 @@ def _plan_with_rules(ast: dict, spec: dict, rules: dict) -> list[EditOp]:
     line = spec.get("line_spacing", {})
     margins = spec.get("margins", {})
     date_format = spec.get("patterns", {}).get("date", "YYYY. M. D.")  # 날짜 형식 추출
+    layout_settings = spec.get("layout_settings", {})
     
     # 2) 전체 문단 공통: 본문 폰트/크기/줄간격
     if body.get("font"):
@@ -875,8 +879,8 @@ def _plan_with_rules(ast: dict, spec: dict, rules: dict) -> list[EditOp]:
             style_name = "bullet"
         elif kind == "bullet_subitem":
             style_name = "sub_bullet"
-        elif kind in ("body", "header_date", "header_department", "subject_label", "receiver_label", "sender_label", "attachment_label", "footer_label", "summary", "meta_key_value"):
-            style_name = "body"  # 모든 헤더 라벨, 요약, 메타도 body 스타일 사용
+        elif kind in ("body", "header_date", "header_department", "subject_label", "receiver_label", "sender_label", "attachment_label", "footer_label", "summary", "meta_key_value", "labeled"):
+            style_name = "body"  # 모든 헤더 라벨, 요약, 메타, labeled도 body 스타일 사용
         elif kind == "table":
             # 테이블은 스타일 적용 생략 (렌더링에서 처리)
             continue
@@ -961,6 +965,141 @@ def _plan_with_rules(ast: dict, spec: dict, rules: dict) -> list[EditOp]:
         # body, list_item도 이미 paragraph[*]에 본문 스타일 적용됨
         # 추가 스타일 적용 불필요
     
+    # 6) 문단 간격 및 들여쓰기 적용 (layout_settings 기반)
+    para_spacing = layout_settings.get("paragraph_spacing", {})
+    indent_cfg = layout_settings.get("indent", {})
+    table_spacing = layout_settings.get("table_spacing", {})
+    
+    # 변환 헬퍼 함수
+    def lines_to_points(lines: float, base_line_pt: float = None) -> int:
+        """줄 수를 포인트로 변환"""
+        if base_line_pt is None:
+            # 기본 줄간격: body 폰트 크기 × 줄간격 비율
+            body_size = body.get("size_pt", 11)
+            line_percent = line.get("percentage", 160)
+            base_line_pt = body_size * (line_percent / 100.0)
+        return int(round(lines * base_line_pt))
+    
+    def chars_to_cm(chars: int, char_width_mm: float = 3.6) -> float:
+        """글자 수를 센티미터로 변환 (1타 = 3.6mm 기준)"""
+        return (chars * char_width_mm) / 10.0
+    
+    # 문단 간격 설정
+    body_spacing = para_spacing.get("body", {})
+    section_spacing = para_spacing.get("section_title", {})
+    subsec_spacing = para_spacing.get("subsection_title", {})
+    
+    for sec in sections:
+        idx = sec.get("index", 0)
+        kind = sec.get("kind", "body")
+        level = sec.get("level", 1)
+        
+        # 섹션 제목 간격
+        if kind == "section_title" and section_spacing:
+            before = section_spacing.get("before_lines", 0)
+            after = section_spacing.get("after_lines", 0)
+            if before > 0 or after > 0:
+                ops.append(EditOp(
+                    target=f"paragraph[{idx}]",
+                    action="set_paragraph_spacing",
+                    value={
+                        "space_before": lines_to_points(before),
+                        "space_after": lines_to_points(after),
+                    },
+                    rationale="rules.layout_settings.paragraph_spacing.section_title"
+                ))
+        
+        # 소제목 간격
+        elif kind == "subsection_title" and subsec_spacing:
+            before = subsec_spacing.get("before_lines", 0)
+            after = subsec_spacing.get("after_lines", 0)
+            if before > 0 or after > 0:
+                ops.append(EditOp(
+                    target=f"paragraph[{idx}]",
+                    action="set_paragraph_spacing",
+                    value={
+                        "space_before": lines_to_points(before),
+                        "space_after": lines_to_points(after),
+                    },
+                    rationale="rules.layout_settings.paragraph_spacing.subsection_title"
+                ))
+        
+        # 본문 간격
+        elif kind in ("body", "bullet_item", "labeled") and body_spacing:
+            before = body_spacing.get("before_lines", 0)
+            after = body_spacing.get("after_lines", 0)
+            if before > 0 or after > 0:
+                ops.append(EditOp(
+                    target=f"paragraph[{idx}]",
+                    action="set_paragraph_spacing",
+                    value={
+                        "space_before": lines_to_points(before),
+                        "space_after": lines_to_points(after),
+                    },
+                    rationale="rules.layout_settings.paragraph_spacing.body"
+                ))
+        
+        # 첫 줄 들여쓰기 (본문 계열만)
+        if kind in ("body", "bullet_item", "labeled") and indent_cfg:
+            base_chars = indent_cfg.get("body_first_line_chars", 0)
+            sub_add = indent_cfg.get("subsection_additional_chars", 0)
+            
+            # 레벨에 따른 추가 들여쓰기 계산
+            total_chars = base_chars
+            if level > 1 and sub_add > 0:
+                total_chars += sub_add * (level - 1)
+            
+            if total_chars > 0:
+                ops.append(EditOp(
+                    target=f"paragraph[{idx}]",
+                    action="set_first_line_indent",
+                    value={"cm": chars_to_cm(total_chars)},
+                    rationale="rules.layout_settings.indent"
+                ))
+    
+    # 표 위·아래 공백 처리
+    if table_spacing:
+        before_lines = table_spacing.get("before_lines", 0)
+        after_lines = table_spacing.get("after_lines", 0)
+        
+        for i, sec in enumerate(sections):
+            if sec.get("kind") == "table":
+                idx = sec.get("index", 0)
+                
+                # 표 앞 문단에 after 간격 추가
+                if before_lines > 0 and idx > 0:
+                    # 이전 문단 찾기
+                    prev_idx = None
+                    for j in range(i - 1, -1, -1):
+                        if sections[j].get("kind") != "table":
+                            prev_idx = sections[j].get("index")
+                            break
+                    
+                    if prev_idx is not None:
+                        ops.append(EditOp(
+                            target=f"paragraph[{prev_idx}]",
+                            action="set_paragraph_spacing",
+                            value={"space_after": lines_to_points(before_lines)},
+                            rationale="rules.layout_settings.table_spacing.before"
+                        ))
+                
+                # 표 뒤 문단에 before 간격 추가
+                if after_lines > 0 and i + 1 < len(sections):
+                    # 다음 문단 찾기
+                    next_idx = None
+                    for j in range(i + 1, len(sections)):
+                        if sections[j].get("kind") != "table":
+                            next_idx = sections[j].get("index")
+                            break
+                    
+                    if next_idx is not None:
+                        ops.append(EditOp(
+                            target=f"paragraph[{next_idx}]",
+                            action="set_paragraph_spacing",
+                            value={"space_before": lines_to_points(after_lines)},
+                            rationale="rules.layout_settings.table_spacing.after"
+                        ))
+    
     return ops
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -971,37 +1110,63 @@ def format_section_label(sec_id: str, sec_index_within_parent: int, rules: dict)
     섹션 ID를 공문서 규칙에 맞는 라벨로 변환
     
     Args:
-        sec_id: 섹션 ID (예: "3", "3.1", "3.2")
+        sec_id: 섹션 ID (예: "3", "3.1", "3.2") - 내부 구조 파악용
         sec_index_within_parent: 부모 섹션 내에서의 인덱스 (0부터 시작)
         rules: 규칙 dict
     
     Returns:
         변환된 라벨 (예: "3.", "가.", "나.")
+        ⚠️ sec_id는 내부 구조 파악용이며, 실제 출력은 항상 numbering.levels에서 가져온 marker만 사용
     """
-    # top-level: 그냥 숫자 유지
-    if "." not in sec_id:
-        return f"{sec_id}."
-    
-    # 2단계 이상부터는 공문서 규칙 사용 (가., 나., 다., ...)
+    # numbering.levels에서 규칙 가져오기
     numbering_levels = rules.get("numbering", {}).get("levels", ["1.", "가.", "1)", "가)", "⑴", "㈎"])
     
-    # level 2는 두 번째 항목(인덱스 1) 사용: "가."
-    if len(numbering_levels) > 1:
-        level2_label = numbering_levels[1]  # "가."
-        # 인덱스를 한글 번호로 변환
-        hangul_labels = ["가", "나", "다", "라", "마", "바", "사", "아", "자", "차", "카", "타", "파", "하"]
-        if sec_index_within_parent < len(hangul_labels):
-            hangul_char = hangul_labels[sec_index_within_parent]
-            # "가." 형식에서 "가" 부분만 추출하고 새 문자로 교체
-            if "." in level2_label:
-                return f"{hangul_char}."
-            elif ")" in level2_label:
-                return f"{hangul_char})"
-            else:
-                return f"{hangul_char}."
+    # level 계산: sec_id의 점 개수로 레벨 판단
+    level = sec_id.count(".") + 1  # "3" → 1, "3.1" → 2, "3.1.1" → 3
     
-    # 폴백: 원래 ID 사용
-    return f"{sec_id}."
+    # level에 맞는 numbering.levels의 marker 사용
+    if level <= len(numbering_levels):
+        level_marker = numbering_levels[level - 1]  # 인덱스는 0부터 시작
+        
+        # level 1: 숫자 유지 (sec_id의 숫자 부분 사용)
+        if level == 1:
+            # sec_id에서 숫자만 추출 (예: "3" → "3.")
+            num_match = re.match(r"^(\d+)", sec_id)
+            if num_match:
+                return f"{num_match.group(1)}."
+            # 폴백: level_marker 사용
+            return level_marker
+        
+        # level 2 이상: numbering.levels의 패턴 사용
+        # level_marker가 "가." 형식이면 인덱스에 맞는 한글 문자로 변환
+        if "." in level_marker:
+            base_char = level_marker.replace(".", "").replace(")", "")
+            hangul_labels = ["가", "나", "다", "라", "마", "바", "사", "아", "자", "차", "카", "타", "파", "하"]
+            if base_char in hangul_labels and sec_index_within_parent < len(hangul_labels):
+                return f"{hangul_labels[sec_index_within_parent]}."
+            # 인덱스가 범위를 벗어나면 level_marker 그대로 사용
+            return level_marker
+        elif ")" in level_marker:
+            base_char = level_marker.replace(")", "").replace(".", "")
+            hangul_labels = ["가", "나", "다", "라", "마", "바", "사", "아", "자", "차", "카", "타", "파", "하"]
+            if base_char in hangul_labels and sec_index_within_parent < len(hangul_labels):
+                return f"{hangul_labels[sec_index_within_parent]})"
+            return level_marker
+        else:
+            # 기타 형식은 그대로 사용
+            return level_marker
+    
+    # 폴백: numbering.levels가 없거나 레벨이 범위를 벗어나면
+    # sec_id를 그대로 사용하지 않고, 최소한 level 1 형식으로 반환
+    if "." not in sec_id:
+        num_match = re.match(r"^(\d+)", sec_id)
+        if num_match:
+            return f"{num_match.group(1)}."
+    # 하위 레벨은 기본 한글 형식 사용
+    hangul_labels = ["가", "나", "다", "라", "마", "바", "사", "아", "자", "차", "카", "타", "파", "하"]
+    if sec_index_within_parent < len(hangul_labels):
+        return f"{hangul_labels[sec_index_within_parent]}."
+    return "가."  # 최종 폴백
 
 
 def convert_structured_to_ast(struct: dict, rules: dict = None) -> dict:
@@ -1072,29 +1237,37 @@ def convert_structured_to_ast(struct: dict, rules: dict = None) -> dict:
     for sec in struct.get("sections", []):
         # 섹션 헤더
         sec_id = sec["id"]
-        level = sec_id.count(".") + 1
+        # GPT가 준 level 우선, 없으면 sec_id 기반 계산
+        sec_level = sec.get("level")
+        if not isinstance(sec_level, int) or sec_level < 1 or sec_level > 4:
+            sec_level = sec_id.count(".") + 1
+        level = sec_level
         kind = "section_title" if level == 1 else "subsection_title"
         
-        # 라벨 변환
-        if level == 1:
-            # level 1: 숫자 유지
-            label = f"{sec_id}."
-        else:
-            # level 2 이상: 공문서 규칙 적용
-            parent_id = sec_id.rsplit(".", 1)[0]
-            child_index = 0
-            if parent_id in parent_sections:
-                # 같은 부모의 하위 섹션들 중에서 현재 섹션의 인덱스 찾기
-                for i, child_sec in enumerate(parent_sections[parent_id]):
-                    if child_sec["id"] == sec_id:
-                        child_index = i
-                        break
-            label = format_section_label(sec_id, child_index, rules or {})
+        # 라벨 변환 (sec_id는 내부 구조 파악용, 실제 출력은 numbering.levels에서 가져온 marker만 사용)
+        parent_id = sec_id.rsplit(".", 1)[0] if "." in sec_id else None
+        child_index = 0
+        if parent_id and parent_id in parent_sections:
+            # 같은 부모의 하위 섹션들 중에서 현재 섹션의 인덱스 찾기
+            for i, child_sec in enumerate(parent_sections[parent_id]):
+                if child_sec["id"] == sec_id:
+                    child_index = i
+                    break
+        
+        label = format_section_label(sec_id, child_index, rules or {})
+        
+        # sec['title']에서 원본 번호 패턴 제거 (중복 방지)
+        # 예: "3.1 현황 분석" → "현황 분석", "가. 현황 분석" → "현황 분석", "1 현황 분석" → "현황 분석"
+        title_cleaned = sec['title']
+        # 원본 번호 패턴 제거 (숫자.숫자, 숫자., 단일 숫자+공백, 가., 나. 등)
+        title_cleaned = re.sub(r'^\s*\d+(?:\.\d+)*[\.\)]?\s+', '', title_cleaned)  # "3.1 ", "1 " 모두 제거
+        title_cleaned = re.sub(r'^\s*[가-힣][\.\)]\s*', '', title_cleaned)  # "가. " 제거
+        title_cleaned = title_cleaned.strip()
         
         ast.append({
             "type": "paragraph",
             "kind": kind,
-            "text": f"{label} {sec['title']}",
+            "text": f"{label} {title_cleaned}",
             "index": index,
             "level": level,
             "locked": True,
@@ -1111,6 +1284,7 @@ def convert_structured_to_ast(struct: dict, rules: dict = None) -> dict:
                     "key": k,
                     "value": v,
                     "text": f"{k}: {v}",  # 렌더링용
+                    "level": sec_level,  # section level 상속
                     "index": index,
                     "locked": True,
                     "needs_classification": False
@@ -1119,21 +1293,50 @@ def convert_structured_to_ast(struct: dict, rules: dict = None) -> dict:
         
         # blocks
         for blk in sec.get("blocks", []):
+            # block의 level: paragraph에 명시된 level 우선, 없으면 section level 상속
+            block_level = blk.get("level")
+            if not isinstance(block_level, int) or block_level < 1 or block_level > 4:
+                block_level = sec_level
+            
             if blk["type"] == "paragraph":
+                text = blk.get("text", "").strip()
+                
+                # 1) 한글 소제목 (가. / 나. / 다. …) 감지
+                m = KOREAN_SUBSECTION_RX.match(text)
+                if m:
+                    ast.append({
+                        "type": "paragraph",
+                        "kind": "subsection_title",   # ★ 소제목으로 승격
+                        "text": text,                 # "가. 현황 분석" 전체
+                        "level": 2,
+                        "index": index,
+                        "locked": True,
+                        "needs_classification": False,
+                    })
+                    index += 1
+                    continue  # 이 블록은 더이상 body로 처리하지 않고 건너뜀
+                
+                # 2) 그 밖의 일반 paragraph는 기존처럼 body로
                 ast.append({
                     "type": "paragraph",
                     "kind": "body",
                     "text": blk["text"],
+                    "level": block_level,  # section level 상속
                     "index": index,
                     "locked": True,
                     "needs_classification": False
                 })
                 index += 1
             elif blk["type"] == "bullet":
+                # bullet_item은 parent보다 한 단계 더 들여쓰기 (선택적)
+                bullet_level = block_level
+                if blk.get("treat_as_sublevel", False):
+                    bullet_level = min(block_level + 1, 4)  # 최대 level 4
                 ast.append({
                     "type": "paragraph",
                     "kind": "bullet_item",
                     "text": blk["text"],
+                    "level": bullet_level,  # section level 상속 (또는 +1)
                     "index": index,
                     "locked": True,
                     "needs_classification": False
@@ -1151,12 +1354,18 @@ def convert_structured_to_ast(struct: dict, rules: dict = None) -> dict:
                 })
                 index += 1
             elif blk["type"] == "labeled":
+                label = blk.get("label", "")
+                text = blk.get("text", "")
+                # 디버깅: 6번 결론 관련 labeled 블록 로깅
+                if "핵심 요약" in label or "향후 추진 방향" in label or "요청 사항" in label:
+                    print(f"[DEBUG convert_structured_to_ast] labeled 블록 감지: label={label}, text={text[:50]}..., role={blk.get('role', '')}")
                 ast.append({
                     "type": "paragraph",
                     "kind": "labeled",   # ★ 헤딩 아님
-                    "label": blk.get("label", ""),
-                    "text": blk.get("text", ""),
+                    "label": label,
+                    "text": text,
                     "role": blk.get("role"),  # "summary", "direction", "request" 등
+                    "level": block_level,  # section level 상속
                     "index": index,
                     "locked": True,
                     "needs_classification": False
@@ -1168,6 +1377,7 @@ def convert_structured_to_ast(struct: dict, rules: dict = None) -> dict:
                     "type": "paragraph",
                     "kind": "body",  # 임시
                     "text": blk["text"],
+                    "level": block_level,  # section level 상속
                     "index": index,
                     "locked": False,
                     "needs_classification": True  # GPT 분류 필요

@@ -96,9 +96,7 @@ def guess_section_type(sec_id: str, title: str) -> str:
         "overview", "background", "analysis_status", "analysis_issues",
         "findings", "action_plan", "conclusion", "generic"
     """
-    title = title.strip()
-    
-    if sec_id == "1" or title.startswith("보고 개요"):
+    if sec_id == "1":
         return "overview"
     if sec_id.startswith("2"):
         return "background"
@@ -110,8 +108,7 @@ def guess_section_type(sec_id: str, title: str) -> str:
         return "findings"
     if sec_id.startswith("5"):
         return "action_plan"
-    # ★ 6번 섹션이거나 제목에 "결론"이 포함되면 conclusion
-    if sec_id.startswith("6") or "결론" in title:
+    if sec_id.startswith("6"):
         return "conclusion"
     
     return "generic"
@@ -263,145 +260,88 @@ def parse_markdown_table(table_lines: List[str]) -> Dict[str, Any]:
     return {"header": header, "rows": data_rows}
 
 
-def looks_like_vertical_table_block(lines: List[str]) -> bool:
-    """
-    수직 테이블 블록 패턴인지 확인
-    
-    패턴:
-    - 첫 줄에 | 구분 | 개선 과제 | ... 같은 마크다운 헤더가 있음
-    - 그 다음 줄에 :-:, :---- 같은 정렬 표시가 있음
-    
-    Args:
-        lines: 확인할 줄 리스트
-        
-    Returns:
-        수직 테이블 패턴이면 True
-    """
-    if len(lines) < 2:
-        return False
-    
-    first = lines[0].strip()
-    second = lines[1].strip()
-    
-    # 첫 줄에 |가 3개 이상 있어야 함
-    if first.count("|") < 3:
-        return False
-    
-    # 두 번째 줄이 정렬 표시 패턴인지 확인 (:-:, :---- 등)
-    if not all(ch in "-:" for ch in second):
-        return False
-    
-    return True
-
-
-def parse_vertical_table_block(lines: List[str]) -> Dict[str, Any]:
-    """
-    수직으로 떨어진 셀들을 행으로 재구성하는 파서
-    
-    lines 예시:
-    [
-      "5. 개선 방안 및 실행 계획 | 구분 | 개선 과제  | 담당 부서 | 일정  | 비고  |",
-      ":-:",
-      ":---------------------",
-      ":----",
-      ":-:",
-      ":-",
-      "2025.11.30",
-      "AI 추천 알고리즘 개선",
-      "개발팀",
-      "2025.11.30",
-      "알고리즘 성능 향상",
-      ...
-    ]
-    
-    Args:
-        lines: 테이블 라인 리스트
-        
-    Returns:
-        {"header": [...], "rows": [{...}, ...]}
-    """
-    # 1) 첫 줄에서 헤더만 뽑기
-    first = lines[0].strip()
-    parts = [p.strip() for p in first.split("|")]
-    # "5. 개선 방안 및 실행 계획", "구분", "개선 과제", ..., "비고", "" 이런 식
-    header = [p for p in parts[1:] if p]  # 첫 토큰(섹션 제목)은 버리고, 빈 문자열도 제거
-    
-    if not header:
-        return {"header": [], "rows": []}
-    
-    # 2) 정렬 행 스킵 (:-:, :----, ...)
-    body_lines = [s.strip() for s in lines[1:] if s.strip()]
-    
-    # 앞에서 alignment 후보 줄 제거 (전부 -와 :로만 이루어진 것)
-    i = 0
-    while i < len(body_lines) and all(ch in "-:" for ch in body_lines[i]):
-        i += 1
-    
-    # align_lines는 버리고, 나머지부터가 실제 데이터
-    data_cells = body_lines[i:]
-    
-    # 3) 남은 줄들을 헤더 길이만큼씩 묶어서 행 만들기
-    rows = []
-    n = len(header)
-    
-    for j in range(0, len(data_cells), n):
-        chunk = data_cells[j:j+n]
-        if len(chunk) < n:
-            break  # 마지막에 애매하게 남으면 버림
-        
-        row = {col: chunk[k] for k, col in enumerate(header)}
-        rows.append(row)
-    
-    print(f"[DEBUG] 수직 테이블 파싱: {len(header)}개 컬럼, {len(rows)}개 행")
-    return {"header": header, "rows": rows}
-
-
 def parse_conclusion_section(lines: List[str], parsed: Dict[str, Any]):
     """
-    6. 결론 전용 파서
-    - "핵심 요약:", "향후 추진 방향:", "요청 사항:" → labeled block
-    - 그 외 줄은 일반 paragraph
+    결론 섹션(6번) 파싱: "핵심 요약:", "향후 추진 방향:", "요청 사항:" 같은 라벨+본문 형식 처리
+    
+    Args:
+        lines: 섹션 내부 라인들
+        parsed: 결과를 저장할 dict (blocks 필드에 저장)
     """
     parsed["blocks"] = []
     
-    for line in lines:
+    # 1) 테이블 block 먼저 감지
+    table_spans = detect_table_blocks(lines)  # [(start_idx, end_idx), ...]
+    used = set()
+    
+    for s, e in table_spans:
+        used.update(range(s, e + 1))
+        table_lines = [lines[j].strip() for j in range(s, e + 1)]
+        table_data = parse_markdown_table(table_lines)
+        
+        # 테이블 데이터가 유효한지 확인
+        if table_data.get("header") and len(table_data.get("header", [])) > 0:
+            parsed["blocks"].append({
+                "type": "table",
+                "data": table_data,
+            })
+            print(f"[DEBUG] 테이블 감지: {len(table_data.get('header', []))}개 컬럼, {len(table_data.get('rows', []))}개 행")
+        else:
+            # 테이블 파싱 실패 시 일반 텍스트로 처리
+            print(f"[WARN] 테이블 파싱 실패 (라인 {s}-{e}), 일반 텍스트로 처리")
+            used.discard(s)  # 첫 번째 라인은 다시 처리하도록
+    
+    # 2) 테이블이 아닌 나머지는 paragraph/bullet/labeled로
+    for i, line in enumerate(lines):
+        if i in used:
+            continue
+        
         s = line.strip()
         if not s:
             continue
         
-        # 핵심 요약
-        if s.startswith("핵심 요약:"):
-            label, body = s.split(":", 1)
-            parsed["blocks"].append({
-                "type": "labeled",
-                "label": label.strip(),   # "핵심 요약"
-                "text": body.strip(),     # 뒤 문장
-                "role": "summary",
-            })
-        # 향후 추진 방향
-        elif s.startswith("향후 추진 방향:"):
-            label, body = s.split(":", 1)
-            parsed["blocks"].append({
-                "type": "labeled",
-                "label": label.strip(),
-                "text": body.strip(),
-                "role": "direction",
-            })
-        # 요청 사항
-        elif s.startswith("요청 사항:"):
-            label, body = s.split(":", 1)
-            parsed["blocks"].append({
-                "type": "labeled",
-                "label": label.strip(),
-                "text": body.strip(),
-                "role": "request",
-            })
+        # 라벨+본문 형식 감지 (예: "핵심 요약: ...", "향후 추진 방향: ...", "요청 사항: ...")
+        if ":" in s and not s.startswith("- "):
+            parts = s.split(":", 1)
+            if len(parts) == 2:
+                label = parts[0].strip()
+                body = parts[1].strip()
+                # 라벨이 짧고(30자 이하) 본문이 있는 경우
+                if len(label) <= 30 and body:
+                    # 결론 섹션 특정 라벨 패턴 확인
+                    conclusion_labels = {
+                        "핵심 요약": "summary",
+                        "향후 추진 방향": "direction",
+                        "요청 사항": "request",
+                        "주요 내용": "summary",
+                        "요약": "summary",
+                        "결론": "summary",
+                    }
+                    
+                    # 라벨 매칭 (정확히 일치하거나 시작 부분 일치)
+                    role = None
+                    for key, val in conclusion_labels.items():
+                        if label == key or label.startswith(key):
+                            role = val
+                            break
+                    
+                    # 매칭된 경우 labeled 블록으로 추가
+                    if role:
+                        parsed["blocks"].append({
+                            "type": "labeled",
+                            "label": label,
+                            "text": body,
+                            "role": role
+                        })
+                        print(f"[DEBUG] 결론 섹션 라벨 감지: {label} (role={role})")
+                        continue
+        
+        # bullet 처리
+        if s.startswith("- "):
+            parsed["blocks"].append({"type": "bullet", "text": s[2:].strip()})
         else:
-            # 혹시 결론에 다른 줄이 추가될 수도 있으니 일반 문단으로 받기
-            parsed["blocks"].append({
-                "type": "paragraph",
-                "text": s,
-            })
+            # 나머지는 일반 문단
+            parsed["blocks"].append({"type": "paragraph", "text": s})
 
 
 def parse_generic_section(lines: List[str], parsed: Dict[str, Any]):
@@ -414,18 +354,7 @@ def parse_generic_section(lines: List[str], parsed: Dict[str, Any]):
     """
     parsed["blocks"] = []
     
-    # 0) 수직 테이블 블록 먼저 감지 (일반 마크다운 테이블보다 우선)
-    if looks_like_vertical_table_block(lines):
-        table_data = parse_vertical_table_block(lines)
-        if table_data.get("header") and len(table_data.get("header", [])) > 0:
-            parsed["blocks"].append({
-                "type": "table",
-                "data": table_data,
-            })
-            print(f"[DEBUG] 수직 테이블 감지: {len(table_data.get('header', []))}개 컬럼, {len(table_data.get('rows', []))}개 행")
-            return  # 제목은 이미 섹션 제목으로 처리했으니, 이 블록 안에서는 문단 따로 안 만듦
-    
-    # 1) 일반 마크다운 테이블 block 감지
+    # 1) 테이블 block 먼저 감지
     table_spans = detect_table_blocks(lines)  # [(start_idx, end_idx), ...]
     used = set()
     

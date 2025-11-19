@@ -495,6 +495,12 @@ def render_from_ast(doc: Document, ast: list[dict], rules: Dict[str, Any] = None
     for node in ast:
         kind = node.get("kind")
         
+        # 디버깅: 6번 결론 관련 labeled 노드 로깅
+        if "핵심 요약" in node.get("label", "") or "핵심 요약" in node.get("text", "") or \
+           "향후 추진 방향" in node.get("label", "") or "향후 추진 방향" in node.get("text", "") or \
+           "요청 사항" in node.get("label", "") or "요청 사항" in node.get("text", ""):
+            print(f"[DEBUG render_from_ast] labeled 노드 감지: kind={kind}, label={node.get('label', '')}, text={node.get('text', '')[:50]}...")
+        
         if kind == "title":
             p = doc.add_paragraph(node["text"])
             p.style = "Title"  # 또는 커스텀 스타일
@@ -509,6 +515,7 @@ def render_from_ast(doc: Document, ast: list[dict], rules: Dict[str, Any] = None
             level = node.get("level", 2)
             render_section_header(doc, level, node["text"], rules=rules)
         elif kind == "labeled":
+            print(f"[DEBUG render_from_ast] render_labeled_paragraph 호출: label={node.get('label', '')}, text={node.get('text', '')[:50]}...")
             render_labeled_paragraph(doc, node, rules=rules)
         elif kind == "paragraph" or kind == "body":
             doc.add_paragraph(node["text"])
@@ -665,6 +672,20 @@ def apply_plan_to_docx(input_docx: bytes, plan: Dict[str, Any]) -> bytes:
                 skip_reason = "value is not dict or empty"
             else:
                 _set_indent(doc, target, value)
+                applied += 1
+                action_counts[action]["applied"] += 1
+        elif action == "set_paragraph_spacing":
+            if not value or not isinstance(value, dict):
+                skip_reason = "value is not dict or empty"
+            else:
+                _set_paragraph_spacing(doc, target, value)
+                applied += 1
+                action_counts[action]["applied"] += 1
+        elif action == "set_first_line_indent":
+            if not value or not isinstance(value, dict):
+                skip_reason = "value is not dict or empty"
+            else:
+                _set_first_line_indent(doc, target, value)
                 applied += 1
                 action_counts[action]["applied"] += 1
         elif action == "set_margins":
@@ -1252,6 +1273,31 @@ def _set_indent(doc, target: str, indent_dict: Dict[str, Any]):
     for i, p in _iter_paragraphs(doc):
         if not _match_target_paragraph(target, i): continue
         p.paragraph_format.left_indent = Mm(left_mm)
+
+def _set_paragraph_spacing(doc, target: str, spacing_dict: Dict[str, Any]):
+    """문단 앞뒤 간격 설정"""
+    if not spacing_dict: return
+    space_before = spacing_dict.get("space_before")
+    space_after = spacing_dict.get("space_after")
+    
+    for i, p in _iter_paragraphs(doc):
+        if not _match_target_paragraph(target, i): continue
+        if space_before is not None:
+            p.paragraph_format.space_before = Pt(space_before)
+        if space_after is not None:
+            p.paragraph_format.space_after = Pt(space_after)
+
+def _set_first_line_indent(doc, target: str, indent_dict: Dict[str, Any]):
+    """첫 줄 들여쓰기 설정 (본문 첫 줄만 들여쓰기)"""
+    if not indent_dict: return
+    cm = indent_dict.get("cm")
+    if cm is None:
+        return
+    
+    from docx.shared import Cm
+    for i, p in _iter_paragraphs(doc):
+        if not _match_target_paragraph(target, i): continue
+        p.paragraph_format.first_line_indent = Cm(cm)
 
 def _set_margins(doc, value: dict):
     """

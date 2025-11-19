@@ -252,13 +252,28 @@ def preprocess_markdown_input(raw: str) -> str:
     
     return text.strip()
 
+def unescape_basic_controls(text: str) -> str:
+    """
+    이스케이프된 기본 제어 문자를 실제 문자로 변환.
+    - \\n → 실제 줄바꿈
+    - \\t → 실제 탭
+    """
+    if "\\n" in text:
+        text = text.replace("\\n", "\n")
+    if "\\t" in text:
+        text = text.replace("\\t", "\t")
+    return text
+
 def pre_normalize_text(text: str) -> str:
     """
     DOCX에서 추출한 raw 텍스트에 대해:
-    1) 인라인으로 붙어 있는 헤더/섹션/불릿 분리 (split_inline_paragraphs)
-    2) 마크다운/장식 기호 제거 (remove_markdown_symbols)
+    1) 이스케이프된 제어 문자 변환 (unescape_basic_controls)
+    2) 인라인으로 붙어 있는 헤더/섹션/불릿 분리 (split_inline_paragraphs)
+    3) 마크다운/장식 기호 제거 (remove_markdown_symbols)
     를 순차 적용한 결과를 반환한다.
     """
+    # 이스케이프된 제어 문자 변환 (가장 먼저)
+    text = unescape_basic_controls(text)
     t = split_inline_paragraphs(text)
     t = remove_markdown_symbols(t)
     return t

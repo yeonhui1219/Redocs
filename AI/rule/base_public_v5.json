@@ -622,6 +622,28 @@
       "left": 25,
       "right": 25
     },
+    "paragraph_spacing": {
+      "body": {
+        "before_lines": 0,
+        "after_lines": 0
+      },
+      "section_title": {
+        "before_lines": 1,
+        "after_lines": 0
+      },
+      "subsection_title": {
+        "before_lines": 0,
+        "after_lines": 0
+      }
+    },
+    "indent": {
+      "body_first_line_chars": 0,
+      "subsection_additional_chars": 2
+    },
+    "table_spacing": {
+      "before_lines": 1,
+      "after_lines": 1
+    },
     "note": "전자결재 기본 서식 권장 여백"
   },
   "signature_block": {

@@ -20,6 +20,18 @@ def coerce_utf8_from_latin1(s: Optional[str]) -> Optional[str]:
         pass
     return s
 
+def unescape_basic_controls(text: str) -> str:
+    """
+    이스케이프된 기본 제어 문자를 실제 문자로 변환.
+    - \\n → 실제 줄바꿈
+    - \\t → 실제 탭
+    """
+    if "\\n" in text:
+        text = text.replace("\\n", "\n")
+    if "\\t" in text:
+        text = text.replace("\\t", "\t")
+    return text
+
 def smart_decode_bytes(b: bytes) -> str:
     for enc in ("utf-8", "cp949", "euc-kr"):
         try:
@@ -76,6 +88,65 @@ def extract_title_from_text(text: str) -> Optional[str]:
                 print(f"[DEBUG] 제목 추출: {title}")
                 return title
     return None
+
+def split_title_and_summary(text: str) -> str:
+    """
+    '제목: xxx 요약: yyy' 같이 붙어 있는 경우
+    제목과 요약을 줄바꿈으로 분리
+    
+    Args:
+        text: 입력 텍스트
+    
+    Returns:
+        제목과 요약이 분리된 텍스트
+    """
+    # 1) '제목:' + 내용 + '요약:' 패턴 찾기
+    #   예: "제목: 두바이... 조사 결과 요약: 두바이..."
+    pattern = r"(제목[:：]\s*)(.+?)(\s+요약[:：])"
+    repl = r"\1\2\n요약:"
+    return re.sub(pattern, repl, text, count=1, flags=re.DOTALL)
+
+def split_horizontal_numbering(text: str) -> str:
+    """
+    '3. 조사 및 분석 내용 3.1 현황 분석' →
+    '3. 조사 및 분석 내용\n3.1 현황 분석'
+    
+    Args:
+        text: 입력 텍스트
+    
+    Returns:
+        가로 넘버링이 분리된 텍스트
+    """
+    pattern = r"(\d+\.\s*[^\n]+?)\s+(?=(\d+\.\d+\s+))"
+    return re.sub(pattern, r"\1\n\2", text)
+
+def split_inline_subsection(text: str) -> str:
+    """
+    '. 3.2 문제점 도출' 처럼 문장 끝에 붙은 하위 번호를 줄바꿈
+    
+    Args:
+        text: 입력 텍스트
+    
+    Returns:
+        인라인 하위 번호가 분리된 텍스트
+    """
+    pattern = r"([\.!?])\s+(?=(\d+\.\d+\s+))"
+    return re.sub(pattern, r"\1\n", text)
+
+def preprocess_structure(text: str) -> str:
+    """
+    구조 전처리: 제목/요약 분리, 넘버링 분리
+    
+    Args:
+        text: 입력 텍스트
+    
+    Returns:
+        구조가 전처리된 텍스트
+    """
+    text = split_title_and_summary(text)
+    text = split_horizontal_numbering(text)
+    text = split_inline_subsection(text)
+    return text
 
 def remove_markdown(text: str) -> str:
     """
@@ -145,7 +216,9 @@ def normalize_input_text(raw_text: str, light: bool = False) -> str:
         정규화된 텍스트
     """
     # 공통: 기본 정리
-    text = raw_text.replace("\r\n", "\n").strip()
+    # 이스케이프된 제어 문자 변환 (가장 먼저)
+    text = unescape_basic_controls(raw_text)
+    text = text.replace("\r\n", "\n").strip()
     
     if light:
         # light 모드: 인코딩/화이트스페이스만 정리
@@ -174,6 +247,9 @@ def normalize_input_text(raw_text: str, light: bool = False) -> str:
 
     # 2) 마크다운/공문 전처리 (수신/제목/섹션/불릿 구조화)
     text = preprocess_markdown_input(text)
+
+    # 2-1) 구조 전처리: 제목/요약 분리, 넘버링 분리
+    text = preprocess_structure(text)
 
     # 3) 제목 추출
     extracted_title = extract_title_from_text(text)

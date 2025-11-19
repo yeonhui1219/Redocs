@@ -38,6 +38,43 @@ from .core.s3_service import (
     list_company_json_items
 )
 
+# ===== 규칙 로드 헬퍼 =====
+def load_base_rules(final_base_key: str) -> dict:
+    """
+    base_public_v5.json을 로드하는 공통 함수.
+    LOCAL_MODE일 때는 로컬 파일 우선, 실패 시 S3 fallback.
+    """
+    base_txt: str | None = None
+    
+    # 1️⃣ 명시적인 로컬 경로가 있으면 그걸 최우선
+    local_rule_path_env = os.getenv("LOCAL_RULE_PATH")
+    if local_rule_path_env:
+        p = Path(local_rule_path_env)
+        if p.exists():
+            print(f"[quick-process] base rule loaded from LOCAL_RULE_PATH: {p}", file=sys.stderr)
+            base_txt = p.read_text(encoding="utf-8")
+    
+    # 2️⃣ LOCAL_MODE=true 이고, 위에서 아직 못 읽었으면 rule/<파일명> 시도
+    if base_txt is None and LOCAL_MODE:
+        fname = final_base_key.split("/")[-1]      # "base_public_v5.json"
+        p = Path("rule") / fname                   # rule/base_public_v5.json
+        if p.exists():
+            print(f"[quick-process] base rule loaded from LOCAL_MODE: {p}", file=sys.stderr)
+            base_txt = p.read_text(encoding="utf-8")
+    
+    # 3️⃣ 그래도 못 읽었으면 → 기존 S3 경로 사용
+    if base_txt is None:
+        print(f"[quick-process] base rule loading from S3: s3://{S3_BUCKET}/{final_base_key}", file=sys.stderr)
+        base_txt = s3_read_text_optional(S3_BUCKET, final_base_key)
+    
+    if not base_txt:
+        raise RuntimeError(f"base rules not found: {final_base_key}")
+    
+    try:
+        return json.loads(base_txt)
+    except json.JSONDecodeError as e:
+        raise RuntimeError(f"invalid base rules json ({final_base_key}): {e}") from e
+
 # python-docx
 from docx import Document
 from docx.oxml.ns import qn
@@ -132,13 +169,10 @@ async def quick_process(
     merged_rules: dict | list = {}
     if final_base_key:
         try:
-            base_txt = s3_read_text_optional(S3_BUCKET, final_base_key)
-            if base_txt:
-                merged_rules = json.loads(base_txt or "{}")
-            else:
-                print(f"[quick-process] base rule not found: s3://{S3_BUCKET}/{final_base_key}", file=sys.stderr)
+            merged_rules = load_base_rules(final_base_key)
         except Exception as e:
             print(f"[quick-process] base rule load fail ({final_base_key}): {e}", file=sys.stderr)
+            merged_rules = {}
 
     # === 2) 회사별 override 병합
     try:

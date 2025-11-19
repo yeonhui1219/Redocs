@@ -90,7 +90,78 @@ def endings_violation(line: str) -> bool:
     for pattern in INFORMAL_ENDINGS:
         if re.search(pattern, line):
             return True
-    # "다"로 끝나는 문장이면서 "습니다/입니다"가 없는 경우
-    has_da = bool(re.search(r"[가-힣\w]\s*다[.\)]?$", line))
+    # "다/하다/된다"로 끝나는 문장이면서 "습니다/입니다"가 없는 경우
+    # 확장된 패턴: ...다, ...하다, ...한다, ...되었다, ...된다 등
+    has_da = bool(re.search(r"[가-힣\w]+\s*(다|한다|하였다|했다|된다|되었다)[\.\)]?$", line))
     has_sum = any(line.strip().endswith(f) for f in END_FORMS_FORMAL)
-    return has_da and not has_sum  # "다"로 끝나는데 "습니다/입니다"가 없으면 위반
+    if has_da and not has_sum:
+        return True  # "다/하다/된다"로 끝나는데 "습니다/입니다"가 없으면 위반
+    
+    # 보고서에서 자주 나오는 "요청.", "필요." 끝도 위반으로 취급
+    stripped = line.strip()
+    if stripped.endswith("요청.") or stripped.endswith("필요."):
+        return True
+    
+    return False
+
+# === 하드 어미 치환 규칙 ===
+# LLM이 끝까지 안 고친 애들에 대해 "마지막 한 방"으로 쓰는 치환 규칙
+ENDING_HARD_REPLACEMENTS = [
+    # 1) "필요하다." / "필요가 있다." 계열
+    (r"(필요하다고 본다)([.\)])?$", "필요하다고 봅니다."),
+    (r"(필요가 있다)([.\)])?$", "필요합니다."),
+    (r"(필요하다)([.\)])?$", "필요합니다."),
+    
+    # 2) "요청."으로 끝나는 문장
+    (r"(요청)\.?$", "요청드립니다."),
+    
+    # 3) "있다." 계열
+    (r"(있다)([.\)])?$", "있습니다."),
+    
+    # 4) "된다 / 되었다"
+    (r"(되었다)([.\)])?$", "되었습니다."),
+    (r"(된다)([.\)])?$", "됩니다."),
+    
+    # 5) "이다."
+    (r"(이다)([.\)])?$", "입니다."),
+    
+    # 6) 그냥 "하다."로 끝나면
+    (r"(하다)([.\)])?$", "합니다."),
+    
+    # 7) 음슴체 패턴 추가
+    (r"(필요함)([\.\s]|$)", "필요합니다."),
+    (r"(발생함)([\.\s]|$)", "발생합니다."),
+    (r"(확인됨)([\.\s]|$)", "확인되었습니다."),
+    (r"(완료됨)([\.\s]|$)", "완료되었습니다."),
+    (r"(제시됨)([\.\s]|$)", "제시되었습니다."),
+    (r"(도출됨)([\.\s]|$)", "도출되었습니다."),
+    (r"(수집됨)([\.\s]|$)", "수집되었습니다."),
+    (r"(분석됨)([\.\s]|$)", "분석되었습니다."),
+    (r"(조사됨)([\.\s]|$)", "조사되었습니다."),
+    (r"(실시됨)([\.\s]|$)", "실시되었습니다."),
+]
+
+def hard_fix_ending(line: str) -> str:
+    """
+    LLM이 고치지 못한 남은 문장 끝을
+    몇 가지 대표 패턴만 강제 존댓말로 바꿔주는 함수.
+    문장 끝(pattern$)에만 적용.
+    
+    Args:
+        line: 수정할 텍스트
+        
+    Returns:
+        수정된 텍스트 (변경 없으면 원본 반환)
+    """
+    if not line:
+        return line
+    
+    s = line.rstrip()
+    
+    for pattern, repl in ENDING_HARD_REPLACEMENTS:
+        if re.search(pattern, s):
+            new = re.sub(pattern, repl, s)
+            # 한 번이라도 바뀌면 바로 반환
+            return new
+    
+    return line

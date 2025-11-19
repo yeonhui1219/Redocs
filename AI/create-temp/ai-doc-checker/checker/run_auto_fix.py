@@ -108,7 +108,7 @@ def txt_to_docx_bytes(text: str) -> bytes:
         except:
             return b""
 from retriever.rag_llm import check_chunk, check_chunks_batch, GMS_URL, GMS_KEY
-from checker.rules import load_rules, mask_protect, unmask, looks_safe, endings_violation
+from checker.rules import load_rules, mask_protect, unmask, looks_safe, endings_violation, hard_fix_ending
 from checker.planner import make_edit_plan
 from checker.formatter_docx import apply_plan_to_docx
 from checker.text_preprocessor import pre_normalize_text
@@ -464,16 +464,36 @@ def renumber(doc_text: str, schema: dict):
 
 def generate_fix(original: str, rule: str, suggestion: str, symbol_prefix: str | None,
                  system_prompt: str, user_prompt_suffix: str, protected_patterns: list[str],
-                 endings_allowed: list[str] | None = None, endings_forbidden: list[str] | None = None):
+                 endings_allowed: list[str] | None = None, endings_forbidden: list[str] | None = None,
+                 node_kind: str | None = None):
     if not (rule and suggestion):
         return original
 
-    masked, repls = mask_protect(original, protected_patterns or [])
+    # 넘버링 패턴 자동 보호
+    numbering_patterns = re.findall(r'\d+(?:\.\d+)*[\.\)]', original)
+    protected_patterns = list(set((protected_patterns or []) + numbering_patterns))
+    
+    masked, repls = mask_protect(original, protected_patterns)
 
     # 어미 규칙을 system_prompt에 명시적으로 추가
     endings_instruction = ""
     if endings_allowed or endings_forbidden:
         endings_instruction = "\n\n[종결 어미 규칙]\n"
+        
+        # role 기반 정책 명시 (node_kind보다 더 정확)
+        role = "body"  # 기본값
+        if node_kind:
+            # 임시 노드로 role 감지
+            temp_node = {"kind": node_kind, "text": original[:100]}  # 원문 일부만 사용
+            role = detect_role(temp_node)
+        
+        if role == "heading":
+            endings_instruction += "⚠️ 이 문단은 제목/소제목입니다. '입니다/합니다'를 붙이지 말고 명사형으로 유지하세요. 번호(예: '3.', '3.1')는 절대 변경하지 마세요.\n"
+        elif role == "label":
+            endings_instruction += "✅ 이 문단은 라벨 형식입니다. 콜론(:) 뒤의 내용을 자연스러운 공문서 문장으로 재작성하되, 라벨 부분은 유지하세요.\n"
+        else:
+            endings_instruction += f"✅ 이 문단의 kind는 '{node_kind or 'body'}'입니다. 본문 계열이므로 종결 어미를 수정해야 합니다.\n"
+        
         if endings_allowed:
             allowed_str = ", ".join(endings_allowed)
             endings_instruction += f"✅ 허용 종결 어미: {allowed_str}\n"
@@ -482,18 +502,25 @@ def generate_fix(original: str, rule: str, suggestion: str, symbol_prefix: str |
             forbidden_str = ", ".join(endings_forbidden)
             endings_instruction += f"❌ 금지 종결 어미: {forbidden_str}\n"
             endings_instruction += "   위 금지 어미로 끝나는 문장은 반드시 허용 어미로 바꿔야 합니다.\n"
+        endings_instruction += "\n⚠️ 중요: 모든 문장은 예외 없이 ~습니다 / ~입니다 / ~됩니다 / ~바랍니다로 끝나야 합니다.\n"
+        endings_instruction += "   '다', '한다', '하다', '된다' 등으로 끝나는 문장은 반드시 존댓말로 바꾸세요.\n"
         endings_instruction += "\n예시:\n"
         endings_instruction += "  - '~함' → '~합니다'\n"
         endings_instruction += "  - '~임' → '~입니다'\n"
         endings_instruction += "  - '~것임' → '~것입니다'\n"
         endings_instruction += "  - '~함이 옳다' → '~하는 것이 옳습니다'\n"
+        endings_instruction += "  - '올해 단풍은 색감과 지속 기간이 예년보다 우수하다.' → '올해 단풍은 색감과 지속 기간이 예년보다 우수합니다.'\n"
+        endings_instruction += "  - '이번 조사에서 중요한 결과가 나왔다.' → '이번 조사에서 중요한 결과가 나왔습니다.'\n"
+        endings_instruction += "  - '향후 지속적으로 관찰할 필요가 있다.' → '향후 지속적으로 관찰할 필요가 있습니다.'\n"
 
     sysmsg = system_prompt or (
-        "너는 한국어 공문서 문체 교정 전문가다. "
-        "의미, 수치, 사실 관계는 그대로 유지하되, "
-        "공문서에 어울리는 자연스러운 문체로 다듬어라. "
-        "맞춤법, 띄어쓰기, 조사, 종결어미, 문장 흐름을 매끄럽게 수정할 수 있다. "
-        "문장 순서나 단락 구조를 바꾸거나 요약하지 말라."
+        "너는 한국어 공문서/조직 보고서 스타일 편집기다.\n"
+        "역할:\n"
+        "- 문장은 존댓말 공문서체(합니다/입니다/됩니다/바랍니다)를 사용한다.\n"
+        "- 다만 제목/소제목/라벨은 가능하면 명사형으로 유지하고, '입니다/합니다'를 붙이지 않는다.\n"
+        "- 번호(예: '3.', '3.1', '①', '가.')는 절대 변경하거나 삭제하지 않는다.\n"
+        "- 핵심 정보(숫자, 기관명, 기간 등)는 절대로 삭제하지 않는다.\n"
+        "의미, 수치, 사실 관계는 그대로 유지하되, 공문서에 어울리는 자연스러운 문체로 다듬어라."
     )
     sysmsg += endings_instruction
 
@@ -502,6 +529,7 @@ def generate_fix(original: str, rule: str, suggestion: str, symbol_prefix: str |
         f"[원문]\n{masked}\n\n"
         "위 문장에서 문체(어미, 조사, 띄어쓰기, 공백)를 규칙에 맞게 수정하세요. "
         "특히 종결 어미는 반드시 허용된 어미로 바꿔야 합니다. "
+        "'다', '한다', '하다', '된다' 등으로 끝나는 문장은 예외 없이 ~습니다/~입니다/~됩니다/~바랍니다로 바꾸세요. "
         "문장 내용(사실, 수치, 고유명사)은 바꾸지 않지만, 문체(어미, 존대 표현)는 규칙에 어긋나면 자유롭게 수정해도 됩니다. "
         "의미, 수치, 내용, 어순, 문장 추가/삭제 금지. "
         "특히 요약, 재작성, 정리, 수정된 문장 외 다른 출력 금지. "
@@ -536,6 +564,260 @@ def generate_fix(original: str, rule: str, suggestion: str, symbol_prefix: str |
         print("[LLM] ERROR:", e)
         return original
 
+# ──────────────────────────────────────────────────────────────────────────────
+# 어미 수정 관련 헬퍼 함수들
+# ──────────────────────────────────────────────────────────────────────────────
+
+# 1단계: 타겟 노드 필터링
+ALLOWED_KINDS_FOR_ENDING = {"body", "bullet_item", "labeled"}
+
+def looks_like_heading(text: str) -> bool:
+    """
+    제목/소제목처럼 보이는 텍스트인지 판단
+    
+    Args:
+        text: 확인할 텍스트
+    
+    Returns:
+        True면 제목/소제목으로 보임, False면 본문
+    """
+    text_stripped = text.strip()
+    
+    # 너무 짧으면 (3~15자) 거의 제목일 확률이 큼
+    if len(text_stripped) <= 15:
+        return True
+    
+    # '3.1 현황 분석' 같은 패턴
+    if re.match(r"^\d+(\.\d+)*\s+\S+", text_stripped):
+        HEADING_KEYWORDS = ["개요", "현황 분석", "문제점 도출", "결론", "시사점", "목적", "배경", "방법", "결과", "토의"]
+        for kw in HEADING_KEYWORDS:
+            if kw in text_stripped:
+                return True
+    
+    return False
+
+def detect_role(node: dict) -> str:
+    """
+    노드의 역할 판단 (heading/label/body)
+    
+    Args:
+        node: AST 노드 dict
+    
+    Returns:
+        "heading", "label", 또는 "body"
+    """
+    text = node.get("text", "").strip()
+    kind = node.get("kind", "")
+    
+    if kind in ("title", "section_title", "subsection_title") or looks_like_heading(text):
+        return "heading"
+    if kind == "labeled" or (":" in text[:20] and len(text) < 50):
+        return "label"
+    return "body"
+
+def cleanup_headings_in_ast(ast: dict) -> int:
+    """
+    AST에서 제목에 붙은 '입니다/합니다' 및 원본 번호 패턴 제거
+    
+    Args:
+        ast: AST 구조
+    
+    Returns:
+        정리된 노드 개수
+    """
+    cleaned_count = 0
+    for node in ast.get("sections", []):
+        kind = node.get("kind", "")
+        text = node.get("text", "").strip()
+        
+        if kind in ("title", "section_title", "subsection_title") or looks_like_heading(text):
+            original = text
+            
+            # 1) '입니다/합니다' 제거
+            text = re.sub(r"(입니다|합니다)[\.\s]*$", "", text).strip()
+            
+            # 2) 원본 번호 패턴 제거 (중복 방지)
+            # 예: "가. 3.1 현황 분석" → "가. 현황 분석", "가. 1 현황 분석" → "가. 현황 분석"
+            # 패턴: 이미 올바른 번호(가., 나., 1., 2. 등) 뒤에 원본 번호가 붙은 경우
+            # "가. 3.1 ", "가. 1 ", "1. 3. " 같은 패턴 제거
+            text = re.sub(r'^([가-힣\d]+[\.\)])\s+\d+(?:\.\d+)*[\.\)]?\s+', r'\1 ', text)  # "가. 3.1 ", "가. 1 " → "가. "
+            text = re.sub(r'^(\d+[\.\)])\s+\d+[\.\)]?\s+', r'\1 ', text)  # "1. 3. ", "1. 1 " → "1. "
+            
+            if text != original:
+                node["text"] = text
+                cleaned_count += 1
+                print(f"[DEBUG cleanup_headings] 제목 정리: '{original[:50]}...' → '{text[:50]}...'")
+    
+    return cleaned_count
+
+def is_ending_target_node(node: dict) -> bool:
+    """
+    어미 수정 대상 노드인지 확인.
+    
+    Args:
+        node: AST 노드 dict
+    
+    Returns:
+        True면 어미 수정 대상, False면 제외
+    """
+    kind = node.get("kind")
+    if kind not in ALLOWED_KINDS_FOR_ENDING:
+        return False
+    text = (node.get("text") or "").strip()
+    if not text:
+        return False
+    
+    # 제목/소제목처럼 보이면 제외
+    if looks_like_heading(text):
+        return False
+    
+    return True
+
+# 2단계: 문장 분리/결합
+def split_sentences(text: str) -> list[str]:
+    """
+    텍스트를 문장 단위로 분리.
+    마침표/물음표/느낌표 + 공백 기준으로 분리.
+    
+    Args:
+        text: 분리할 텍스트
+        
+    Returns:
+        문장 리스트
+    """
+    text = text.strip()
+    if not text:
+        return []
+    # "문장. 문장. 문장" → ["문장.", "문장.", "문장"]
+    parts = re.split(r'(?<=[\.!?])\s+', text)
+    return [p for p in parts if p.strip()]
+
+def join_sentences(sentences: list[str]) -> str:
+    """
+    문장 리스트를 다시 한 줄로 합치기.
+    
+    Args:
+        sentences: 문장 리스트
+        
+    Returns:
+        합쳐진 텍스트
+    """
+    return " ".join(s.strip() for s in sentences if s.strip())
+
+# 3단계: 문장 리스트를 LLM에 보내는 래퍼
+def fix_sentences_with_llm(
+    sentences: list[str],
+    node_kind: str,
+    org: str,
+    rules: dict,
+    rule_txt: str,
+    sugg_txt: str,
+    symbol_prefix: str | None,
+    system_prompt: str,
+    user_prompt_suffix: str,
+    protected_patterns: list[str],
+    endings_allowed: list[str] | None = None,
+    endings_forbidden: list[str] | None = None,
+) -> list[str]:
+    """
+    문장 리스트를 LLM에 보내서 수정하고, 수정된 문장 리스트를 반환.
+    
+    Args:
+        sentences: 수정할 문장 리스트
+        node_kind: 노드 종류 ("body", "bullet_item", "labeled")
+        org: 기관 코드
+        rules: 규칙 dict
+        rule_txt: 규칙 텍스트
+        sugg_txt: 제안 텍스트
+        symbol_prefix: 심볼 접두사 (불릿 등)
+        system_prompt: 시스템 프롬프트
+        user_prompt_suffix: 사용자 프롬프트 접미사
+        protected_patterns: 보호 패턴 리스트
+        endings_allowed: 허용 종결 어미 리스트
+        endings_forbidden: 금지 종결 어미 리스트
+        
+    Returns:
+        수정된 문장 리스트
+    """
+    if not sentences:
+        return []
+    
+    # 문장 리스트를 하나의 텍스트로 합치기 (LLM에 전달)
+    combined_text = join_sentences(sentences)
+    
+    # 기존 generate_fix() 호출
+    fixed_text = generate_fix(
+        combined_text,
+        rule_txt,
+        sugg_txt,
+        symbol_prefix,
+        system_prompt=system_prompt,
+        user_prompt_suffix=user_prompt_suffix,
+        protected_patterns=protected_patterns,
+        endings_allowed=endings_allowed,
+        endings_forbidden=endings_forbidden,
+        node_kind=node_kind,
+    )
+    
+    # 수정된 텍스트를 다시 문장 단위로 분리
+    fixed_sentences = split_sentences(fixed_text)
+    
+    # 원본 문장 수와 맞추기 (LLM이 문장을 추가/삭제했을 경우 대비)
+    if len(fixed_sentences) != len(sentences):
+        # 문장 수가 다르면 전체를 하나의 문장으로 처리
+        return [fixed_text] if fixed_text else sentences
+    
+    return fixed_sentences
+
+# 1-1단계: 노드용 어미 위반 검사 함수
+def endings_violation_for_node(node: dict) -> bool:
+    """
+    노드의 어미 규칙 위반 여부를 확인.
+    kind와 text를 함께 고려하여 검사.
+    
+    Args:
+        node: AST 노드 dict
+        
+    Returns:
+        True면 위반, False면 정상
+    """
+    from checker.rules import endings_violation
+    
+    kind = node.get("kind")
+    if kind not in ALLOWED_KINDS_FOR_ENDING:
+        return False
+    
+    text = (node.get("text") or "").strip()
+    if not text:
+        return False
+    
+    # text만 검사 (label은 이미 분리되어 있음)
+    return endings_violation(text)
+
+# 5단계: 사후 검증
+def verify_endings_on_ast(ast: dict) -> list[dict]:
+    """
+    AST에서 어미 규칙 위반 노드를 찾아 반환.
+    
+    Args:
+        ast: AST 구조
+        
+    Returns:
+        위반 노드 리스트
+    """
+    bad_nodes = []
+    for node in ast.get("sections", []):
+        if not is_ending_target_node(node):
+            continue
+        if endings_violation_for_node(node):
+            bad_nodes.append({
+                "node": node,
+                "kind": node.get("kind"),
+                "text": (node.get("text", "") or "")[:100],  # 처음 100자만
+                "index": node.get("index", 0),
+            })
+    return bad_nodes
+
 def _normalize_rules(rules_obj):
     """rules.json이 list/dict 어떤 형태여도 안전하게 정규화"""
     if isinstance(rules_obj, list):
@@ -553,10 +835,249 @@ def _normalize_rules(rules_obj):
     # 최후 방어
     return {"system_prompt": "", "rules": [], "user_prompt_suffix": "", "protected_patterns": []}
 
+def fix_style_from_ast(ast: dict, org: str, rules: dict):
+    """
+    AST를 기반으로 문체를 수정하고 수정된 AST와 로그를 반환.
+    body, bullet_item, labeled만 어미 수정 대상에 포함.
+    문장 단위로 분리하여 LLM에 전달하고, 수정된 결과를 AST에 반영.
+    
+    Args:
+        ast: AST 구조
+        org: 기관 코드
+        rules: 병합된 규칙 dict (S3에서 가져와 병합한 규칙, --rules로 전달된 규칙)
+        
+    Returns:
+        (수정된 AST, 로그 dict)
+    """
+    print("[DEBUG] fix_style_from_ast() 진입")
+    from checker.rules import endings_violation
+    
+    logs = []
+    try:
+        # 전달받은 규칙 사용 (S3에서 가져와 병합한 규칙)
+        if rules:
+            rules_normalized = _normalize_rules(rules)
+        else:
+            # fallback: 규칙이 없으면 로컬에서 로드
+            rules_raw = load_rules(org)
+            rules_normalized = _normalize_rules(rules_raw)
+        
+        # 어미 규칙 추출 (전달받은 규칙에서)
+        endings_allowed = None
+        endings_forbidden = None
+        
+        # 전달받은 규칙에서 어미 규칙 추출
+        if isinstance(rules, dict) and "_original_structure" in rules:
+            original = rules["_original_structure"]
+            writing = original.get("writing", {})
+            endings = writing.get("endings", {})
+            formal = endings.get("formal", {})
+            if formal:
+                endings_allowed = formal.get("allowed", ["합니다", "입니다", "바랍니다"])
+                forbidden_obj = endings.get("forbidden", {})
+                if forbidden_obj:
+                    endings_forbidden = forbidden_obj.get("imperative", []) + forbidden_obj.get("assertive", [])
+        
+        if not endings_allowed:
+            if isinstance(rules, dict):
+                writing = rules.get("writing", {})
+                endings = writing.get("endings", {})
+                formal = endings.get("formal", {})
+                if formal:
+                    endings_allowed = formal.get("allowed", ["합니다", "입니다", "바랍니다"])
+                    forbidden_obj = endings.get("forbidden", {})
+                    if forbidden_obj:
+                        endings_forbidden = forbidden_obj.get("imperative", []) + forbidden_obj.get("assertive", [])
+        
+        if not endings_allowed:
+            endings_allowed = ["합니다", "입니다", "바랍니다"]
+        if not endings_forbidden:
+            endings_forbidden = ["함", "임", "것임", "하시오", "하여야 한다", "하라"]
+        
+        ALWAYS_FIX = os.getenv("ALWAYS_FIX", "0") == "1"
+        SKIP_RAG = os.getenv("SKIP_RAG", "0") == "1"
+        RAG_BATCH_SIZE = int(os.getenv("RAG_BATCH_SIZE", "5"))
+        
+        # 1) 어미 위반 노드만 수집 (is_ending_target_node() 사용)
+        targets = []
+        total_sections = len(ast.get("sections", []))
+        print(f"[DEBUG fix_style_from_ast] 전체 섹션 수: {total_sections}")
+        
+        for idx, node in enumerate(ast.get("sections", [])):
+            kind = node.get("kind", "body")
+            text = node.get("text", "")
+            
+            if not is_ending_target_node(node):
+                if kind in ("body", "bullet_item", "labeled"):
+                    print(f"[DEBUG fix_style_from_ast] 노드 {idx} 스킵: kind={kind}, text가 비어있거나 is_ending_target_node=False")
+                continue
+            
+            # 어미 위반 체크 (endings_violation_for_node 사용)
+            is_violation = endings_violation_for_node(node)
+            if ALWAYS_FIX or is_violation:
+                if kind == "labeled":
+                    print(f"[DEBUG fix_style_from_ast] labeled 노드 {idx} 타겟 추가: label={node.get('label', '')}, text={text[:50]}..., violation={is_violation}")
+                targets.append({
+                    "node": node,
+                    "index": idx,
+                    "kind": kind,
+                    "text": text,
+                })
+        
+        print(f"[fix_style_from_ast] 어미 수정 대상: {len(targets)}개 노드 (전체 {total_sections}개 중)")
+        
+        if not targets:
+            return ast, {"fixed": 0, "targets": 0}
+        
+        # 2) RAG 배치 처리 (위반 여부 확인)
+        if SKIP_RAG:
+            rag_results = [{"result": "OK"} for _ in targets]
+        elif ALWAYS_FIX:
+            rag_results = [{
+                "result": "VIOLATION",
+                "rule": rules_normalized.get("llm_rule", "문체 교정: 맞춤법, 띄어쓰기, 종결어미 수정"),
+                "suggestion": rules_normalized.get("llm_suggestion", "공문서 문체에 맞게 종결어미를 '합니다/입니다/바랍니다'로 통일하고, 맞춤법/띄어쓰기/조사만 최소 수정"),
+            } for _ in targets]
+        else:
+            rag_results = []
+            chunks = [t["text"] for t in targets]
+            
+            for batch_start in range(0, len(chunks), RAG_BATCH_SIZE):
+                batch_end = min(batch_start + RAG_BATCH_SIZE, len(chunks))
+                batch_chunks = chunks[batch_start:batch_end]
+                
+                try:
+                    batch_responses = check_chunks_batch(batch_chunks)
+                    for res in batch_responses:
+                        try:
+                            parsed = json.loads(res)
+                            rag_results.append(parsed)
+                        except json.JSONDecodeError:
+                            rag_results.append({"result": "ERROR", "raw": res})
+                except Exception as e:
+                    print(f"[RAG BATCH] 배치 처리 실패 ({batch_start}-{batch_end}), 개별 호출로 폴백: {e}")
+                    for chunk in batch_chunks:
+                        try:
+                            res = check_chunk(chunk)
+                            parsed = json.loads(res)
+                            rag_results.append(parsed)
+                        except Exception as e2:
+                            print(f"[RAG] 개별 호출도 실패: {e2}")
+                            rag_results.append({"result": "ERROR", "raw": res if 'res' in locals() else str(e2)})
+        
+        # 3) 문장 단위로 LLM에 전달하여 수정
+        fixed_count = 0
+        for i, target in enumerate(targets):
+            node = target["node"]
+            text = target["text"]
+            kind = target["kind"]
+            parsed = rag_results[i] if i < len(rag_results) else {"result": "OK"}
+            
+            parsed["paragraph_index"] = target["index"]
+            parsed["original"] = text
+            parsed["org"] = org
+            parsed["kind"] = kind
+            
+            if parsed.get("result") == "VIOLATION" or ALWAYS_FIX:
+                rule_txt = parsed.get("rule", "") or rules_normalized.get("llm_rule", "문체 교정: 맞춤법, 띄어쓰기, 종결어미 수정")
+                sugg_txt = parsed.get("suggestion", "") or rules_normalized.get("llm_suggestion", "공문서 문체에 맞게 종결어미를 '합니다/입니다/바랍니다'로 통일하고, 맞춤법/띄어쓰기/조사만 최소 수정")
+                
+                # symbol_prefix 추출 (있으면)
+                symtxt = None
+                if kind == "bullet_item":
+                    # 불릿 심볼 추출 시도
+                    m = re.match(r"^([□○•\-]\s*)", text)
+                    if m:
+                        symtxt = m.group(1)
+                
+                # role 감지
+                role = detect_role(node)
+                
+                # 문장 단위로 분리
+                sentences = split_sentences(text)
+                
+                if sentences:
+                    # 문장 리스트를 LLM에 전달하여 수정
+                    fixed_sentences = fix_sentences_with_llm(
+                        sentences=sentences,
+                        node_kind=kind,
+                        org=org,
+                        rules=rules,
+                        rule_txt=rule_txt,
+                        sugg_txt=sugg_txt,
+                        symbol_prefix=symtxt,
+                        system_prompt=rules_normalized.get("system_prompt", ""),
+                        user_prompt_suffix=rules_normalized.get("user_prompt_suffix", ""),
+                        protected_patterns=rules_normalized.get("protected_patterns", []),
+                        endings_allowed=endings_allowed,
+                        endings_forbidden=endings_forbidden,
+                    )
+                    
+                    # 수정된 문장 리스트를 다시 텍스트로 합치기
+                    new_text = join_sentences(fixed_sentences)
+                    
+                    # AST 노드 업데이트
+                    node["text"] = new_text
+                    fixed_count += 1
+                else:
+                    # 문장 분리가 안 되면 원본 유지
+                    new_text = text
+            else:
+                new_text = text
+            
+            parsed["fixed_preview"] = (new_text or "")[:160]
+            logs.append(parsed)
+        
+        # 4) 하드 치환 패스: LLM 처리 후에도 여전히 위반인 노드들에 강제 적용
+        hard_fixed_count = 0
+        for node in ast.get("sections", []):
+            # kind/body/labeled 필터링은 endings_violation_for_node가 해줌
+            if not endings_violation_for_node(node):
+                continue
+            
+            text = (node.get("text") or "").strip()
+            if not text:
+                continue
+            
+            new_text = hard_fix_ending(text)
+            if new_text != text:
+                node["text"] = new_text
+                hard_fixed_count += 1
+                if node.get("kind") == "labeled":
+                    print(f"[DEBUG fix_style_from_ast] 하드 치환 적용: label={node.get('label', '')}, {text[:30]}... → {new_text[:30]}...")
+        
+        if hard_fixed_count:
+            print(f"[fix_style_from_ast] 하드 어미 치환 적용: {hard_fixed_count}개 문단")
+        
+        # 5) 제목 정리 패스: LLM이 제목에 '입니다/합니다'를 붙인 경우 제거
+        heading_cleaned_count = cleanup_headings_in_ast(ast)
+        if heading_cleaned_count:
+            print(f"[fix_style_from_ast] 제목 정리: {heading_cleaned_count}개 노드")
+        
+        log_summary = {
+            "fixed": fixed_count,
+            "hard_fixed": hard_fixed_count,
+            "heading_cleaned": heading_cleaned_count,
+            "targets": len(targets),
+            "details": logs
+        }
+        
+        return ast, log_summary
+        
+    except Exception as e:
+        errlog = {
+            "result": "ERROR",
+            "error": str(e),
+            "traceback": traceback.format_exc()
+        }
+        logs.append(errlog)
+        return ast, logs
+
 def fix_style(doc_text: str, org: str, schema: dict):
     """
     텍스트를 규칙에 맞게 수정하고 (수정된 텍스트, 로그 리스트) 튜플을 반환.
     어떤 경우에도 None을 반환하지 않도록 방어.
+    기존 호환성을 위해 유지 (내부에서 AST 생성 후 fix_style_from_ast 호출)
     """
     logs = []
     try:
@@ -726,6 +1247,7 @@ def fix_style(doc_text: str, org: str, schema: dict):
                         protected_patterns=rules.get("protected_patterns", []),
                         endings_allowed=None,  # 제목은 종결어미 규칙 적용 안 함
                         endings_forbidden=None,
+                        node_kind="section_title",  # 제목으로 처리
                     )
                 elif ALWAYS_FIX or ("종결" in rule_txt) or ("어미" in rule_txt) or ("ending" in rule_txt.lower()):
                     newp = generate_fix(
@@ -735,6 +1257,7 @@ def fix_style(doc_text: str, org: str, schema: dict):
                         protected_patterns=rules.get("protected_patterns", []),
                         endings_allowed=endings_allowed,
                         endings_forbidden=endings_forbidden,
+                        node_kind=None,  # 텍스트 기반이므로 kind 정보 없음
                     )
                 else:
                     newp = generate_fix(
@@ -744,6 +1267,7 @@ def fix_style(doc_text: str, org: str, schema: dict):
                         protected_patterns=rules.get("protected_patterns", []),
                         endings_allowed=endings_allowed,
                         endings_forbidden=endings_forbidden,
+                        node_kind=None,  # 텍스트 기반이므로 kind 정보 없음
                     )
             else:
                 newp = p
@@ -885,9 +1409,69 @@ def main():
     else:
         ntext = text
 
-    # PASS2: 문체 교정 (텍스트 레벨, LLM 사용)
+    # ✅ 형식 적용 (PASS1 완료된 텍스트 사용)
+    # 규칙 로드 & 정규화 (이미 위에서 했지만 명확성을 위해)
+    meta = {"doc_type": args.mode, "company": args.org} if args.mode == "all" else {}
+    
+    # 구조화 파서 시도 (AST 생성) - fix_style 이전에 수행
+    ast = None
     if args.mode in ("fix", "all"):
-        ftext, flog = fix_style(ntext, args.org, schema)
+        try:
+            # light 모드로 전처리
+            from checker.text_preprocessor import pre_normalize_text
+            normalized_text = pre_normalize_text(ntext)
+            
+            text = normalized_text.replace("\r\n", "\n").strip()
+            
+            # 구조화 파싱
+            from checker.structured_parser import parse_report
+            from checker.planner import convert_structured_to_ast
+            
+            print("[DEBUG] parse_report() 호출 전")
+            structured = parse_report(text)
+            print(f"[DEBUG] parse_report() 결과: {structured is not None} (structured가 None이면 False)")
+            
+            if structured:
+                ast = convert_structured_to_ast(structured, rules=rules_normalized)
+                print("[Parser] 구조화 파서 성공, AST 경로 사용")
+                print(f"[DEBUG] AST 생성 완료: sections 개수={len(ast.get('sections', []))}")
+            else:
+                print("[Parser] 구조화 파서 실패 (섹션 없음), 기존 경로 사용")
+                print("[DEBUG] structured가 None이므로 AST 생성 안 됨, fix_style()로 폴백 예정")
+        except Exception as e:
+            print(f"[WARN] 구조화 파서 예외: {e}, 기존 경로 사용")
+            import traceback
+            traceback.print_exc()
+    
+    # PASS2: 문체 교정 (AST 기반 또는 텍스트 레벨, LLM 사용)
+    if args.mode in ("fix", "all"):
+        print(f"[DEBUG] PASS2 진입: ast={ast is not None} (ast가 None이면 False)")
+        if ast:
+            # AST 기반 문체 교정
+            print("[DEBUG] AST 기반 경로 선택, fix_style_from_ast() 호출 예정")
+            ast, flog = fix_style_from_ast(ast, args.org, rules_normalized)
+            
+            # 사후 검증: 어미 규칙 위반 노드 확인
+            bad_nodes = verify_endings_on_ast(ast)
+            if bad_nodes:
+                print(f"[WARN] 어미 규칙 위반 문단 {len(bad_nodes)}개 발견 (LLM 수정 후에도 남아 있음)")
+                for bad in bad_nodes:
+                    print(f"  - kind={bad['kind']}, index={bad['index']}, text={bad['text']}...")
+                # 로그에 추가
+                if isinstance(flog, dict):
+                    flog["ending_violations_after_fix"] = bad_nodes
+                elif isinstance(flog, list):
+                    flog.append({"result": "WARNING", "ending_violations_after_fix": bad_nodes})
+            
+            # AST를 텍스트로 변환
+            ftext = "\n\n".join([node.get("text", "") for node in ast.get("sections", []) if node.get("text")])
+            print("[fix_style] AST 기반 문체 교정 완료")
+        else:
+            # 기존 텍스트 기반 문체 교정
+            print("[DEBUG] AST가 None이므로 텍스트 기반 경로 선택, fix_style() 호출 예정")
+            ftext, flog = fix_style(ntext, args.org, schema)
+            print("[fix_style] 텍스트 기반 문체 교정 완료")
+        
         write_json(outdir / f"{args.output_prefix}_검사결과_{args.org}.json", flog)
 
         # 최종 txt 경로
@@ -897,41 +1481,8 @@ def main():
     else:
         ftext = ntext
 
-    # ✅ 형식 적용 (PASS1/PASS2 완료된 텍스트 사용)
-    # 규칙 로드 & 정규화 (이미 위에서 했지만 명확성을 위해)
+    # ✅ 형식 적용 (PASS2 완료된 텍스트/AST 사용)
     if args.mode == "all":
-        # TODO: doc_type을 실제 문서 유형(보고서/보도자료/공문 등)으로 분리
-        # 현재는 args.mode("all")를 사용하지만, 향후 --doc-type 인자 추가 고려
-        # meta = {"doc_type": args.doc_type if hasattr(args, "doc_type") else "default", "company": args.org}
-        meta = {"doc_type": args.mode, "company": args.org}
-        
-        # 구조화 파서 시도
-        ast = None
-        try:
-            # light 모드로 전처리
-            from checker.text_preprocessor import pre_normalize_text
-            normalized_text = pre_normalize_text(ftext)
-            
-            # normalize_input_text(light=True) 호출
-            # app.text_utils의 normalize_input_text를 사용하려면 import 필요
-            # 일단 간단하게 처리
-            text = normalized_text.replace("\r\n", "\n").strip()
-            
-            # 구조화 파싱
-            from checker.structured_parser import parse_report
-            from checker.planner import convert_structured_to_ast
-            
-            structured = parse_report(text)
-            
-            if structured:
-                ast = convert_structured_to_ast(structured, rules=rules_normalized)
-                print("[Parser] 구조화 파서 성공, AST 경로 사용")
-            else:
-                print("[Parser] 구조화 파서 실패 (섹션 없음), 기존 경로 사용")
-        except Exception as e:
-            print(f"[WARN] 구조화 파서 예외: {e}, 기존 경로 사용")
-            import traceback
-            traceback.print_exc()
         
         print(f"[DEBUG] make_edit_plan 입력 텍스트 앞 300자:\n{ftext[:300]}")
         t0 = time.time()
