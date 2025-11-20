@@ -24,11 +24,7 @@ export default function FileUploadCard({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const labelId = useId();
 
-  const [companyInput, setCompanyInput] = useState<string>(() => {
-    if (typeof window === "undefined") return "";
-    const saved = localStorage.getItem(LS_COMPANY_KEY); // ← 통일
-    return saved ?? "";
-  });
+  const [companyInput, setCompanyInput] = useState<string>("");
 
   const openPicker = () => fileInputRef.current?.click();
 
@@ -69,7 +65,8 @@ export default function FileUploadCard({
 
   // ⬇️ 추가: 입력 변경 시 부모로 올리고 스토리지에 저장
   const handleCompanyInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
+    let value = e.target.value;
+    value = value.replace(/\s+/g, "");
     setCompanyInput(value);
     onCompanyChange?.(value);
     if (typeof window !== "undefined") {
@@ -144,7 +141,7 @@ export default function FileUploadCard({
               <input
                 value={companyInput}
                 onChange={handleCompanyInputChange}
-                placeholder="회사/기관명을 입력하세요"
+                placeholder="회사명 (공백 불가)"
                 list="company-suggestions"
                 className="w-64 rounded-lg border border-gray-200 bg-white px-3 py-2 text-gray-800"
               />
