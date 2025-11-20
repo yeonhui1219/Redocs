@@ -492,11 +492,6 @@ export default function UploadPage() {
           )}
         </aside>
       </div>
-
-      {/* SSE 로그 확인용 */}
-      <pre className="mt-4 whitespace-pre-wrap text-xs text-gray-500">
-        {log}
-      </pre>
     </div>
   );
 }
