@@ -87,7 +87,7 @@ export default function DraftingPanel() {
 
   const resolveCompanySlugForBackend = () => {
     if (docType === "보고서") {
-      return (company && company.trim()) || "기본회사";
+      return (company && company.trim()) || "보고서_기본";
     }
     if (docType === "공문") return "공문_기본";
     if (docType === "보도자료") return "보도자료_기본";
@@ -435,7 +435,7 @@ export default function DraftingPanel() {
                 {!companyListLoading &&
                   !companyListError &&
                   companyOptions.length === 0 && (
-                    <option value="기본회사">선택 안함(기본 양식)</option>
+                    <option value="보고서_기본">선택 안함(기본 양식)</option>
                   )}
               </select>
             </div>
