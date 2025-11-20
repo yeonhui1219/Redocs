@@ -1,28 +1,28 @@
-import { create } from 'zustand';
-import { DraftState, DraftActions } from '@/types';
+import { create } from "zustand";
+import { DraftState, DraftActions } from "@/types";
 
 type StoreState = DraftState & DraftActions;
 
 export const useDraftStore = create<StoreState>((set, get) => ({
   // === 1. State ===
   jobId: null, // 문서 생성 잡 아이디
-  docType: '공문',
-  company: '회사 A',
-  team: '팀 A',
-  personalStyle: '개인 기본',
-  recipient: '',
-  sender: '',
-  title: '',
+  docType: "공문",
+  company: "보고서_기본",
+  team: "팀 A",
+  personalStyle: "개인 기본",
+  recipient: "",
+  sender: "",
+  title: "",
   draft: ``,
   uploadedFileName: null,
   fileUrl: null,
   documentKey: null, // OnlyOffice 고유 문서 키
   score: 0,
-  summary: '(AI 검토 결과)',
-  rules: '(AI 적용 규칙)',
-  diff: { input: '(원본 예시)', output: '(수정 예시)' },
-  finalResult: '(최종 AI 코멘트)',
-  previewDate: '',
+  summary: "(AI 검토 결과)",
+  rules: "(AI 적용 규칙)",
+  diff: { input: "(원본 예시)", output: "(수정 예시)" },
+  finalResult: "(최종 AI 코멘트)",
+  previewDate: "",
   isAutoCorrect: false,
   isScriptLoaded: false, // 스크립트 로드 상태
   docEditor: null, // OnlyOffice 에디터 인스턴스
@@ -49,8 +49,8 @@ export const useDraftStore = create<StoreState>((set, get) => ({
       // 사용자 설정(company, team 등)은 남기고,
       // 문서 내용과 jobId만 초기화합니다.
       jobId: null, // ⬅ 어차피 /review 가면 새로 받음
-      title: '',
-      recipient: '',
+      title: "",
+      recipient: "",
       draft: ``,
       fileUrl: null,
       documentKey: null,
@@ -62,17 +62,21 @@ export const useDraftStore = create<StoreState>((set, get) => ({
   updateAiResults: () => {
     const randomScore = Math.floor(Math.random() * (98 - 85 + 1)) + 85;
     set({
-      previewDate: `시행일: ${new Date().toLocaleDateString('ko-KR')}`,
+      previewDate: `시행일: ${new Date().toLocaleDateString("ko-KR")}`,
       score: randomScore,
       summary: `... (AI 형식 요약 결과) ...`,
       rules: `... (AI 적용 규칙 설명) ...`,
-      diff: { input: '<del>교체</del>', output: '<ins>교체(완료)</ins>' },
+      diff: { input: "<del>교체</del>", output: "<ins>교체(완료)</ins>" },
       finalResult: `<p>AI 검토 완료 (Score: ${randomScore}%)</p>`,
     });
   },
 
   /** 백엔드로부터 받은 파일 정보로 상태를 업데이트합니다. */
-  setUploadedFileInfo: (data: { fileUrl: string; key: string; title: string }) => {
+  setUploadedFileInfo: (data: {
+    fileUrl: string;
+    key: string;
+    title: string;
+  }) => {
     // 이전 파일 정보가 있다면 정리
     get().cleanupFileUrl();
 

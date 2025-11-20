@@ -87,7 +87,7 @@ export default function DraftingPanel() {
 
   const resolveCompanySlugForBackend = () => {
     if (docType === "보고서") {
-      return (company && company.trim()) || "기본회사";
+      return (company && company.trim()) || "보고서_기본";
     }
     if (docType === "공문") return "공문_기본";
     if (docType === "보도자료") return "보도자료_기본";
@@ -149,7 +149,7 @@ export default function DraftingPanel() {
           !title ||
           !draft
         ) {
-          alert("보도자료 필수 항목을 모두 입력해주세요.");
+          alert("필수 항목을 모두 입력해주세요.");
           setLoading(false);
           return;
         }
@@ -390,8 +390,7 @@ export default function DraftingPanel() {
 
           {/* 조직 (보고서일 때만) */}
           {docType === "보고서" && (
-            <div className="relative">
-              {/* 🔹 라벨 + 우측 링크 한 줄로 */}
+            <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="block text-sm font-medium text-gray-700">
                   회사
@@ -405,43 +404,40 @@ export default function DraftingPanel() {
                 </button>
               </div>
 
-              <div className="flex flex-col space-y-1">
-                <input
-                  type="text"
-                  value={company}
-                  onChange={(e) => setCompany(e.target.value)}
-                  onFocus={loadCompanyList}
-                  onClick={loadCompanyList}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md"
-                  placeholder="회사명"
-                />
+              {/* 회사 선택 Select */}
+              <select
+                value={company}
+                onFocus={loadCompanyList}
+                onChange={(e) => setCompany(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm"
+              >
+                {/* 회사 목록 로딩 상태 */}
                 {companyListLoading && (
-                  <p className="text-xs text-gray-400">
-                    회사 목록 불러오는 중...
-                  </p>
+                  <option>회사 목록 불러오는 중...</option>
                 )}
-                {companyListError && (
-                  <p className="text-xs text-red-500">{companyListError}</p>
-                )}
-              </div>
 
-              {showCompanyDropdown && companyOptions.length > 0 && (
-                <ul className="absolute z-20 mt-1 w-full max-h-48 overflow-auto bg-white border border-gray-200 rounded-md shadow-lg text-sm">
-                  {companyOptions.map((c) => (
-                    <li
-                      key={c.id}
-                      className="px-3 py-2 hover:bg-gray-100 cursor-pointer"
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        setCompany(c.displayName);
-                        setShowCompanyDropdown(false);
-                      }}
-                    >
+                {/* 불러오기 실패 */}
+                {companyListError && (
+                  <option>회사 목록을 불러올 수 없음</option>
+                )}
+
+                {/* 회사 목록 있음 */}
+                {!companyListLoading &&
+                  !companyListError &&
+                  companyOptions.length > 0 &&
+                  companyOptions.map((c) => (
+                    <option key={c.id} value={c.displayName}>
                       {c.displayName}
-                    </li>
+                    </option>
                   ))}
-                </ul>
-              )}
+
+                {/* 회사가 하나도 없을 때 → 기본회사 자동 선택 */}
+                {!companyListLoading &&
+                  !companyListError &&
+                  companyOptions.length === 0 && (
+                    <option value="보고서_기본">선택 안함(기본 양식)</option>
+                  )}
+              </select>
             </div>
           )}
 
@@ -596,8 +592,8 @@ export default function DraftingPanel() {
                     보도 시점 / 보도 가능 시점 *
                   </span>
                   <input
+                    type="date"
                     className="w-full px-3 py-2 border rounded-md text-sm"
-                    placeholder="예: 즉시 보도 가능"
                     value={newsForm.press_time}
                     onChange={(e) =>
                       setNewsForm((prev) => ({
