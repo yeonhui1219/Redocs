@@ -71,7 +71,7 @@ export default function EditorPanel() {
 
   const handleBackToDraft = () => {
     if (jobId) {
-      router.push(`/review/${encodeURIComponent(jobId)}`);
+      router.push(`/`);
     } else {
       router.push("/"); // jobId 없으면 그냥 메인으로
     }
